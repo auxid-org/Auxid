@@ -42,15 +42,15 @@ macro(auxid_setup_project)
         add_compile_definitions(NOMINMAX)
     endif()
 
-    if(CMAKE_SYSTEM_PROCESSOR MATCHES "amd64|x86_64|AMD64")
+    if(EMSCRIPTEN OR CMAKE_SYSTEM_PROCESSOR MATCHES "wasm32|emscripten")
+        set(AUXID_ARCH_WASM TRUE CACHE INTERNAL "")
+        add_compile_definitions(AUXID_ARCH_WASM=1)
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "amd64|x86_64|AMD64")
         set(AUXID_ARCH_X64 TRUE CACHE INTERNAL "")
         add_compile_definitions(AUXID_ARCH_X64=1)
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")
         set(AUXID_ARCH_ARM64 TRUE CACHE INTERNAL "")
         add_compile_definitions(AUXID_ARCH_ARM64=1)
-    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "wasm32|emscripten")
-        set(AUXID_ARCH_WASM TRUE CACHE INTERNAL "")
-        add_compile_definitions(AUXID_ARCH_WASM=1)
     else()
         message(WARNING "Auxid: Unrecognized architecture '${CMAKE_SYSTEM_PROCESSOR}'. Proceed with caution.")
     endif()
@@ -73,6 +73,22 @@ macro(auxid_setup_project)
     if(EMSCRIPTEN OR AUXID_ARCH_WASM)
         set(AUXID_USE_SYSTEM_MALLOC TRUE CACHE INTERNAL "")
         message(STATUS "Auxid: WASM/Emscripten target detected - using system malloc instead of rpmalloc.")
+    endif()
+
+    # emscan-deps (the C++ module dependency scanner) runs clang-scan-deps with
+    # em++ as argv[0], so clang derives its resource dir from em++'s location and
+    # misses the builtin headers (wasm_simd128.h, stddef.h, ...). Pin it explicitly.
+    if(EMSCRIPTEN)
+        execute_process(
+            COMMAND "${CMAKE_CXX_COMPILER}" -print-resource-dir
+            OUTPUT_VARIABLE AUXID_EMSCRIPTEN_RESOURCE_DIR
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            RESULT_VARIABLE _auxid_resdir_result)
+        if(_auxid_resdir_result EQUAL 0 AND IS_DIRECTORY "${AUXID_EMSCRIPTEN_RESOURCE_DIR}")
+            add_compile_options("-resource-dir=${AUXID_EMSCRIPTEN_RESOURCE_DIR}")
+        else()
+            message(WARNING "Auxid: Could not query the Emscripten clang resource dir; module dependency scanning may fail to find builtin headers.")
+        endif()
     endif()
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
