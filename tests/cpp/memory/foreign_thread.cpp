@@ -32,7 +32,10 @@ namespace
 
     auto declare_tests() -> void override
     {
+      // Single-threaded WASM (AUXID_WASM_THREADS=OFF) cannot start a thread at all.
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
       add_test("lazy_thread_heap", [this] { return lazy_thread_heap(); });
+#endif
     }
 
     auto lazy_thread_heap() -> bool

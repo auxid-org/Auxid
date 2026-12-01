@@ -170,6 +170,8 @@ These are the main presets. [CMakePresets.json](CMakePresets.json) also has shar
 
 [CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It covers Linux x64, macOS ARM64, MSVC, Windows Clang (shared library), MinGW and WebAssembly, plus ASan, UBSan and TSan on Linux. The Linux, macOS and MSVC builds run at C++20 and C++23.
 
+WebAssembly builds use pthreads by default, so pages that load them must be cross-origin isolated (send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). Pass `-DAUXID_WASM_THREADS=OFF` for a single-threaded build that any page can load; `Thread::create` then returns an error. The `-pthread` flag is attached to the `libauxid` target, so libraries that link it get the matching setting and shouldn't add `-pthread` themselves. CI builds and tests both modes.
+
 The library is static unless you pass `-DAuxid_BUILD_SHARED=ON`. CI tests the shared build on Windows only. On Linux the test suite doesn't link against it yet, and WebAssembly doesn't support it.
 
 ## Who wrote what

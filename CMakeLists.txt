@@ -34,20 +34,25 @@ if(Auxid_BUILD_SHARED AND EMSCRIPTEN)
         "Auxid_BUILD_SHARED is not supported for Emscripten/WASM targets.")
 endif()
 
-if(EMSCRIPTEN)
-    add_compile_options(
-        -msimd128
-        -pthread
-    )
+# WebAssembly builds use pthreads by default. Pages loading a threaded build must be
+# cross-origin isolated (COOP/COEP headers). Turn this off for single-threaded WASM:
+# Thread::spawn then returns an error instead of starting a thread.
+option(AUXID_WASM_THREADS "Build WebAssembly targets with pthreads (requires cross-origin isolation)" ON)
 
+if(EMSCRIPTEN)
+    add_compile_options(-msimd128)
     add_link_options(
-        -pthread
-        -sPTHREAD_POOL_SIZE=4
-        -sPROXY_TO_PTHREAD
         -sEXIT_RUNTIME=1
         -sALLOW_MEMORY_GROWTH=1
         -sINITIAL_MEMORY=64MB
     )
+    if(AUXID_WASM_THREADS)
+        # -pthread itself reaches every consumer through the libauxid target (src/CMakeLists.txt).
+        add_link_options(
+            -sPTHREAD_POOL_SIZE=4
+            -sPROXY_TO_PTHREAD
+        )
+    endif()
 endif()
 
 add_subdirectory(src)
