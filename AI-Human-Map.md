@@ -10,27 +10,27 @@ The OS layer is `auxid.time`, `auxid.env`, `auxid.ipc`, `auxid.proc`, `auxid.dl`
 
 | | Human | Claude Fable 5 | Claude Opus 5.5 | All AI |
 | --- | --- | --- | --- | --- |
-| Whole repository, 16,221 lines | **61.1%** | 19.7% | 19.3% | **38.9%** |
-| Library only, 9,138 lines | **53.1%** | 26.6% | 20.3% | **46.9%** |
-| Library without the OS layer, 6,681 lines | **72.5%** | 6.0% | 21.5% | **27.5%** |
+| Whole repository, 16,264 lines | **61.2%** | 19.6% | 19.2% | **38.8%** |
+| Library only, 9,181 lines | **53.3%** | 26.5% | 20.2% | **46.7%** |
+| Library without the OS layer, 6,724 lines | **72.7%** | 6.0% | 21.3% | **27.3%** |
 | AI commits | | 19 | 20 | 39 |
 
 The first commit marked as AI is from 2026-08-26. Percentages are rounded and may not add up to exactly 100.
 
-These numbers follow moved and copied lines back to their source. Without that, AI is 40.3% of the repository instead of 38.9%.
+These numbers follow moved and copied lines back to their source. Without that, AI is 40.2% of the repository instead of 38.8%.
 
 ## By area
 
 | Area | Lines | Human | Claude Fable 5 | Claude Opus 5.5 | Files with no AI code commits |
 | --- | --- | --- | --- | --- | --- |
-| Library, without the OS layer | 6,681 | 4,845 (72.5%) | 402 (6.0%) | 1,434 (21.5%) | 1 of 13 |
+| Library, without the OS layer | 6,724 | 4,888 (72.7%) | 402 (6.0%) | 1,434 (21.3%) | 1 of 13 |
 | OS layer | 2,457 | 8 (0.3%) | 2,027 (82.5%) | 422 (17.2%) | 0 of 11 |
 | Tests | 2,854 | 1,377 (48.2%) | 616 (21.6%) | 861 (30.2%) | 8 of 23 |
 | Benchmarks | 1,677 | 1,677 (100.0%) | 0 (0.0%) | 0 (0.0%) | 10 of 11 |
 | Build files and presets | 1,384 | 1,334 (96.4%) | 27 (2.0%) | 23 (1.7%) | 19 of 23 |
 | CI, tools and config | 908 | 628 (69.2%) | 0 (0.0%) | 280 (30.8%) | 7 of 9 |
 | README and docs | 260 | 34 (13.1%) | 119 (45.8%) | 107 (41.2%) | 0 of 2 |
-| **Total** | 16,221 | 9,903 (61.1%) | 3,191 (19.7%) | 3,127 (19.3%) | 45 of 92 |
+| **Total** | 16,264 | 9,946 (61.2%) | 3,191 (19.6%) | 3,127 (19.2%) | 45 of 92 |
 
 ## Files with AI-written lines
 
@@ -45,7 +45,7 @@ Each count is the number of lines that survive today. The few human lines in fil
 | [src/cpp/auxid-core.cpp](src/cpp/auxid-core.cpp) | 123 | 24 (20%) | 0 | 99 | Opus 5.5: console output, panic printing, SAFETY comments |
 | [src/cpp/auxid-test.cpp](src/cpp/auxid-test.cpp) | 68 | 54 (79%) | 0 | 14 | Opus 5.5: printing |
 | [src/cpp/auxid-thread.cpp](src/cpp/auxid-thread.cpp) | 304 | 119 (39%) | 125 | 60 | Fable 5: the native thread backend. Opus 5.5: log line output, SAFETY comments |
-| [src/ixx/auxid-containers.ixx](src/ixx/auxid-containers.ixx) | 3,466 | 2,631 (76%) | 149 | 686 | Fable 5: nearly all of `Error`, parts of `BasicString`. Opus 5.5: allocator handling in `BasicString`, `CompactVecBase`, `SlotMap` and the hash containers, SAFETY comments |
+| [src/ixx/auxid-containers.ixx](src/ixx/auxid-containers.ixx) | 3,509 | 2,674 (76%) | 149 | 686 | Fable 5: nearly all of `Error`, parts of `BasicString`. Opus 5.5: allocator handling in `BasicString`, `CompactVecBase`, `SlotMap` and the hash containers, SAFETY comments |
 | [src/ixx/auxid-core.ixx](src/ixx/auxid-core.ixx) | 592 | 434 (73%) | 27 | 131 | Fable 5: `ResultT`. Opus 5.5: `std::expected` guards, console output declarations, SAFETY comments |
 | [src/ixx/auxid-fs.ixx](src/ixx/auxid-fs.ixx) | 450 | 444 (99%) | 4 | 2 | Fable 5: small edits |
 | [src/ixx/auxid-memory.ixx](src/ixx/auxid-memory.ixx) | 924 | 520 (56%) | 14 | 390 | Opus 5.5: `AllocatorRef`, most of `ArenaAllocator`, the allocator handle concepts, assignment in `Arc` and `IntrusiveArc`, SAFETY comments. Fable 5: small edits |
