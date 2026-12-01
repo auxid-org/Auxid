@@ -68,7 +68,12 @@ export namespace au
 // importers of auxid.containers can use range-for, comparisons, and pointer arithmetic on
 // std::vector (au::Vec), std::span (au::Span), std::pair (au::Pair), and std::reverse_iterator
 // without having to #include <vector>/<iterator> themselves (C++20 GMF pruning).
-#if defined(__GLIBCXX__)
+//
+// - libstdc++ < 16 defines __gnu_cxx::__normal_iterator operators as non-friend free functions
+//   in namespace __gnu_cxx (libstdc++ 16+ made them hidden friends, removing them from __gnu_cxx).
+// - Native MSVC cl.exe hits an ICE (symbols.c) when re-exporting namespace std operators, and
+//   MSVC STL iterators define their operators as members/hidden friends so it is not needed there.
+#if defined(__GLIBCXX__) && (!defined(_GLIBCXX_RELEASE) || _GLIBCXX_RELEASE < 16)
 export namespace __gnu_cxx
 {
   using __gnu_cxx::operator==;
@@ -86,21 +91,23 @@ export namespace __gnu_cxx
 } // namespace __gnu_cxx
 #endif
 
+#if !defined(_MSC_VER) || defined(__clang__)
 export namespace std
 {
   using std::operator==;
-#if defined(__cpp_lib_three_way_comparison)
+#  if defined(__cpp_lib_three_way_comparison)
   using std::operator<=>;
-#else
+#  else
   using std::operator!=;
   using std::operator<;
   using std::operator>;
   using std::operator<=;
   using std::operator>=;
-#endif
+#  endif
   using std::operator+;
   using std::operator-;
 } // namespace std
+#endif
 
 export namespace au
 {
