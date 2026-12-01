@@ -64,6 +64,44 @@ export namespace au
   template<typename T1, typename T2> using Pair = std::pair<T1, T2>;
 } // namespace au
 
+// Re-export non-member iterator and container operators from the global module fragment so
+// importers of auxid.containers can use range-for, comparisons, and pointer arithmetic on
+// std::vector (au::Vec), std::span (au::Span), std::pair (au::Pair), and std::reverse_iterator
+// without having to #include <vector>/<iterator> themselves (C++20 GMF pruning).
+#if defined(__GLIBCXX__)
+export namespace __gnu_cxx
+{
+  using __gnu_cxx::operator==;
+#  if defined(__cpp_lib_three_way_comparison)
+  using __gnu_cxx::operator<=>;
+#  else
+  using __gnu_cxx::operator!=;
+  using __gnu_cxx::operator<;
+  using __gnu_cxx::operator>;
+  using __gnu_cxx::operator<=;
+  using __gnu_cxx::operator>=;
+#  endif
+  using __gnu_cxx::operator+;
+  using __gnu_cxx::operator-;
+} // namespace __gnu_cxx
+#endif
+
+export namespace std
+{
+  using std::operator==;
+#if defined(__cpp_lib_three_way_comparison)
+  using std::operator<=>;
+#else
+  using std::operator!=;
+  using std::operator<;
+  using std::operator>;
+  using std::operator<=;
+  using std::operator>=;
+#endif
+  using std::operator+;
+  using std::operator-;
+} // namespace std
+
 export namespace au
 {
 #if defined(__cpp_lib_hardware_interference_size)
