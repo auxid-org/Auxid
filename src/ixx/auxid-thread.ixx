@@ -220,7 +220,7 @@ public:
         // SAFETY: inv stays alive until destroy_at below.
         AU_UNSAFE std::apply(std::move(inv->func), std::move(inv->tup));
         au::destroy_at(inv);
-        memory::HeapAllocator{}.free(inv, sizeof(Invoker), alignof(Invoker));
+        memory::HeapAllocator::free(inv, sizeof(Invoker), alignof(Invoker));
       };
 
       auto native = detail::spawn_native_thread(entry, invoker);

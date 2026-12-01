@@ -49,7 +49,7 @@ namespace au::detail
     {
       // SAFETY: alloc never returns null, and the size and alignment are those of EntryBaton.
       AU_UNSAFE auto *baton =
-          static_cast<EntryBaton *>(memory::HeapAllocator{}.alloc(sizeof(EntryBaton), alignof(EntryBaton)));
+          static_cast<EntryBaton *>(memory::HeapAllocator::alloc(sizeof(EntryBaton), alignof(EntryBaton)));
       // SAFETY: the block just allocated; assigning starts the lifetime of these trivial members.
       AU_UNSAFE
       {
@@ -67,7 +67,7 @@ namespace au::detail
       AU_UNSAFE auto *baton = static_cast<EntryBaton *>(raw);
       // SAFETY: only this thread holds the baton now, and it is freed after the copy.
       AU_UNSAFE const EntryBaton local = *baton;
-      memory::HeapAllocator{}.free(baton, sizeof(EntryBaton), alignof(EntryBaton));
+      memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
       return local;
     }
 
@@ -101,7 +101,7 @@ namespace au::detail
     if (handle == 0)
     {
       const int spawn_errno = errno;
-      memory::HeapAllocator{}.free(baton, sizeof(EntryBaton), alignof(EntryBaton));
+      memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
       return fail(Error(ErrorDomain::Os, spawn_errno, String("thread spawn failed (_beginthreadex)")));
     }
 
@@ -137,7 +137,7 @@ namespace au::detail
     AU_UNSAFE const int rc = ::pthread_create(&handle, nullptr, &thread_entry_adapter, baton);
     if (rc != 0)
     {
-      memory::HeapAllocator{}.free(baton, sizeof(EntryBaton), alignof(EntryBaton));
+      memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
       return fail(Error(ErrorDomain::Os, rc, String("thread spawn failed (pthread_create)")));
     }
 
