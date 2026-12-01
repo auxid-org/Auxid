@@ -294,6 +294,17 @@ jobs:
       - name: Test
         run: ctest --preset wasm32-emscripten --output-on-failure
 
+      - name: Configure (single-threaded, AUXID_WASM_THREADS=OFF)
+        run: emcmake cmake --preset wasm32-emscripten -B out/build/wasm32-emscripten-nothreads -DAUXID_WASM_THREADS=OFF
+        env:
+          EMSDK: ${{ env.EMSDK }}
+
+      - name: Build (single-threaded)
+        run: cmake --build out/build/wasm32-emscripten-nothreads --config Release
+
+      - name: Test (single-threaded)
+        run: ctest --test-dir out/build/wasm32-emscripten-nothreads -C Release --output-on-failure
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:

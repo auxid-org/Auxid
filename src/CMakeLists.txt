@@ -137,3 +137,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     find_package(Threads REQUIRED)
     target_link_libraries(libauxid PUBLIC Threads::Threads)
 endif()
+
+# Every object in a WASM link must agree on threads, so -pthread travels with the
+# target: libraries that link libauxid pick it up and must not hardcode it.
+if(EMSCRIPTEN AND AUXID_WASM_THREADS)
+    target_compile_options(libauxid PUBLIC -pthread)
+    target_link_options(libauxid PUBLIC -pthread)
+endif()
