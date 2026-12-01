@@ -10,14 +10,14 @@ The OS layer is `auxid.time`, `auxid.env`, `auxid.ipc`, `auxid.proc`, `auxid.dl`
 
 | | Human | Claude Fable 5 | Claude Opus 5.5 | All AI |
 | --- | --- | --- | --- | --- |
-| Whole repository, 16,136 lines | **61.5%** | 19.8% | 18.7% | **38.5%** |
+| Whole repository, 16,171 lines | **61.3%** | 19.8% | 18.9% | **38.7%** |
 | Library only, 9,126 lines | **53.3%** | 26.7% | 20.0% | **46.7%** |
 | Library without the OS layer, 6,669 lines | **72.8%** | 6.1% | 21.1% | **27.2%** |
-| AI commits | | 19 | 18 | 37 |
+| AI commits | | 19 | 19 | 38 |
 
 The first commit marked as AI is from 2026-08-26. Percentages are rounded and may not add up to exactly 100.
 
-These numbers follow moved and copied lines back to their source. Without that, AI is 39.8% of the repository instead of 38.5%.
+These numbers follow moved and copied lines back to their source. Without that, AI is 40.0% of the repository instead of 38.7%.
 
 ## By area
 
@@ -25,12 +25,12 @@ These numbers follow moved and copied lines back to their source. Without that, 
 | --- | --- | --- | --- | --- | --- |
 | Library, without the OS layer | 6,669 | 4,857 (72.8%) | 407 (6.1%) | 1,405 (21.1%) | 1 of 13 |
 | OS layer | 2,457 | 8 (0.3%) | 2,027 (82.5%) | 422 (17.2%) | 0 of 11 |
-| Tests | 2,801 | 1,377 (49.2%) | 616 (22.0%) | 808 (28.8%) | 10 of 23 |
+| Tests | 2,816 | 1,377 (48.9%) | 616 (21.9%) | 823 (29.2%) | 9 of 23 |
 | Benchmarks | 1,677 | 1,677 (100.0%) | 0 (0.0%) | 0 (0.0%) | 10 of 11 |
-| Build files and presets | 1,373 | 1,340 (97.6%) | 27 (2.0%) | 6 (0.4%) | 19 of 23 |
-| CI, tools and config | 900 | 628 (69.8%) | 0 (0.0%) | 272 (30.2%) | 7 of 9 |
-| README and docs | 259 | 34 (13.1%) | 119 (45.9%) | 106 (40.9%) | 0 of 2 |
-| **Total** | 16,136 | 9,921 (61.5%) | 3,196 (19.8%) | 3,019 (18.7%) | 47 of 92 |
+| Build files and presets | 1,384 | 1,334 (96.4%) | 27 (2.0%) | 23 (1.7%) | 19 of 23 |
+| CI, tools and config | 908 | 628 (69.2%) | 0 (0.0%) | 280 (30.8%) | 7 of 9 |
+| README and docs | 260 | 34 (13.1%) | 119 (45.8%) | 107 (41.2%) | 0 of 2 |
+| **Total** | 16,171 | 9,915 (61.3%) | 3,196 (19.8%) | 3,060 (18.9%) | 46 of 92 |
 
 ## Files with AI-written lines
 
@@ -80,34 +80,35 @@ Each count is the number of lines that survive today. The few human lines in fil
 | [tests/cpp/main.cpp](tests/cpp/main.cpp) | 24 | 21 (88%) | 0 | 3 |
 | [tests/cpp/memory/arc.cpp](tests/cpp/memory/arc.cpp) | 86 | 8 (9%) | 0 | 78 |
 | [tests/cpp/memory/arena.cpp](tests/cpp/memory/arena.cpp) | 563 | 83 (15%) | 0 | 480 |
-| [tests/cpp/memory/foreign_thread.cpp](tests/cpp/memory/foreign_thread.cpp) | 49 | 8 (16%) | 41 | 0 |
+| [tests/cpp/memory/foreign_thread.cpp](tests/cpp/memory/foreign_thread.cpp) | 52 | 8 (15%) | 41 | 3 |
 | [tests/cpp/os/dl.cpp](tests/cpp/os/dl.cpp) | 74 | 8 (11%) | 66 | 0 |
 | [tests/cpp/os/env.cpp](tests/cpp/os/env.cpp) | 116 | 8 (7%) | 83 | 25 |
 | [tests/cpp/os/ipc.cpp](tests/cpp/os/ipc.cpp) | 143 | 8 (6%) | 109 | 26 |
 | [tests/cpp/os/proc.cpp](tests/cpp/os/proc.cpp) | 221 | 8 (4%) | 162 | 51 |
 | [tests/cpp/os/time.cpp](tests/cpp/os/time.cpp) | 41 | 8 (20%) | 33 | 0 |
+| [tests/cpp/thread/thread.cpp](tests/cpp/thread/thread.cpp) | 50 | 38 (76%) | 0 | 12 |
 
 ### Build files and presets
 
 | File | Lines | Human | Claude Fable 5 | Claude Opus 5.5 |
 | --- | --- | --- | --- | --- |
-| [CMakeLists.txt](CMakeLists.txt) | 49 | 48 (98%) | 1 | 0 |
+| [CMakeLists.txt](CMakeLists.txt) | 54 | 42 (78%) | 1 | 11 |
 | [cmake/auxid_setup_project.cmake](cmake/auxid_setup_project.cmake) | 81 | 75 (93%) | 0 | 6 |
 | [cmake/toolchains/x64-windows-mingw-gcc.cmake](cmake/toolchains/x64-windows-mingw-gcc.cmake) | 17 | 4 (24%) | 13 | 0 |
-| [src/CMakeLists.txt](src/CMakeLists.txt) | 119 | 106 (89%) | 13 | 0 |
+| [src/CMakeLists.txt](src/CMakeLists.txt) | 125 | 106 (85%) | 13 | 6 |
 
 ### CI, tools and config
 
 | File | Lines | Human | Claude Fable 5 | Claude Opus 5.5 |
 | --- | --- | --- | --- | --- |
-| [.github/workflows/ci.yaml](.github/workflows/ci.yaml) | 246 | 225 (91%) | 0 | 21 |
+| [.github/workflows/ci.yaml](.github/workflows/ci.yaml) | 254 | 225 (89%) | 0 | 29 |
 | [tools/authorship_map.py](tools/authorship_map.py) | 251 | 0 (0%) | 0 | 251 |
 
 ### README and docs
 
 | File | Lines | Human | Claude Fable 5 | Claude Opus 5.5 |
 | --- | --- | --- | --- | --- |
-| [README.md](README.md) | 136 | 34 (25%) | 1 | 101 |
+| [README.md](README.md) | 137 | 34 (25%) | 1 | 102 |
 | [docs/OS-CONTRACT.md](docs/OS-CONTRACT.md) | 123 | 0 (0%) | 118 | 5 |
 
 AI commits changed these files too, but none of their lines survive:
@@ -119,7 +120,7 @@ AI commits changed these files too, but none of their lines survive:
 The two AI relicense commits changed the licence header in most of these. Nothing else in them has an AI commit.
 
 - **Library, without the OS layer:** `include/auxid/api.hpp`
-- **Tests:** `tests/cpp/containers/format.cpp`, `tests/cpp/containers/hash_base.cpp`, `tests/cpp/containers/hash_map.cpp`, `tests/cpp/containers/hash_set.cpp`, `tests/cpp/containers/iterator_concepts.cpp`, `tests/cpp/containers/option.cpp`, `tests/cpp/containers/pair.cpp`, `tests/cpp/containers/slot_map.cpp`, `tests/cpp/memory/heap.cpp`, `tests/cpp/thread/thread.cpp`
+- **Tests:** `tests/cpp/containers/format.cpp`, `tests/cpp/containers/hash_base.cpp`, `tests/cpp/containers/hash_map.cpp`, `tests/cpp/containers/hash_set.cpp`, `tests/cpp/containers/iterator_concepts.cpp`, `tests/cpp/containers/option.cpp`, `tests/cpp/containers/pair.cpp`, `tests/cpp/containers/slot_map.cpp`, `tests/cpp/memory/heap.cpp`
 - **Benchmarks:** `benchmarks/build.py`, `benchmarks/cpp/containers/hash_map_shared.hpp`, `benchmarks/cpp/containers/hash_map_vs_unordered_map.cpp`, `benchmarks/cpp/core/exception_baseline.cpp`, `benchmarks/cpp/core/exception_baseline_shared.hpp`, `benchmarks/cpp/core/result_vs_exceptions.cpp`, `benchmarks/cpp/core/result_vs_exceptions_shared.hpp`, `benchmarks/cpp/main.cpp`, `benchmarks/generate_csv.py`, `benchmarks/run.py`
 - **Build files and presets:** `CMakePresets.json`, `cmake/AuxidConfig.cmake.in`, `cmake/auxid_fetch_google_benchmark.cmake`, `cmake/auxid_install.cmake`, `cmake/auxid_lint_ban_list.cmake`, `cmake/auxid_msvc_pgo.cmake`, `cmake/auxid_sanitizers.cmake`, `cmake/toolchains/arm64-darwin-clang.cmake`, `cmake/toolchains/arm64-linux-clang.cmake`, `cmake/toolchains/arm64-linux-gcc.cmake`, `cmake/toolchains/arm64-linux-native-clang.cmake`, `cmake/toolchains/arm64-windows-clang.cmake`, `cmake/toolchains/arm64-windows-msvc.cmake`, `cmake/toolchains/wasm32-emscripten-clang.cmake`, `cmake/toolchains/x64-darwin-clang.cmake`, `cmake/toolchains/x64-linux-clang.cmake`, `cmake/toolchains/x64-linux-gcc.cmake`, `cmake/toolchains/x64-windows-clang.cmake`, `cmake/toolchains/x64-windows-msvc.cmake`
 - **CI, tools and config:** `.clang-format`, `.clang-tidy`, `.github/workflows/package.yaml`, `.gitignore`, `.vscode/launch.json`, `.vscode/settings.json`, `.vscode/tasks.json`
@@ -130,6 +131,7 @@ Commits that only change this file are left out.
 
 | Commit | Date | Model | Author | Subject |
 | --- | --- | --- | --- | --- |
+| `37f22aa` | 2026-12-01 | Claude Opus 5.5 | Claude | [FEAT]: Add AUXID_WASM_THREADS To Build Single-Threaded WebAssembly |
 | `b37023c` | 2026-11-25 | Claude Opus 5.5 | Claude | [FIX]: Windows: Text and Buffers Longer Than an Int Can Say |
 | `c2cd6c4` | 2026-11-25 | Claude Opus 5.5 | Claude | [FIX]: proc and ipc: Kills of Recycled Pids, Leaks on Failed Spawns, Lost Sockets |
 | `a84b17b` | 2026-11-25 | Claude Opus 5.5 | Claude | [FIX]: Containers: Arguments That Refer Into the Container |
