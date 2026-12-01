@@ -25,7 +25,20 @@ namespace
 
     auto declare_tests() -> void override
     {
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
       add_test("thread_execution", [this] { return thread_execution(); });
+#else
+      // Single-threaded WASM (AUXID_WASM_THREADS=OFF).
+      add_test("thread_create_fails_without_threads", [this] { return thread_create_fails_without_threads(); });
+#endif
+    }
+
+    auto thread_create_fails_without_threads() -> bool
+    {
+      bool ran = false;
+      auto thread_res = Thread::create([&ran]() { ran = true; });
+      return check(thread_res.is_err(), "Thread::create returns Err when built without pthreads") &&
+             check(!ran, "entry never runs");
     }
 
     auto thread_execution() -> bool
