@@ -10,27 +10,27 @@ The OS layer is `auxid.time`, `auxid.env`, `auxid.ipc`, `auxid.proc`, `auxid.dl`
 
 | | Human | Claude Fable 5 | Claude Opus 5.5 | All AI |
 | --- | --- | --- | --- | --- |
-| Whole repository, 16,136 lines | **61.5%** | 19.8% | 18.7% | **38.5%** |
-| Library only, 9,126 lines | **53.3%** | 26.7% | 20.0% | **46.7%** |
-| Library without the OS layer, 6,669 lines | **72.8%** | 6.1% | 21.1% | **27.2%** |
-| AI commits | | 19 | 18 | 37 |
+| Whole repository, 16,186 lines | **61.2%** | 19.7% | 19.1% | **38.8%** |
+| Library only, 9,138 lines | **53.1%** | 26.6% | 20.3% | **46.9%** |
+| Library without the OS layer, 6,681 lines | **72.5%** | 6.0% | 21.5% | **27.5%** |
+| AI commits | | 19 | 19 | 38 |
 
 The first commit marked as AI is from 2026-08-26. Percentages are rounded and may not add up to exactly 100.
 
-These numbers follow moved and copied lines back to their source. Without that, AI is 39.8% of the repository instead of 38.5%.
+These numbers follow moved and copied lines back to their source. Without that, AI is 40.1% of the repository instead of 38.8%.
 
 ## By area
 
 | Area | Lines | Human | Claude Fable 5 | Claude Opus 5.5 | Files with no AI code commits |
 | --- | --- | --- | --- | --- | --- |
-| Library, without the OS layer | 6,669 | 4,857 (72.8%) | 407 (6.1%) | 1,405 (21.1%) | 1 of 13 |
+| Library, without the OS layer | 6,681 | 4,845 (72.5%) | 402 (6.0%) | 1,434 (21.5%) | 1 of 13 |
 | OS layer | 2,457 | 8 (0.3%) | 2,027 (82.5%) | 422 (17.2%) | 0 of 11 |
-| Tests | 2,801 | 1,377 (49.2%) | 616 (22.0%) | 808 (28.8%) | 10 of 23 |
+| Tests | 2,839 | 1,377 (48.5%) | 616 (21.7%) | 846 (29.8%) | 9 of 23 |
 | Benchmarks | 1,677 | 1,677 (100.0%) | 0 (0.0%) | 0 (0.0%) | 10 of 11 |
 | Build files and presets | 1,373 | 1,340 (97.6%) | 27 (2.0%) | 6 (0.4%) | 19 of 23 |
 | CI, tools and config | 900 | 628 (69.8%) | 0 (0.0%) | 272 (30.2%) | 7 of 9 |
 | README and docs | 259 | 34 (13.1%) | 119 (45.9%) | 106 (40.9%) | 0 of 2 |
-| **Total** | 16,136 | 9,921 (61.5%) | 3,196 (19.8%) | 3,019 (18.7%) | 47 of 92 |
+| **Total** | 16,186 | 9,909 (61.2%) | 3,191 (19.7%) | 3,086 (19.1%) | 46 of 92 |
 
 ## Files with AI-written lines
 
@@ -44,13 +44,13 @@ Each count is the number of lines that survive today. The few human lines in fil
 | [src/cpp/auxid-containers.cpp](src/cpp/auxid-containers.cpp) | 39 | 25 (64%) | 14 | 0 | Fable 5: `Error::os_last` |
 | [src/cpp/auxid-core.cpp](src/cpp/auxid-core.cpp) | 123 | 24 (20%) | 0 | 99 | Opus 5.5: console output, panic printing, SAFETY comments |
 | [src/cpp/auxid-test.cpp](src/cpp/auxid-test.cpp) | 68 | 54 (79%) | 0 | 14 | Opus 5.5: printing |
-| [src/cpp/auxid-thread.cpp](src/cpp/auxid-thread.cpp) | 304 | 119 (39%) | 129 | 56 | Fable 5: the native thread backend. Opus 5.5: log line output, SAFETY comments |
+| [src/cpp/auxid-thread.cpp](src/cpp/auxid-thread.cpp) | 304 | 119 (39%) | 125 | 60 | Fable 5: the native thread backend. Opus 5.5: log line output, SAFETY comments |
 | [src/ixx/auxid-containers.ixx](src/ixx/auxid-containers.ixx) | 3,466 | 2,631 (76%) | 149 | 686 | Fable 5: nearly all of `Error`, parts of `BasicString`. Opus 5.5: allocator handling in `BasicString`, `CompactVecBase`, `SlotMap` and the hash containers, SAFETY comments |
 | [src/ixx/auxid-core.ixx](src/ixx/auxid-core.ixx) | 592 | 434 (73%) | 27 | 131 | Fable 5: `ResultT`. Opus 5.5: `std::expected` guards, console output declarations, SAFETY comments |
 | [src/ixx/auxid-fs.ixx](src/ixx/auxid-fs.ixx) | 450 | 444 (99%) | 4 | 2 | Fable 5: small edits |
-| [src/ixx/auxid-memory.ixx](src/ixx/auxid-memory.ixx) | 912 | 532 (58%) | 14 | 366 | Opus 5.5: `AllocatorRef`, most of `ArenaAllocator`, the allocator handle concepts, assignment in `Arc` and `IntrusiveArc`, SAFETY comments. Fable 5: small edits |
+| [src/ixx/auxid-memory.ixx](src/ixx/auxid-memory.ixx) | 924 | 520 (56%) | 14 | 390 | Opus 5.5: `AllocatorRef`, most of `ArenaAllocator`, the allocator handle concepts, assignment in `Arc` and `IntrusiveArc`, SAFETY comments. Fable 5: small edits |
 | [src/ixx/auxid-test.ixx](src/ixx/auxid-test.ixx) | 320 | 295 (92%) | 0 | 25 | Opus 5.5: printing, SAFETY comments |
-| [src/ixx/auxid-thread.ixx](src/ixx/auxid-thread.ixx) | 245 | 184 (75%) | 54 | 7 | Fable 5: `ThreadT`, `NativeThread`. Opus 5.5: SAFETY comments |
+| [src/ixx/auxid-thread.ixx](src/ixx/auxid-thread.ixx) | 245 | 184 (75%) | 53 | 8 | Fable 5: `ThreadT`, `NativeThread`. Opus 5.5: SAFETY comments |
 | [src/ixx/auxid.ixx](src/ixx/auxid.ixx) | 11 | 6 (55%) | 5 | 0 | Fable 5: the OS layer exports |
 
 ### OS layer
@@ -81,6 +81,7 @@ Each count is the number of lines that survive today. The few human lines in fil
 | [tests/cpp/memory/arc.cpp](tests/cpp/memory/arc.cpp) | 86 | 8 (9%) | 0 | 78 |
 | [tests/cpp/memory/arena.cpp](tests/cpp/memory/arena.cpp) | 563 | 83 (15%) | 0 | 480 |
 | [tests/cpp/memory/foreign_thread.cpp](tests/cpp/memory/foreign_thread.cpp) | 49 | 8 (16%) | 41 | 0 |
+| [tests/cpp/memory/heap.cpp](tests/cpp/memory/heap.cpp) | 81 | 43 (53%) | 0 | 38 |
 | [tests/cpp/os/dl.cpp](tests/cpp/os/dl.cpp) | 74 | 8 (11%) | 66 | 0 |
 | [tests/cpp/os/env.cpp](tests/cpp/os/env.cpp) | 116 | 8 (7%) | 83 | 25 |
 | [tests/cpp/os/ipc.cpp](tests/cpp/os/ipc.cpp) | 143 | 8 (6%) | 109 | 26 |
@@ -119,7 +120,7 @@ AI commits changed these files too, but none of their lines survive:
 The two AI relicense commits changed the licence header in most of these. Nothing else in them has an AI commit.
 
 - **Library, without the OS layer:** `include/auxid/api.hpp`
-- **Tests:** `tests/cpp/containers/format.cpp`, `tests/cpp/containers/hash_base.cpp`, `tests/cpp/containers/hash_map.cpp`, `tests/cpp/containers/hash_set.cpp`, `tests/cpp/containers/iterator_concepts.cpp`, `tests/cpp/containers/option.cpp`, `tests/cpp/containers/pair.cpp`, `tests/cpp/containers/slot_map.cpp`, `tests/cpp/memory/heap.cpp`, `tests/cpp/thread/thread.cpp`
+- **Tests:** `tests/cpp/containers/format.cpp`, `tests/cpp/containers/hash_base.cpp`, `tests/cpp/containers/hash_map.cpp`, `tests/cpp/containers/hash_set.cpp`, `tests/cpp/containers/iterator_concepts.cpp`, `tests/cpp/containers/option.cpp`, `tests/cpp/containers/pair.cpp`, `tests/cpp/containers/slot_map.cpp`, `tests/cpp/thread/thread.cpp`
 - **Benchmarks:** `benchmarks/build.py`, `benchmarks/cpp/containers/hash_map_shared.hpp`, `benchmarks/cpp/containers/hash_map_vs_unordered_map.cpp`, `benchmarks/cpp/core/exception_baseline.cpp`, `benchmarks/cpp/core/exception_baseline_shared.hpp`, `benchmarks/cpp/core/result_vs_exceptions.cpp`, `benchmarks/cpp/core/result_vs_exceptions_shared.hpp`, `benchmarks/cpp/main.cpp`, `benchmarks/generate_csv.py`, `benchmarks/run.py`
 - **Build files and presets:** `CMakePresets.json`, `cmake/AuxidConfig.cmake.in`, `cmake/auxid_fetch_google_benchmark.cmake`, `cmake/auxid_install.cmake`, `cmake/auxid_lint_ban_list.cmake`, `cmake/auxid_msvc_pgo.cmake`, `cmake/auxid_sanitizers.cmake`, `cmake/toolchains/arm64-darwin-clang.cmake`, `cmake/toolchains/arm64-linux-clang.cmake`, `cmake/toolchains/arm64-linux-gcc.cmake`, `cmake/toolchains/arm64-linux-native-clang.cmake`, `cmake/toolchains/arm64-windows-clang.cmake`, `cmake/toolchains/arm64-windows-msvc.cmake`, `cmake/toolchains/wasm32-emscripten-clang.cmake`, `cmake/toolchains/x64-darwin-clang.cmake`, `cmake/toolchains/x64-linux-clang.cmake`, `cmake/toolchains/x64-linux-gcc.cmake`, `cmake/toolchains/x64-windows-clang.cmake`, `cmake/toolchains/x64-windows-msvc.cmake`
 - **CI, tools and config:** `.clang-format`, `.clang-tidy`, `.github/workflows/package.yaml`, `.gitignore`, `.vscode/launch.json`, `.vscode/settings.json`, `.vscode/tasks.json`
@@ -130,6 +131,7 @@ Commits that only change this file are left out.
 
 | Commit | Date | Model | Author | Subject |
 | --- | --- | --- | --- | --- |
+| `8d18bef` | 2026-12-01 | Claude Opus 5.5 | Claude | [FEAT]: Make HeapAllocator Static, Add HeapAllocator::free(ptr) |
 | `b37023c` | 2026-11-25 | Claude Opus 5.5 | Claude | [FIX]: Windows: Text and Buffers Longer Than an Int Can Say |
 | `c2cd6c4` | 2026-11-25 | Claude Opus 5.5 | Claude | [FIX]: proc and ipc: Kills of Recycled Pids, Leaks on Failed Spawns, Lost Sockets |
 | `a84b17b` | 2026-11-25 | Claude Opus 5.5 | Claude | [FIX]: Containers: Arguments That Refer Into the Container |
