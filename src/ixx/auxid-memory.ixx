@@ -158,6 +158,10 @@ export namespace au::memory
   // lists. The thread guards remain the normal path — they also own the
   // per-thread logger — lazy init is the safety net, not the design.
   // Precondition: rpmalloc_initialize has run (the MainThreadGuard's job).
+  //
+  // HeapAllocator has no state and every member is static, so call it directly:
+  // HeapAllocator::alloc(n) and HeapAllocator::free(p). An instance (HeapAllocator{})
+  // is only needed where code takes an allocator object, such as containers or make_box.
   struct HeapAllocator
   {
 #if defined(AUXID_USE_SYSTEM_MALLOC)
@@ -194,7 +198,7 @@ private:
     }
 
 public:
-    [[nodiscard]] inline auto alloc(usize size) -> void *
+    [[nodiscard]] static inline auto alloc(usize size) -> void *
     {
       // SAFETY: released with std::free or std::realloc; null is handled below.
       AU_UNSAFE void *p = std::malloc(size);
@@ -203,7 +207,7 @@ public:
       return p;
     }
 
-    [[nodiscard]] inline auto alloc(usize size, usize align) -> void *
+    [[nodiscard]] static inline auto alloc(usize size, usize align) -> void *
     {
       if (align <= SYSTEM_MALLOC_NATURAL_ALIGN)
         return alloc(size);
@@ -213,13 +217,13 @@ public:
       return p;
     }
 
-    [[nodiscard]] inline auto try_alloc(usize size) -> void *
+    [[nodiscard]] static inline auto try_alloc(usize size) -> void *
     {
       // SAFETY: released with std::free or std::realloc; the caller handles null.
       AU_UNSAFE return std::malloc(size);
     }
 
-    [[nodiscard]] inline auto try_alloc(usize size, usize align) -> void *
+    [[nodiscard]] static inline auto try_alloc(usize size, usize align) -> void *
     {
       // SAFETY: released with std::free or std::realloc; the caller handles null.
       AU_UNSAFE if (align <= SYSTEM_MALLOC_NATURAL_ALIGN)
@@ -227,7 +231,7 @@ public:
       return sys_aligned_alloc(size, align);
     }
 
-    [[nodiscard]] inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
+    [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
     {
       if (align <= SYSTEM_MALLOC_NATURAL_ALIGN)
       {
@@ -247,7 +251,7 @@ public:
       return fresh;
     }
 
-    inline auto free(void *ptr, usize size, usize align) -> void
+    static inline auto free(void *ptr, usize size, usize align) -> void
     {
       AU_UNUSED(size);
       // SAFETY: the same alignment chose std::malloc in alloc, or ptr is null.
@@ -257,7 +261,7 @@ public:
         sys_aligned_free(ptr);
     }
 #else
-    [[nodiscard]] inline auto alloc(usize size) -> void *
+    [[nodiscard]] static inline auto alloc(usize size) -> void *
     {
       void *p = ::rpmalloc(size);
       if (!p)
@@ -265,7 +269,7 @@ public:
       return p;
     }
 
-    [[nodiscard]] inline auto alloc(usize size, usize align) -> void *
+    [[nodiscard]] static inline auto alloc(usize size, usize align) -> void *
     {
       void *p = (align <= RPMALLOC_NATURAL_ALIGN) ? ::rpmalloc(size) : ::rpaligned_alloc(align, size);
       if (!p)
@@ -273,17 +277,17 @@ public:
       return p;
     }
 
-    [[nodiscard]] inline auto try_alloc(usize size) -> void *
+    [[nodiscard]] static inline auto try_alloc(usize size) -> void *
     {
       return ::rpmalloc(size);
     }
 
-    [[nodiscard]] inline auto try_alloc(usize size, usize align) -> void *
+    [[nodiscard]] static inline auto try_alloc(usize size, usize align) -> void *
     {
       return (align <= RPMALLOC_NATURAL_ALIGN) ? ::rpmalloc(size) : ::rpaligned_alloc(align, size);
     }
 
-    [[nodiscard]] inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
+    [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
     {
       // SAFETY: ptr came from this allocator, or is null.
       AU_UNSAFE void *p = ::rpaligned_realloc(ptr, align, new_size, old_size, 0);
@@ -292,7 +296,7 @@ public:
       return p;
     }
 
-    inline auto free(void *ptr, usize size, usize align) -> void
+    static inline auto free(void *ptr, usize size, usize align) -> void
     {
       AU_UNUSED(size);
       AU_UNUSED(align);
@@ -300,6 +304,15 @@ public:
       AU_UNSAFE ::rpfree(ptr);
     }
 #endif
+
+    // Frees a block from alloc(size), try_alloc(size), or realloc with natural alignment
+    // (align <= natural_align): the heap counterpart of std::free. A block allocated with
+    // a larger alignment must go back through free(ptr, size, align), because the system
+    // allocator frees over-aligned blocks differently (_aligned_free on Windows).
+    static inline auto free(void *ptr) -> void
+    {
+      free(ptr, 0, natural_align);
+    }
   };
 
   static_assert(AllocatorType<HeapAllocator>, "Allocator class must conform to AllocatorT");

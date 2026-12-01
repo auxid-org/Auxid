@@ -101,7 +101,7 @@ The `<new>` and `<vector>` includes are for GCC, which needs them next to the im
 
 **Errors.** Functions that can fail return `Result<T>`. Bugs call `panic()`, which prints the location and aborts. `Result` converts to and from `std::expected` when your standard library has it (C++23).
 
-**Memory.** The default heap is [rpmalloc](https://github.com/mjansson/rpmalloc), and it works from any thread, including ones Auxid didn't create. `ArenaAllocator` hands out memory from a buffer you own. `Box`, `Arc` and `IntrusiveArc` are the smart pointers.
+**Memory.** The default heap is [rpmalloc](https://github.com/mjansson/rpmalloc), and it works from any thread, including ones Auxid didn't create. Call it directly as `HeapAllocator::alloc(n)` and `HeapAllocator::free(p)`. A block allocated with a larger alignment goes back through `free(p, size, align)`. `ArenaAllocator` hands out memory from a buffer you own. `Box`, `Arc` and `IntrusiveArc` are the smart pointers.
 
 **Containers.** `HashMap` and `HashSet` use SwissTable-style probing, with SSE2, NEON and WASM SIMD paths. `String` keeps short text inline. `CompactVec` and `TinyVec` use 32-bit and 16-bit sizes. There are also `SlotMap`, `Option` and a lock-free single-producer queue, `SpscQueue`. The iterators work with standard algorithms, so `std::ranges::sort` on a `Vec<i32>` or a `String` does what you'd expect.
 
