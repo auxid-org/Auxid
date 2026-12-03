@@ -8,6 +8,9 @@
 // and is also available at <https://www.apache.org/licenses/LICENSE-2.0>.
 
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <string.h>
 #include <type_traits>
 
 import auxid;
@@ -30,6 +33,7 @@ namespace
       add_test("aligned_alloc", [this] { return aligned_alloc_(); });
       add_test("static_calls_and_one_arg_free", [this] { return static_calls_and_one_arg_free(); });
       add_test("over_aligned_realloc_keeps_alignment", [this] { return over_aligned_realloc(); });
+      add_test("free_c_library_memory", [this] { return free_c_library_memory(); });
     }
 
     // No instance needed: every member is static, and free(ptr) pairs with alloc(size).
@@ -53,6 +57,23 @@ namespace
 
       memory::HeapAllocator::free(nullptr);
       return true;
+    }
+
+    // Memory the C library allocates must go back through free() in the program that
+    // links Auxid. On macOS an rpmalloc malloc/free override only replaced the calls made
+    // from this binary, so free() here received system-malloc memory and crashed.
+    auto free_c_library_memory() -> bool
+    {
+#if defined(_WIN32)
+      char *copy = _strdup("auxid");
+#else
+      char *copy = strdup("auxid");
+#endif
+      if (!check_not(copy == nullptr, "strdup != nullptr"))
+        return false;
+      const bool same = std::strcmp(copy, "auxid") == 0;
+      std::free(copy);
+      return check(same, "strdup copied the text");
     }
 
     // Over-aligned blocks go through the aligned path of the system allocator; they must
