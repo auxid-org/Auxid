@@ -131,6 +131,18 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_source_files_properties(c/vendor/rpmalloc/rpmalloc.c PROPERTIES
             COMPILE_DEFINITIONS "_DEFAULT_SOURCE;_GNU_SOURCE"
     )
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR MINGW)
+    # No malloc/free/new/delete override on macOS or MinGW. There the override
+    # only catches calls made from the binary that links Auxid: on macOS,
+    # two-level namespaces keep system libraries and frameworks on the system
+    # allocator; on MinGW the C runtime is a DLL with its own malloc. Memory
+    # then crosses between the two allocators (strdup, class_copyMethodList,
+    # CF and Cocoa objects) and free() crashes. Auxid's own allocations go
+    # through rpmalloc directly (HeapAllocator), so they are unaffected.
+    # Linux (ELF interposition) and MSVC (static CRT) keep the override.
+    set_source_files_properties(c/vendor/rpmalloc/rpmalloc.c PROPERTIES
+            COMPILE_DEFINITIONS "ENABLE_OVERRIDE=0"
+    )
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
