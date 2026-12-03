@@ -10,27 +10,27 @@ The OS layer is `auxid.time`, `auxid.env`, `auxid.ipc`, `auxid.proc`, `auxid.dl`
 
 | | Human | Claude Fable 5 | Claude Opus 5.5 | All AI |
 | --- | --- | --- | --- | --- |
-| Whole repository, 16,264 lines | **61.2%** | 19.6% | 19.2% | **38.8%** |
-| Library only, 9,181 lines | **53.3%** | 26.5% | 20.2% | **46.7%** |
-| Library without the OS layer, 6,724 lines | **72.7%** | 6.0% | 21.3% | **27.3%** |
-| AI commits | | 19 | 20 | 39 |
+| Whole repository, 16,293 lines | **61.1%** | 19.6% | 19.3% | **38.9%** |
+| Library only, 9,198 lines | **53.3%** | 26.4% | 20.3% | **46.7%** |
+| Library without the OS layer, 6,741 lines | **72.6%** | 6.0% | 21.4% | **27.4%** |
+| AI commits | | 19 | 21 | 40 |
 
 The first commit marked as AI is from 2026-08-26. Percentages are rounded and may not add up to exactly 100.
 
-These numbers follow moved and copied lines back to their source. Without that, AI is 40.2% of the repository instead of 38.8%.
+These numbers follow moved and copied lines back to their source. Without that, AI is 40.3% of the repository instead of 38.9%.
 
 ## By area
 
 | Area | Lines | Human | Claude Fable 5 | Claude Opus 5.5 | Files with no AI code commits |
 | --- | --- | --- | --- | --- | --- |
-| Library, without the OS layer | 6,724 | 4,888 (72.7%) | 402 (6.0%) | 1,434 (21.3%) | 1 of 13 |
+| Library, without the OS layer | 6,741 | 4,896 (72.6%) | 403 (6.0%) | 1,442 (21.4%) | 1 of 13 |
 | OS layer | 2,457 | 8 (0.3%) | 2,027 (82.5%) | 422 (17.2%) | 0 of 11 |
-| Tests | 2,854 | 1,377 (48.2%) | 616 (21.6%) | 861 (30.2%) | 8 of 23 |
+| Tests | 2,866 | 1,377 (48.0%) | 616 (21.5%) | 873 (30.5%) | 8 of 23 |
 | Benchmarks | 1,677 | 1,677 (100.0%) | 0 (0.0%) | 0 (0.0%) | 10 of 11 |
 | Build files and presets | 1,384 | 1,334 (96.4%) | 27 (2.0%) | 23 (1.7%) | 19 of 23 |
 | CI, tools and config | 908 | 628 (69.2%) | 0 (0.0%) | 280 (30.8%) | 7 of 9 |
 | README and docs | 260 | 34 (13.1%) | 119 (45.8%) | 107 (41.2%) | 0 of 2 |
-| **Total** | 16,264 | 9,946 (61.2%) | 3,191 (19.6%) | 3,127 (19.2%) | 45 of 92 |
+| **Total** | 16,293 | 9,954 (61.1%) | 3,192 (19.6%) | 3,147 (19.3%) | 45 of 92 |
 
 ## Files with AI-written lines
 
@@ -45,7 +45,7 @@ Each count is the number of lines that survive today. The few human lines in fil
 | [src/cpp/auxid-core.cpp](src/cpp/auxid-core.cpp) | 123 | 24 (20%) | 0 | 99 | Opus 5.5: console output, panic printing, SAFETY comments |
 | [src/cpp/auxid-test.cpp](src/cpp/auxid-test.cpp) | 68 | 54 (79%) | 0 | 14 | Opus 5.5: printing |
 | [src/cpp/auxid-thread.cpp](src/cpp/auxid-thread.cpp) | 304 | 119 (39%) | 125 | 60 | Fable 5: the native thread backend. Opus 5.5: log line output, SAFETY comments |
-| [src/ixx/auxid-containers.ixx](src/ixx/auxid-containers.ixx) | 3,509 | 2,674 (76%) | 149 | 686 | Fable 5: nearly all of `Error`, parts of `BasicString`. Opus 5.5: allocator handling in `BasicString`, `CompactVecBase`, `SlotMap` and the hash containers, SAFETY comments |
+| [src/ixx/auxid-containers.ixx](src/ixx/auxid-containers.ixx) | 3,526 | 2,682 (76%) | 150 | 694 | Fable 5: nearly all of `Error`, parts of `BasicString`. Opus 5.5: allocator handling in `BasicString`, `CompactVecBase`, `SlotMap` and the hash containers, SAFETY comments |
 | [src/ixx/auxid-core.ixx](src/ixx/auxid-core.ixx) | 592 | 434 (73%) | 27 | 131 | Fable 5: `ResultT`. Opus 5.5: `std::expected` guards, console output declarations, SAFETY comments |
 | [src/ixx/auxid-fs.ixx](src/ixx/auxid-fs.ixx) | 450 | 444 (99%) | 4 | 2 | Fable 5: small edits |
 | [src/ixx/auxid-memory.ixx](src/ixx/auxid-memory.ixx) | 924 | 520 (56%) | 14 | 390 | Opus 5.5: `AllocatorRef`, most of `ArenaAllocator`, the allocator handle concepts, assignment in `Arc` and `IntrusiveArc`, SAFETY comments. Fable 5: small edits |
@@ -76,7 +76,7 @@ Each count is the number of lines that survive today. The few human lines in fil
 | [tests/CMakeLists.txt](tests/CMakeLists.txt) | 58 | 41 (71%) | 16 | 1 |
 | [tests/cpp/containers/string.cpp](tests/cpp/containers/string.cpp) | 187 | 74 (40%) | 18 | 95 |
 | [tests/cpp/containers/vec.cpp](tests/cpp/containers/vec.cpp) | 96 | 55 (57%) | 0 | 41 |
-| [tests/cpp/core/result.cpp](tests/cpp/core/result.cpp) | 178 | 82 (46%) | 88 | 8 |
+| [tests/cpp/core/result.cpp](tests/cpp/core/result.cpp) | 190 | 82 (43%) | 88 | 20 |
 | [tests/cpp/main.cpp](tests/cpp/main.cpp) | 24 | 21 (88%) | 0 | 3 |
 | [tests/cpp/memory/arc.cpp](tests/cpp/memory/arc.cpp) | 86 | 8 (9%) | 0 | 78 |
 | [tests/cpp/memory/arena.cpp](tests/cpp/memory/arena.cpp) | 563 | 83 (15%) | 0 | 480 |
@@ -132,6 +132,7 @@ Commits that only change this file are left out.
 
 | Commit | Date | Model | Author | Subject |
 | --- | --- | --- | --- | --- |
+| `730be30` | 2026-12-03 | Claude Opus 5.5 | Claude | [FEAT]: Format au::Error With std::format |
 | `8d18bef` | 2026-12-01 | Claude Opus 5.5 | Claude | [FEAT]: Make HeapAllocator Static, Add HeapAllocator::free(ptr) |
 | `37f22aa` | 2026-12-01 | Claude Opus 5.5 | Claude | [FEAT]: Add AUXID_WASM_THREADS To Build Single-Threaded WebAssembly |
 | `b37023c` | 2026-11-25 | Claude Opus 5.5 | Claude | [FIX]: Windows: Text and Buffers Longer Than an Int Can Say |
