@@ -10,10 +10,10 @@ The OS layer is `auxid.time`, `auxid.env`, `auxid.ipc`, `auxid.proc`, `auxid.dl`
 
 | | Human | Claude Fable 5 | Claude Opus 5.5 | All AI |
 | --- | --- | --- | --- | --- |
-| Whole repository, 16,294 lines | **61.0%** | 19.6% | 19.4% | **39.0%** |
+| Whole repository, 16,296 lines | **61.0%** | 19.6% | 19.4% | **39.0%** |
 | Library only, 9,181 lines | **53.3%** | 26.5% | 20.2% | **46.7%** |
 | Library without the OS layer, 6,724 lines | **72.7%** | 6.0% | 21.3% | **27.3%** |
-| AI commits | | 19 | 21 | 40 |
+| AI commits | | 19 | 22 | 41 |
 
 The first commit marked as AI is from 2026-08-26. Percentages are rounded and may not add up to exactly 100.
 
@@ -27,10 +27,10 @@ These numbers follow moved and copied lines back to their source. Without that, 
 | OS layer | 2,457 | 8 (0.3%) | 2,027 (82.5%) | 422 (17.2%) | 0 of 11 |
 | Tests | 2,874 | 1,377 (47.9%) | 616 (21.4%) | 881 (30.7%) | 8 of 23 |
 | Benchmarks | 1,677 | 1,677 (100.0%) | 0 (0.0%) | 0 (0.0%) | 10 of 11 |
-| Build files and presets | 1,394 | 1,335 (95.8%) | 27 (1.9%) | 32 (2.3%) | 19 of 23 |
+| Build files and presets | 1,396 | 1,335 (95.6%) | 27 (1.9%) | 34 (2.4%) | 19 of 23 |
 | CI, tools and config | 908 | 628 (69.2%) | 0 (0.0%) | 280 (30.8%) | 7 of 9 |
 | README and docs | 260 | 34 (13.1%) | 119 (45.8%) | 107 (41.2%) | 0 of 2 |
-| **Total** | 16,294 | 9,947 (61.0%) | 3,191 (19.6%) | 3,156 (19.4%) | 45 of 92 |
+| **Total** | 16,296 | 9,947 (61.0%) | 3,191 (19.6%) | 3,158 (19.4%) | 45 of 92 |
 
 ## Files with AI-written lines
 
@@ -96,7 +96,7 @@ Each count is the number of lines that survive today. The few human lines in fil
 | [CMakeLists.txt](CMakeLists.txt) | 54 | 42 (78%) | 1 | 11 |
 | [cmake/auxid_setup_project.cmake](cmake/auxid_setup_project.cmake) | 81 | 75 (93%) | 0 | 6 |
 | [cmake/toolchains/x64-windows-mingw-gcc.cmake](cmake/toolchains/x64-windows-mingw-gcc.cmake) | 17 | 4 (24%) | 13 | 0 |
-| [src/CMakeLists.txt](src/CMakeLists.txt) | 135 | 107 (79%) | 13 | 15 |
+| [src/CMakeLists.txt](src/CMakeLists.txt) | 137 | 107 (78%) | 13 | 17 |
 
 ### CI, tools and config
 
@@ -132,6 +132,7 @@ Commits that only change this file are left out.
 
 | Commit | Date | Model | Author | Subject |
 | --- | --- | --- | --- | --- |
+| `258e0f4` | 2026-12-03 | Claude Opus 5.5 | Claude | [FIX]: MinGW: Don't Override malloc And free Either |
 | `6a808c7` | 2026-12-03 | Claude Opus 5.5 | Claude | [FIX]: macOS: Don't Override malloc And free |
 | `8d18bef` | 2026-12-01 | Claude Opus 5.5 | Claude | [FEAT]: Make HeapAllocator Static, Add HeapAllocator::free(ptr) |
 | `37f22aa` | 2026-12-01 | Claude Opus 5.5 | Claude | [FEAT]: Add AUXID_WASM_THREADS To Build Single-Threaded WebAssembly |
