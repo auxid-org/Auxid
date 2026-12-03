@@ -10,14 +10,14 @@ The OS layer is `auxid.time`, `auxid.env`, `auxid.ipc`, `auxid.proc`, `auxid.dl`
 
 | | Human | Claude Fable 5 | Claude Opus 5.5 | All AI |
 | --- | --- | --- | --- | --- |
-| Whole repository, 16,325 lines | **61.2%** | 19.6% | 19.3% | **38.8%** |
+| Whole repository, 16,325 lines | **61.0%** | 19.6% | 19.5% | **39.0%** |
 | Library only, 9,198 lines | **53.3%** | 26.4% | 20.3% | **46.7%** |
 | Library without the OS layer, 6,741 lines | **72.6%** | 6.0% | 21.4% | **27.4%** |
-| AI commits | | 19 | 21 | 40 |
+| AI commits | | 19 | 23 | 42 |
 
 The first commit marked as AI is from 2026-08-26. Percentages are rounded and may not add up to exactly 100.
 
-These numbers follow moved and copied lines back to their source. Without that, AI is 40.2% of the repository instead of 38.8%.
+These numbers follow moved and copied lines back to their source. Without that, AI is 40.4% of the repository instead of 39.0%.
 
 ## By area
 
@@ -25,12 +25,12 @@ These numbers follow moved and copied lines back to their source. Without that, 
 | --- | --- | --- | --- | --- | --- |
 | Library, without the OS layer | 6,741 | 4,896 (72.6%) | 403 (6.0%) | 1,442 (21.4%) | 1 of 13 |
 | OS layer | 2,457 | 8 (0.3%) | 2,027 (82.5%) | 422 (17.2%) | 0 of 11 |
-| Tests | 2,886 | 1,397 (48.4%) | 616 (21.3%) | 873 (30.2%) | 8 of 23 |
+| Tests | 2,886 | 1,377 (47.7%) | 616 (21.3%) | 893 (30.9%) | 8 of 23 |
 | Benchmarks | 1,677 | 1,677 (100.0%) | 0 (0.0%) | 0 (0.0%) | 10 of 11 |
-| Build files and presets | 1,396 | 1,346 (96.4%) | 27 (1.9%) | 23 (1.6%) | 19 of 23 |
+| Build files and presets | 1,396 | 1,335 (95.6%) | 27 (1.9%) | 34 (2.4%) | 19 of 23 |
 | CI, tools and config | 908 | 628 (69.2%) | 0 (0.0%) | 280 (30.8%) | 7 of 9 |
 | README and docs | 260 | 34 (13.1%) | 119 (45.8%) | 107 (41.2%) | 0 of 2 |
-| **Total** | 16,325 | 9,986 (61.2%) | 3,192 (19.6%) | 3,147 (19.3%) | 45 of 92 |
+| **Total** | 16,325 | 9,955 (61.0%) | 3,192 (19.6%) | 3,178 (19.5%) | 45 of 92 |
 
 ## Files with AI-written lines
 
@@ -81,7 +81,7 @@ Each count is the number of lines that survive today. The few human lines in fil
 | [tests/cpp/memory/arc.cpp](tests/cpp/memory/arc.cpp) | 86 | 8 (9%) | 0 | 78 |
 | [tests/cpp/memory/arena.cpp](tests/cpp/memory/arena.cpp) | 563 | 83 (15%) | 0 | 480 |
 | [tests/cpp/memory/foreign_thread.cpp](tests/cpp/memory/foreign_thread.cpp) | 52 | 8 (15%) | 41 | 3 |
-| [tests/cpp/memory/heap.cpp](tests/cpp/memory/heap.cpp) | 101 | 63 (62%) | 0 | 38 |
+| [tests/cpp/memory/heap.cpp](tests/cpp/memory/heap.cpp) | 101 | 43 (43%) | 0 | 58 |
 | [tests/cpp/os/dl.cpp](tests/cpp/os/dl.cpp) | 74 | 8 (11%) | 66 | 0 |
 | [tests/cpp/os/env.cpp](tests/cpp/os/env.cpp) | 116 | 8 (7%) | 83 | 25 |
 | [tests/cpp/os/ipc.cpp](tests/cpp/os/ipc.cpp) | 143 | 8 (6%) | 109 | 26 |
@@ -96,7 +96,7 @@ Each count is the number of lines that survive today. The few human lines in fil
 | [CMakeLists.txt](CMakeLists.txt) | 54 | 42 (78%) | 1 | 11 |
 | [cmake/auxid_setup_project.cmake](cmake/auxid_setup_project.cmake) | 81 | 75 (93%) | 0 | 6 |
 | [cmake/toolchains/x64-windows-mingw-gcc.cmake](cmake/toolchains/x64-windows-mingw-gcc.cmake) | 17 | 4 (24%) | 13 | 0 |
-| [src/CMakeLists.txt](src/CMakeLists.txt) | 137 | 118 (86%) | 13 | 6 |
+| [src/CMakeLists.txt](src/CMakeLists.txt) | 137 | 107 (78%) | 13 | 17 |
 
 ### CI, tools and config
 
@@ -132,6 +132,8 @@ Commits that only change this file are left out.
 
 | Commit | Date | Model | Author | Subject |
 | --- | --- | --- | --- | --- |
+| `258e0f4` | 2026-12-03 | Claude Opus 5.5 | Claude | [FIX]: MinGW: Don't Override malloc And free Either |
+| `6a808c7` | 2026-12-03 | Claude Opus 5.5 | Claude | [FIX]: macOS: Don't Override malloc And free |
 | `730be30` | 2026-12-03 | Claude Opus 5.5 | Claude | [FEAT]: Format au::Error With std::format |
 | `8d18bef` | 2026-12-01 | Claude Opus 5.5 | Claude | [FEAT]: Make HeapAllocator Static, Add HeapAllocator::free(ptr) |
 | `37f22aa` | 2026-12-01 | Claude Opus 5.5 | Claude | [FEAT]: Add AUXID_WASM_THREADS To Build Single-Threaded WebAssembly |
