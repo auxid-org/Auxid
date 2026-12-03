@@ -76,6 +76,7 @@ namespace
       add_test("ok", [this] { return ok(); });
       add_test("err", [this] { return err(); });
       add_test("error_type", [this] { return error_type(); });
+      add_test("error_format", [this] { return error_format(); });
       add_test("void_result", [this] { return void_result(); });
 #if defined(__cpp_lib_expected)
       add_test("std_expected_ok", [this] { return std_expected_ok(); });
@@ -151,6 +152,19 @@ namespace
         return false;
       return check_eq(chained.describe(), "fs/2: loading config: open: no such file",
                       "ctx chains outermost-first");
+    }
+
+    auto error_format() -> bool
+    {
+      if (!check_eq(String::format("{}", Error("plain message")), "plain message", "Generic formats as the message"))
+        return false;
+      if (!check_eq(String::format("{}", Error::os(2)), "os/2", "message-free formats as domain/code"))
+        return false;
+
+      Result<i32> inner = fail("open: no such file");
+      Result<i32> outer = fail("loading config: {}", inner.unwrap_err());
+      return check_eq(outer.unwrap_err().describe(), "loading config: open: no such file",
+                      "fail() takes an Error argument");
     }
 
     auto void_result() -> bool

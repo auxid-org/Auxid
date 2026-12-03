@@ -4090,3 +4090,22 @@ struct std::formatter<au::StringView>
     return std::copy(view.begin(), view.end(), ctx.out());
   }
 };
+
+// Formats an au::Error the way Error::describe() renders it, so a Result's
+// error can go straight into a "{}" (logs, fail(), String::format).
+template<>
+struct std::formatter<au::Error>
+{
+  template<class ParseContext> constexpr auto parse(ParseContext &ctx)
+  {
+    return ctx.begin();
+  }
+
+  template<class FormatContext>
+  [[nodiscard]] auto format(const au::Error &error, FormatContext &ctx) const
+  {
+    const auto text = error.describe();
+    const std::string_view view{text.data(), text.size()};
+    return std::copy(view.begin(), view.end(), ctx.out());
+  }
+};
