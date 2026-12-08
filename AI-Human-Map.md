@@ -10,10 +10,10 @@ The OS layer is `auxid.time`, `auxid.env`, `auxid.ipc`, `auxid.proc`, `auxid.dl`
 
 | | Human | Claude Fable 5 | Claude Opus 5.5 | All AI |
 | --- | --- | --- | --- | --- |
-| Whole repository, 16,325 lines | **61.0%** | 19.6% | 19.5% | **39.0%** |
+| Whole repository, 16,329 lines | **61.0%** | 19.5% | 19.5% | **39.0%** |
 | Library only, 9,198 lines | **53.3%** | 26.4% | 20.3% | **46.7%** |
 | Library without the OS layer, 6,741 lines | **72.6%** | 6.0% | 21.4% | **27.4%** |
-| AI commits | | 19 | 23 | 42 |
+| AI commits | | 19 | 25 | 44 |
 
 The first commit marked as AI is from 2026-08-26. Percentages are rounded and may not add up to exactly 100.
 
@@ -28,9 +28,9 @@ These numbers follow moved and copied lines back to their source. Without that, 
 | Tests | 2,886 | 1,377 (47.7%) | 616 (21.3%) | 893 (30.9%) | 8 of 23 |
 | Benchmarks | 1,677 | 1,677 (100.0%) | 0 (0.0%) | 0 (0.0%) | 10 of 11 |
 | Build files and presets | 1,396 | 1,335 (95.6%) | 27 (1.9%) | 34 (2.4%) | 19 of 23 |
-| CI, tools and config | 908 | 628 (69.2%) | 0 (0.0%) | 280 (30.8%) | 7 of 9 |
-| README and docs | 260 | 34 (13.1%) | 119 (45.8%) | 107 (41.2%) | 0 of 2 |
-| **Total** | 16,325 | 9,955 (61.0%) | 3,192 (19.6%) | 3,178 (19.5%) | 45 of 92 |
+| CI, tools and config | 909 | 628 (69.1%) | 0 (0.0%) | 281 (30.9%) | 7 of 9 |
+| README and docs | 263 | 34 (12.9%) | 119 (45.2%) | 110 (41.8%) | 0 of 2 |
+| **Total** | 16,329 | 9,955 (61.0%) | 3,192 (19.5%) | 3,182 (19.5%) | 45 of 92 |
 
 ## Files with AI-written lines
 
@@ -103,13 +103,13 @@ Each count is the number of lines that survive today. The few human lines in fil
 | File | Lines | Human | Claude Fable 5 | Claude Opus 5.5 |
 | --- | --- | --- | --- | --- |
 | [.github/workflows/ci.yaml](.github/workflows/ci.yaml) | 254 | 225 (89%) | 0 | 29 |
-| [tools/authorship_map.py](tools/authorship_map.py) | 251 | 0 (0%) | 0 | 251 |
+| [tools/authorship_map.py](tools/authorship_map.py) | 252 | 0 (0%) | 0 | 252 |
 
 ### README and docs
 
 | File | Lines | Human | Claude Fable 5 | Claude Opus 5.5 |
 | --- | --- | --- | --- | --- |
-| [README.md](README.md) | 137 | 34 (25%) | 1 | 102 |
+| [README.md](README.md) | 140 | 34 (24%) | 1 | 105 |
 | [docs/OS-CONTRACT.md](docs/OS-CONTRACT.md) | 123 | 0 (0%) | 118 | 5 |
 
 AI commits changed these files too, but none of their lines survive:
@@ -118,7 +118,7 @@ AI commits changed these files too, but none of their lines survive:
 
 ## Files with no AI code commits
 
-The two AI relicense commits changed the licence header in most of these. Nothing else in them has an AI commit.
+The 3 AI relicense commits changed the licence header in most of these. Nothing else in them has an AI commit.
 
 - **Library, without the OS layer:** `include/auxid/api.hpp`
 - **Tests:** `tests/cpp/containers/format.cpp`, `tests/cpp/containers/hash_base.cpp`, `tests/cpp/containers/hash_map.cpp`, `tests/cpp/containers/hash_set.cpp`, `tests/cpp/containers/iterator_concepts.cpp`, `tests/cpp/containers/option.cpp`, `tests/cpp/containers/pair.cpp`, `tests/cpp/containers/slot_map.cpp`
@@ -132,6 +132,8 @@ Commits that only change this file are left out.
 
 | Commit | Date | Model | Author | Subject |
 | --- | --- | --- | --- | --- |
+| `066cc92` | 2026-12-08 | Claude Opus 5.5 | Aravinda Samarathunga | [MAINTAIN]: Record The Dual-License Commit As A Licence-Only Commit |
+| `f52e2d4` | 2026-12-08 | Claude Opus 5.5 | Aravinda Samarathunga | [LEGAL]: Dual-License Under Apache-2.0 OR MIT |
 | `258e0f4` | 2026-12-03 | Claude Opus 5.5 | Claude | [FIX]: MinGW: Don't Override malloc And free Either |
 | `6a808c7` | 2026-12-03 | Claude Opus 5.5 | Claude | [FIX]: macOS: Don't Override malloc And free |
 | `730be30` | 2026-12-03 | Claude Opus 5.5 | Claude | [FEAT]: Format au::Error With std::format |
@@ -181,7 +183,7 @@ Commits that only change this file are left out.
 
 - A commit counts as AI when its author is Claude or it has a `Co-Authored-By` trailer that names an AI model. The model name comes from the trailer.
 - Each line goes to the commit that last changed it: `git blame -w -M -C -C`, which ignores whitespace and follows moved and copied code back to its source.
-- Blank lines and licence headers are left out, and so are `LICENSE`, the logo, vendored code, benchmark results and this file.
+- Blank lines and licence headers are left out, and so are `LICENSE-APACHE`, `LICENSE-MIT`, the logo, vendored code, benchmark results and this file.
 
 What it cannot show:
 

@@ -2,7 +2,7 @@
   <img src="logo.png" alt="Auxid Logo" width="190" style="border-radius: 1.15rem;"/>
   <br/>
 
-  <img src="https://img.shields.io/badge/license-Apache_2.0-darkblue.svg" alt="License"/>
+  <img src="https://img.shields.io/badge/license-Apache_2.0_OR_MIT-darkblue.svg" alt="License"/>
   <img src="https://img.shields.io/badge/standard-C%2B%2B20-darkred.svg" alt="C++ Standard"/>
   <img src="https://img.shields.io/badge/compiler-MSVC | Clang | GCC-darkgreen.svg" alt="Compiler"/>
   <img src="https://img.shields.io/badge/platforms-Linux | Windows | macOS | WASM-darkslateblue.svg" alt="Platforms"/>
@@ -184,6 +184,11 @@ The library is static unless you pass `-DAuxid_BUILD_SHARED=ON`. CI tests the sh
 
 ## License
 
-Copyright © 2026 IASoft (PVT) LTD. Licensed under the [Apache License, Version 2.0](LICENSE).
+Copyright © 2026 IASoft (PVT) LTD. Licensed under either of, at your option:
+
+- the [Apache License, Version 2.0](LICENSE-APACHE)
+- the [MIT License](LICENSE-MIT)
+
+Unless you explicitly state otherwise, any contribution you submit for inclusion in Auxid is licensed as above, without any additional terms or conditions.
 
 The vendored [rpmalloc](https://github.com/mjansson/rpmalloc) and [wyhash](https://github.com/wangyi-fudan/wyhash) keep their own licenses, recorded in their source headers.
