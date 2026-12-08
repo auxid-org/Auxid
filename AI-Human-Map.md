@@ -181,7 +181,7 @@ Commits that only change this file are left out.
 
 - A commit counts as AI when its author is Claude or it has a `Co-Authored-By` trailer that names an AI model. The model name comes from the trailer.
 - Each line goes to the commit that last changed it: `git blame -w -M -C -C`, which ignores whitespace and follows moved and copied code back to its source.
-- Blank lines and licence headers are left out, and so are `LICENSE`, the logo, vendored code, benchmark results and this file.
+- Blank lines and licence headers are left out, and so are `LICENSE-APACHE`, `LICENSE-MIT`, the logo, vendored code, benchmark results and this file.
 
 What it cannot show:
 
