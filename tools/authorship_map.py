@@ -35,6 +35,7 @@ END = "<!-- /measured -->"
 LICENCE_COMMITS = {
     "ef1f3e0",
     "1a658b5",
+    "f52e2d4",
 }
 
 # Short hash -> model, for AI-written commits that were merged with a missing or
