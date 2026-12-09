@@ -105,7 +105,7 @@ if(CMAKE_DL_LIBS)
     target_link_libraries(libauxid PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
-target_compile_options(libauxid PUBLIC  ${AUXID_CXX_FLAGS_NO_EXCEPTIONS} ${AUXID_CXX_FLAGS_NO_RTTI})
+target_compile_options(libauxid PUBLIC  ${AUXID_CXX_FLAGS_NO_EXCEPTIONS} $<$<COMPILE_LANGUAGE:CXX>:${AUXID_CXX_FLAGS_NO_RTTI}>)
 target_link_options(libauxid    PRIVATE ${AUXID_LINK_FLAGS_INTERNAL})
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
