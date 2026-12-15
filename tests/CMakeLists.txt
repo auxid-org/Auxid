@@ -30,7 +30,7 @@ target_precompile_headers(TestSuite PRIVATE
     <new>
     <vector>
 )
-target_link_libraries(TestSuite PRIVATE libauxid)
+target_link_libraries(TestSuite PRIVATE libauxid libauxid-test)
 if(Auxid_BUILD_SHARED AND WIN32)
     add_custom_command(TARGET TestSuite POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
