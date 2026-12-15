@@ -146,7 +146,7 @@ Debug builds panic if you clear or destroy an arena while a handle to it is stil
 | [`auxid.dl`](src/ixx/auxid-dl.ixx) | `Library`: open, look up a symbol, close |
 | [`auxid.test`](src/ixx/auxid-test.ixx) | The small test framework Auxid uses for its own tests |
 
-Interfaces are in `src/ixx`, implementations in `src/cpp`, and the public headers (`api.hpp`, `macros.hpp` and `freestanding.hpp`) in `include/auxid`. rpmalloc, wyhash and {fmt} are vendored under `src/c/vendor` and `src/h/vendor`.
+Interfaces are in `src/ixx`, implementations in `src/cpp`, and the public headers (`api.hpp`, `macros.hpp`, `freestanding.hpp` and `format.hpp`) in `include/auxid`. rpmalloc and wyhash are vendored under `src/c/vendor` and `src/h/vendor`, and {fmt} under `include/auxid/vendor`.
 
 ## Without an operating system: libauxid-core
 
@@ -201,4 +201,4 @@ Copyright © 2026 IASoft (PVT) LTD. Licensed under either of, at your option:
 
 Unless you explicitly state otherwise, any contribution you submit for inclusion in Auxid is licensed as above, without any additional terms or conditions.
 
-The vendored [rpmalloc](https://github.com/mjansson/rpmalloc) and [wyhash](https://github.com/wangyi-fudan/wyhash) keep their own licenses, recorded in their source headers. The vendored [{fmt}](https://github.com/fmtlib/fmt), used by `libauxid-core`, keeps its MIT license, in `src/h/vendor/fmt/LICENSE`.
+The vendored [rpmalloc](https://github.com/mjansson/rpmalloc) and [wyhash](https://github.com/wangyi-fudan/wyhash) keep their own licenses, recorded in their source headers. The vendored [{fmt}](https://github.com/fmtlib/fmt), which Auxid formats with, keeps its MIT license, in `include/auxid/vendor/fmt/LICENSE`.

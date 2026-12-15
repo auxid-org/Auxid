@@ -10,11 +10,26 @@
  */
 
 /*
- * The vendored {fmt} (src/h/vendor/fmt, unmodified) for libauxid-core, with no hosted headers.
+ * Auxid's formatting: the vendored {fmt} 12.2.1 (include/auxid/vendor/fmt, unmodified), in
+ * both libauxid and libauxid-core. String::format, fail(fmt, args...) and the Logger format
+ * with it, so they take fmt's format syntax.
  *
- * fmt's formatting engine needs only freestanding headers. The rest of fmt (printing to FILE*,
- * building std::string, std::system_error, locales) does not, but it is in the same headers and
- * has to compile. This header does that without patching fmt:
+ * To format a type of your own, include this header and specialize fmt::formatter:
+ *
+ *   #include <auxid/format.hpp>
+ *   template<> struct fmt::formatter<Point> : fmt::formatter<fmt::string_view> { ... };
+ *
+ * Include fmt only through this header, never <auxid/vendor/fmt/...> directly: the header fixes
+ * fmt's configuration (no exceptions, no header-only build, FMT_API = AUXID_API), and every
+ * translation unit has to see the same one. fmt's non-template functions are compiled once,
+ * into the library, from src/cpp/auxid-fmt.cpp. Header-only, every importer of
+ * auxid.containers would emit them too, and GCC on PE/COFF emits their function-local statics
+ * outside COMDAT sections, so they collide at link.
+ *
+ * libauxid-core has no hosted headers, while fmt's formatting engine needs only freestanding
+ * ones. The rest of fmt (printing to FILE*, building std::string, std::system_error, locales)
+ * is in the same headers and has to compile, so in libauxid-core this header compiles it
+ * without patching fmt:
  *
  * - FMT_MODULE stops fmt including any headers of its own. This header includes the freestanding
  *   ones fmt needs instead.
@@ -26,39 +41,51 @@
  * - FILE, stdout, stderr, errno, malloc and free are redirected the same way. fmt's own heap use
  *   (memory_buffer, very long float conversions) goes to auxid_heap_alloc and auxid_heap_free.
  * - FMT_THROW and fmt's assertion handler call auxid_panic.
- * - fmt is not header-only: its non-template functions (format-inl.h) are compiled once, in
- *   src/cpp/auxid-fmt.cpp, which defines AUXID_FMT_IMPLEMENTATION before including this header.
- *   Compiled header-only, every importer of auxid.containers would emit them too, and GCC on
- *   PE/COFF emits their function-local statics outside COMDAT sections, so they collide at link.
  *
  * Every redirected name is saved with push_macro and restored afterwards; only fmt's own FMT_
- * configuration macros stay defined.
- * Include it only from libauxid-core's global module fragment, after the headers it includes.
+ * configuration macros stay defined. fmt passes doubles in floating-point registers, so it is
+ * not available to a libauxid-core target compiled without them (AUXID_HAS_FP_REGISTERS).
  */
 
 #pragma once
 
-#include <auxid/freestanding.hpp>
+#include <auxid/macros.hpp>
 
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <limits>
-#include <new>
-#include <string_view>
-#include <type_traits>
-#include <utility>
+// The configuration every translation unit shares. Without exceptions, an invalid format string
+// or argument reports and aborts in libauxid, and panics in libauxid-core.
+#define FMT_API AUXID_API
+#define FMT_USE_EXCEPTIONS 0
 
-#include <float.h>
-#include <limits.h>
-#include <stddef.h>
-#include <stdint.h>
-#include <string.h>
+#if !AUXID_FREESTANDING
+#  include <auxid/vendor/fmt/format.h>
+#  ifdef AUXID_FMT_IMPLEMENTATION
+#    include <auxid/vendor/fmt/format-inl.h>
+#  endif
+#elif !AUXID_HAS_FP_REGISTERS
+#  error "fmt needs floating-point registers, and this target is compiled without them. See docs/FREESTANDING.md."
+#else
 
-#if defined(_MSC_VER) && !defined(__clang__)
-#  include <intrin.h> // fmt/format.h: _BitScanReverse, _umul128
-#endif
+#  include <auxid/freestanding.hpp>
+
+#  include <bit>
+#  include <cstddef>
+#  include <cstdint>
+#  include <iterator>
+#  include <limits>
+#  include <new>
+#  include <string_view>
+#  include <type_traits>
+#  include <utility>
+
+#  include <float.h>
+#  include <limits.h>
+#  include <stddef.h>
+#  include <stdint.h>
+#  include <string.h>
+
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    include <intrin.h> // fmt/format.h: _BitScanReverse, _umul128
+#  endif
 
 [[noreturn]] inline void auxid_fmt_fail(const char *what) noexcept
 {
@@ -309,7 +336,7 @@ private:
   using string = basic_string<char>;
   using wstring = basic_string<wchar_t>;
 
-  // fmt constructs these only to throw them; FMT_THROW below discards them unevaluated.
+  // fmt constructs these only as FMT_THROW's argument, which FMT_THROW below discards unevaluated.
   struct runtime_error
   {
     explicit runtime_error(const char *)
@@ -369,7 +396,7 @@ private:
   };
 
   // <cmath>, which is hosted, for the three classifications fmt's float formatting uses.
-#if defined(__GNUC__) || defined(__clang__)
+#  if defined(__GNUC__) || defined(__clang__)
   template<typename T> constexpr auto signbit(T x) noexcept -> bool
   {
     return __builtin_signbit(x);
@@ -384,7 +411,7 @@ private:
   {
     return __builtin_isnan(x);
   }
-#else
+#  else
   // MSVC: long double is double.
   constexpr auto signbit(double x) noexcept -> bool
   {
@@ -410,7 +437,7 @@ private:
   {
     return !isnan(x - x);
   }
-#endif
+#  endif
 
   // <cstdio> and <cstdlib>, as named std::fwrite and so on (see the macros below).
   using ::auxid_fmt_abort;
@@ -422,69 +449,68 @@ private:
   using ::auxid_fmt_fwrite;
 } // namespace auxid_fmt_std
 
-#pragma push_macro("std")
-#pragma push_macro("FILE")
-#pragma push_macro("stdout")
-#pragma push_macro("stderr")
-#pragma push_macro("errno")
-#pragma push_macro("malloc")
-#pragma push_macro("free")
-#pragma push_macro("fprintf")
-#pragma push_macro("fwrite")
-#pragma push_macro("fputc")
-#pragma push_macro("fputs")
-#pragma push_macro("fflush")
-#pragma push_macro("abort")
-#pragma push_macro("EOF")
-#undef std
-#undef FILE
-#undef stdout
-#undef stderr
-#undef errno
-#undef malloc
-#undef free
-#undef fprintf
-#undef fwrite
-#undef fputc
-#undef fputs
-#undef fflush
-#undef abort
-#define std auxid_fmt_std
-#define FILE auxid_fmt_FILE
-#define stdout auxid_fmt_stdout
-#define stderr auxid_fmt_stderr
-#define errno auxid_fmt_errno
-#define malloc auxid_fmt_malloc
-#define free auxid_fmt_free
-#define fprintf auxid_fmt_fprintf
-#define fwrite auxid_fmt_fwrite
-#define fputc auxid_fmt_fputc
-#define fputs auxid_fmt_fputs
-#define fflush auxid_fmt_fflush
-#define abort auxid_fmt_abort
-#ifndef EOF
-#  define EOF (-1) // format-inl.h's FILE reader; <cstdio> isn't freestanding
-#endif
+#  pragma push_macro("std")
+#  pragma push_macro("FILE")
+#  pragma push_macro("stdout")
+#  pragma push_macro("stderr")
+#  pragma push_macro("errno")
+#  pragma push_macro("malloc")
+#  pragma push_macro("free")
+#  pragma push_macro("fprintf")
+#  pragma push_macro("fwrite")
+#  pragma push_macro("fputc")
+#  pragma push_macro("fputs")
+#  pragma push_macro("fflush")
+#  pragma push_macro("abort")
+#  pragma push_macro("EOF")
+#  undef std
+#  undef FILE
+#  undef stdout
+#  undef stderr
+#  undef errno
+#  undef malloc
+#  undef free
+#  undef fprintf
+#  undef fwrite
+#  undef fputc
+#  undef fputs
+#  undef fflush
+#  undef abort
+#  define std auxid_fmt_std
+#  define FILE auxid_fmt_FILE
+#  define stdout auxid_fmt_stdout
+#  define stderr auxid_fmt_stderr
+#  define errno auxid_fmt_errno
+#  define malloc auxid_fmt_malloc
+#  define free auxid_fmt_free
+#  define fprintf auxid_fmt_fprintf
+#  define fwrite auxid_fmt_fwrite
+#  define fputc auxid_fmt_fputc
+#  define fputs auxid_fmt_fputs
+#  define fflush auxid_fmt_fflush
+#  define abort auxid_fmt_abort
+#  ifndef EOF
+#    define EOF (-1) // format-inl.h's FILE reader; <cstdio> isn't freestanding
+#  endif
 
-#define FMT_MODULE
-#define FMT_USE_EXCEPTIONS 0
-#define FMT_USE_LOCALE 0
-#define FMT_CUSTOM_ASSERT_FAIL
-#define FMT_USE_WRITE_CONSOLE // no Windows console code
-#define FMT_THROW(x) ::auxid_fmt_fail("fmt: invalid format string or argument")
+#  define FMT_MODULE
+#  define FMT_USE_LOCALE 0
+#  define FMT_CUSTOM_ASSERT_FAIL
+#  define FMT_USE_WRITE_CONSOLE // no Windows console code
+#  define FMT_THROW(x) ::auxid_fmt_fail("fmt: invalid format string or argument")
 
-#if defined(__GNUC__) || defined(__clang__)
-#  pragma GCC diagnostic push
+#  if defined(__GNUC__) || defined(__clang__)
+#    pragma GCC diagnostic push
 // fmt/format-inl.h's report_error ignores its message once FMT_THROW is ours.
-#  pragma GCC diagnostic ignored "-Wunused-parameter"
-#endif
-#include <fmt/format.h>
-#ifdef AUXID_FMT_IMPLEMENTATION
-#  include <fmt/format-inl.h>
-#endif
-#if defined(__GNUC__) || defined(__clang__)
-#  pragma GCC diagnostic pop
-#endif
+#    pragma GCC diagnostic ignored "-Wunused-parameter"
+#  endif
+#  include <auxid/vendor/fmt/format.h>
+#  ifdef AUXID_FMT_IMPLEMENTATION
+#    include <auxid/vendor/fmt/format-inl.h>
+#  endif
+#  if defined(__GNUC__) || defined(__clang__)
+#    pragma GCC diagnostic pop
+#  endif
 
 FMT_BEGIN_NAMESPACE
 FMT_NORETURN inline void assert_fail(const char *, int, const char *message)
@@ -494,17 +520,19 @@ FMT_NORETURN inline void assert_fail(const char *, int, const char *message)
 
 FMT_END_NAMESPACE
 
-#pragma pop_macro("EOF")
-#pragma pop_macro("abort")
-#pragma pop_macro("fflush")
-#pragma pop_macro("fputs")
-#pragma pop_macro("fputc")
-#pragma pop_macro("fwrite")
-#pragma pop_macro("fprintf")
-#pragma pop_macro("free")
-#pragma pop_macro("malloc")
-#pragma pop_macro("errno")
-#pragma pop_macro("stderr")
-#pragma pop_macro("stdout")
-#pragma pop_macro("FILE")
-#pragma pop_macro("std")
+#  pragma pop_macro("EOF")
+#  pragma pop_macro("abort")
+#  pragma pop_macro("fflush")
+#  pragma pop_macro("fputs")
+#  pragma pop_macro("fputc")
+#  pragma pop_macro("fwrite")
+#  pragma pop_macro("fprintf")
+#  pragma pop_macro("free")
+#  pragma pop_macro("malloc")
+#  pragma pop_macro("errno")
+#  pragma pop_macro("stderr")
+#  pragma pop_macro("stdout")
+#  pragma pop_macro("FILE")
+#  pragma pop_macro("std")
+
+#endif // AUXID_FREESTANDING

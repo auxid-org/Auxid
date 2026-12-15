@@ -21,7 +21,7 @@ module;
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <format>
+#include <auxid/format.hpp>
 #include <new>
 #include <string>
 #include <string_view>
@@ -66,10 +66,7 @@ export namespace au::test
       {
         if (value == nullptr)
           return String("nullptr");
-        char buf[32];
-        // SAFETY: bounded by sizeof(buf), which fits any pointer, and the format matches.
-        AU_UNSAFE std::snprintf(buf, sizeof(buf), "ptr(%p)", static_cast<const void *>(value));
-        return String(buf);
+        return String::format("ptr({})", static_cast<const void *>(value));
       }
     }
     else if constexpr (std::is_arithmetic_v<T>)
@@ -236,7 +233,7 @@ public:
     {
       if (!value)
       {
-        detail::write_stdout(std::format("{}    {}... {}FAILED{}\n", console::BLUE, std::string_view(description),
+        detail::write_stdout(fmt::format("{}    {}... {}FAILED{}\n", console::BLUE, std::string_view(description),
                                          console::RED, console::RESET));
         return false;
       }
@@ -247,7 +244,7 @@ public:
     {
       if (value)
       {
-        detail::write_stdout(std::format("{}    {}... {}FAILED{}\n", console::BLUE, std::string_view(description),
+        detail::write_stdout(fmt::format("{}    {}... {}FAILED{}\n", console::BLUE, std::string_view(description),
                                          console::RED, console::RESET));
         return false;
       }
@@ -262,8 +259,10 @@ public:
 private:
     auto print_fail(const char *desc, const String &v1, const String &v2) -> void
     {
-      detail::write_stdout(std::format("{}    {}... {}FAILED\n      Expected: {}\n      Actual:   {}{}\n",
-                                       console::BLUE, std::string_view(desc), console::RED, v2, v1, console::RESET));
+      detail::write_stdout(fmt::format("{}    {}... {}FAILED\n      Expected: {}\n      Actual:   {}{}\n",
+                                       console::BLUE, std::string_view(desc), console::RED,
+                                       std::string_view(v2.data(), v2.size()), std::string_view(v1.data(), v1.size()),
+                                       console::RESET));
     }
 
     Vec<TestUnit> m_units;

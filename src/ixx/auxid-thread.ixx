@@ -17,7 +17,7 @@ module;
 #include <auxid/macros.hpp>
 
 #include <condition_variable>
-#include <format>
+#include <auxid/format.hpp>
 #include <mutex>
 #include <tuple>
 #include <type_traits>
@@ -97,29 +97,29 @@ public:
     typedef void (*LogHandler_FuncT)(const char *msg, ELevel level);
 
 public:
-    template<typename... Args> auto trace(std::format_string<Args...> fmt, Args &&...args) -> void
+    template<typename... Args> auto trace(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
-      log_impl(LEVEL_TRACE, fmt.get(), std::make_format_args(args...));
+      log_impl(LEVEL_TRACE, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
-    template<typename... Args> auto debug(std::format_string<Args...> fmt, Args &&...args) -> void
+    template<typename... Args> auto debug(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
-      log_impl(LEVEL_DEBUG, fmt.get(), std::make_format_args(args...));
+      log_impl(LEVEL_DEBUG, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
-    template<typename... Args> auto info(std::format_string<Args...> fmt, Args &&...args) -> void
+    template<typename... Args> auto info(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
-      log_impl(LEVEL_INFO, fmt.get(), std::make_format_args(args...));
+      log_impl(LEVEL_INFO, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
-    template<typename... Args> auto warn(std::format_string<Args...> fmt, Args &&...args) -> void
+    template<typename... Args> auto warn(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
-      log_impl(LEVEL_WARN, fmt.get(), std::make_format_args(args...));
+      log_impl(LEVEL_WARN, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
-    template<typename... Args> auto error(std::format_string<Args...> fmt, Args &&...args) -> void
+    template<typename... Args> auto error(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
-      log_impl(LEVEL_ERROR, fmt.get(), std::make_format_args(args...));
+      log_impl(LEVEL_ERROR, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
 public:
@@ -131,7 +131,12 @@ public:
     }
 
 private:
-    auto log_impl(ELevel level, StringView fmt, std::format_args args) -> void;
+    static auto format_view(fmt::string_view fmt) -> StringView
+    {
+      return StringView(fmt.data(), fmt.size());
+    }
+
+    auto log_impl(ELevel level, StringView fmt, fmt::format_args args) -> void;
     static auto default_handler(const char *msg, ELevel level) -> void;
 
     Mutex &m_logger_mutex_ref;

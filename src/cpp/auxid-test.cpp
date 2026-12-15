@@ -11,7 +11,7 @@ module;
 
 #include <auxid/macros.hpp>
 
-#include <format>
+#include <auxid/format.hpp>
 #include <string_view>
 #include <vector>
 
@@ -49,12 +49,12 @@ namespace au::test::impl
 {
   AUXID_API auto print_block_header(std::string_view name) -> void
   {
-    detail::write_stdout(std::format("{}Testing [{}]...{}\n", console::MAGENTA, name, console::RESET));
+    detail::write_stdout(fmt::format("{}Testing [{}]...{}\n", console::MAGENTA, name, console::RESET));
   }
 
   AUXID_API auto print_test_progress(std::string_view name) -> void
   {
-    detail::write_stdout(std::format("{}  Testing {}...\n{}", console::YELLOW, name, console::RESET));
+    detail::write_stdout(fmt::format("{}  Testing {}...\n{}", console::YELLOW, name, console::RESET));
   }
 
   AUXID_API auto print_blank_line() -> void
@@ -65,13 +65,13 @@ namespace au::test::impl
   AUXID_API auto print_discovered(usize count) -> void
   {
     detail::write_stdout(
-        std::format("{}[AUTest] Discovered {} Test Blocks\n\n{}", console::CYAN, count, console::RESET));
+        fmt::format("{}[AUTest] Discovered {} Test Blocks\n\n{}", console::CYAN, count, console::RESET));
   }
 
   AUXID_API auto print_summary(usize fail_count, usize test_count, usize block_count) -> void
   {
     detail::write_stdout(
-        std::format("{}\n-----------------------------------\n\t      SUMMARY\n-----------------------------------\n",
+        fmt::format("{}\n-----------------------------------\n\t      SUMMARY\n-----------------------------------\n",
                     console::GREEN));
 
     if (fail_count == 0)
@@ -82,11 +82,11 @@ namespace au::test::impl
     {
       const f64 success_rate =
           test_count == 0 ? 0.0 : (100.0 * static_cast<f64>(test_count - fail_count) / static_cast<f64>(test_count));
-      detail::write_stdout(std::format("{}{} OF {} TESTS FAILED\n{}Success Rate: {:.2f}%\n", console::RED, fail_count,
+      detail::write_stdout(fmt::format("{}{} OF {} TESTS FAILED\n{}Success Rate: {:.2f}%\n", console::RED, fail_count,
                                        test_count, console::YELLOW, success_rate));
     }
 
-    detail::write_stdout(std::format("{}Ran {} test(s) across {} block(s)\n{}-----------------------------------{}\n",
+    detail::write_stdout(fmt::format("{}Ran {} test(s) across {} block(s)\n{}-----------------------------------{}\n",
                                      console::MAGENTA, test_count, block_count, console::GREEN, console::RESET));
   }
 } // namespace au::test::impl
