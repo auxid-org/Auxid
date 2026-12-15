@@ -9,16 +9,16 @@
  * Copies of both licenses are in the LICENSE-APACHE and LICENSE-MIT files at the root of this project.
  */
 
-// libauxid-core's one copy of the vendored {fmt}'s non-template functions, which
-// auxid.containers declares through <auxid_fmt.hpp>. This is fmt's own src/format.cc, without
+// The library's one copy of the vendored {fmt}'s non-template functions, which
+// <auxid/format.hpp> declares. Compiled into both libauxid and libauxid-core. This is fmt's own src/format.cc, without
 // the locale instantiations (FMT_USE_LOCALE is 0).
 
 #include <auxid/macros.hpp>
 
-// Like auxid.containers, nothing of fmt without floating-point registers.
-#if AUXID_HAS_FP_REGISTERS
+// Like auxid.containers, libauxid-core has no fmt without floating-point registers.
+#if !AUXID_FREESTANDING || AUXID_HAS_FP_REGISTERS
 #  define AUXID_FMT_IMPLEMENTATION
-#  include <auxid_fmt.hpp>
+#  include <auxid/format.hpp>
 
 FMT_BEGIN_NAMESPACE
 
@@ -36,4 +36,4 @@ namespace detail
 
 FMT_END_NAMESPACE
 
-#endif // AUXID_HAS_FP_REGISTERS
+#endif

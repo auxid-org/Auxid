@@ -1,7 +1,7 @@
 # Configuration for tools/authorship_map.py. The rules are in docs/AI-HUMAN-MAP-SPEC.md.
 # Top-level keys first: a key after an [[area]] table belongs to that table.
 engineers = ["*@iasoft.dev"]
-excluded = ["src/*/vendor/**"]
+excluded = ["src/*/vendor/**", "include/auxid/vendor/**"]
 excluded_label = "vendored third-party code"
 not_code = ["**/*.md", "docs/**", "LICENSE*", "Doxyfile", "**/*.png", "**/*.jpg", "**/*.svg", "**/*.ico", "**/*.crt", "**/*.key", ".vscode/**", "**/package-lock.json", "**/.DS_Store", "benchmarks/results/**"]
 

@@ -42,7 +42,7 @@ function(_auxid_configure_library target)
         "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
     )
     # Importers compile the module interfaces themselves, from the installed copies, so the
-    # headers those interfaces include (wyhash, rpmalloc, fmt and auxid_fmt.hpp) are installed
+    # headers those interfaces include (wyhash and rpmalloc) are installed
     # too, under include/auxid/vendor. auxid_win32.hpp is only used by implementation units.
     target_include_directories(${target} PRIVATE
         "$<BUILD_INTERFACE:${AUXID_ROOT}/src/h/vendor>"
@@ -51,6 +51,13 @@ function(_auxid_configure_library target)
     )
 
     target_compile_options(${target} PUBLIC ${AUXID_CXX_FLAGS_NO_EXCEPTIONS} $<$<COMPILE_LANGUAGE:CXX>:${AUXID_CXX_FLAGS_NO_RTTI}>)
+
+    # The vendored {fmt} requires UTF-8 string literals on MSVC (a static_assert in fmt/base.h).
+    # PUBLIC because importers compile auxid.containers, which includes fmt, themselves, and
+    # code that includes <auxid/format.hpp> includes it too.
+    if(MSVC)
+        target_compile_options(${target} PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
+    endif()
 
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         target_compile_options(${target} PRIVATE -Wno-TU-local-entity-exposure)
@@ -93,11 +100,6 @@ if(NOT MSVC)
     target_compile_options(libauxid-core PRIVATE -U_FORTIFY_SOURCE)
 endif()
 
-# The vendored {fmt} requires UTF-8 string literals on MSVC (a static_assert in fmt/base.h).
-# PUBLIC because importers compile auxid.containers, which includes fmt, themselves.
-if(MSVC)
-    target_compile_options(libauxid-core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
-endif()
 
 # -ffreestanding is PUBLIC because a module's importers must be compiled the way the module
 # was. A kernel adds its own target flags (-mno-red-zone, -mcmodel=kernel, /kernel, ...) on top.
@@ -146,7 +148,7 @@ if(NOT Auxid_BUILD_HOSTED)
     return()
 endif()
 
-set(SRC_FILES)
+set(SRC_FILES cpp/auxid-fmt.cpp)
 
 if(NOT AUXID_USE_SYSTEM_MALLOC)
     list(APPEND SRC_FILES "c/vendor/rpmalloc/rpmalloc.c")

@@ -36,7 +36,7 @@ using namespace au;
 | --- | --- | --- |
 | `auxid.core` | `Result`, `fail`, `panic`, integer types, `construct_at`, `Version`, `build::*` | `Mutex`, `detail::write_stdout`/`write_stderr` |
 | `auxid.memory` | `HeapAllocator` (on the hooks below), `ArenaAllocator`, `AllocatorRef`, `StdAllocatorAdapter`, `Box`, `Arc`, `IntrusiveArc` | rpmalloc |
-| `auxid.containers` | `String`/`BasicString`, `String::format`, `fail(fmt, args...)`, `StringView`, `Option`, `Vec` (a `CompactVec`, see below), `CompactVec`, `TinyVec`, `HashMap`, `HashSet`, `SlotMap`, `SpscQueue`, `Span`, `Pair`, `Error` | the `std::formatter` specializations, `Error::os_last` |
+| `auxid.containers` | `String`/`BasicString`, `String::format`, `fail(fmt, args...)`, `StringView`, `Option`, `Vec` (a `CompactVec`, see below), `CompactVec`, `TinyVec`, `HashMap`, `HashSet`, `SlotMap`, `SpscQueue`, `Span`, `Pair`, `Error` | `Error::os_last` |
 | Other modules | | `auxid.thread`, `fs`, `time`, `env`, `ipc`, `proc`, `dl`, `test` |
 
 `build::IS_FREESTANDING` is `true` in `libauxid-core`, for code shared between the two.
@@ -47,16 +47,16 @@ In `libauxid`, `Vec<T>` is `std::vector`. `<vector>` isn't freestanding, so in `
 
 ### `String::format`
 
-`String::format(fmt, args...)` and `fail(fmt, args...)` use the same format syntax in both libraries. `libauxid` uses `std::format`; `libauxid-core` uses {fmt} 12.2.1, vendored unmodified in `src/h/vendor/fmt` under its MIT license. `String`, `StringView` and `Error` format like `string_view` in both, width, fill and precision included.
+`String::format(fmt, args...)`, `fail(fmt, args...)` and, in `libauxid`, the `Logger` format with {fmt} 12.2.1, in both libraries. It's vendored unmodified in `include/auxid/vendor/fmt` under its MIT license. `String`, `StringView` and `Error` format like `string_view`, width, fill and precision included.
 
-- **Your own types** need a `std::formatter` specialization in `libauxid` and an `fmt::formatter` specialization in `libauxid-core`. The two have the same shape: a `parse` and a `format`, or deriving from the `string_view` formatter as Auxid's do.
-- **What's left out of fmt:** printing (`fmt::print` and anything taking a `FILE*`), `fmt::format` and `fmt::to_string` (they return `std::string`), locale-dependent output (`{:L}`) and `fmt::system_error`. Calling one panics with a message naming it. `String::format` never does.
-- **Errors.** An invalid format string, or an argument that doesn't fit it, panics through `auxid_panic`, as `std::format` aborts in `libauxid` (no exceptions). Treat runtime format strings as trusted.
+- **Your own types** need an `fmt::formatter` specialization, the same one for both libraries. Include `<auxid/format.hpp>` for it, never fmt's headers directly: it fixes fmt's configuration, which every file has to share. A `parse` and a `format`, or deriving from the `string_view` formatter as Auxid's do.
+- **What `libauxid-core` leaves out of fmt:** printing (`fmt::print` and anything taking a `FILE*`), `fmt::format` and `fmt::to_string` (they return `std::string`), locale-dependent output (`{:L}`) and `fmt::system_error`. Calling one panics with a message naming it. `String::format` never does.
+- **Errors.** An invalid format string, or an argument that doesn't fit it, panics through `auxid_panic` in `libauxid-core`, and reports and aborts in `libauxid` (no exceptions in either). Treat runtime format strings as trusted.
 - **Floating-point registers.** fmt's argument handling passes `float` and `double` values whether or not one is formatted, so `String::format` needs floating-point registers. Where the compiler may not use them (x86-64 `-mno-sse`, AArch64 `-mgeneral-regs-only`), `AUXID_HAS_FP_REGISTERS` is 0, fmt isn't included, and calling `String::format` stops the build with a message saying so. The rest of `libauxid-core` is unaffected.
 - **Heap.** `String::format` writes straight into the `String`. fmt allocates on its own only for very long float conversions, past 500 characters, through `auxid_heap_alloc` and `auxid_heap_free`.
 - **Known upstream bug.** fmt 12.2.1 drops a digit from fixed-notation floats printed with 767 or more decimal places. It's fixed in fmt after 12.2.1.
 
-fmt's hosted parts (the `std::string`, `FILE*`, `std::system_error` and `<cmath>` code) compile against stand-ins in [`src/hpp/auxid_fmt.hpp`](../src/hpp/auxid_fmt.hpp) instead of a patch. The header explains how.
+In `libauxid-core`, fmt's hosted parts (the `std::string`, `FILE*`, `std::system_error` and `<cmath>` code) compile against stand-ins in [`include/auxid/format.hpp`](../include/auxid/format.hpp) instead of a patch. The header explains how. fmt's non-template functions are compiled once, into each library, from `src/cpp/auxid-fmt.cpp`.
 
 A kernel brings its own locks, because the right one depends on what the code may block on (a spin lock or a mutex), so `libauxid-core` has none.
 
@@ -90,7 +90,7 @@ The sources include only these:
 - C headers: `<float.h>`, `<limits.h>`, `<stddef.h>`, `<stdint.h>` and `<string.h>`.
 - Compiler intrinsics: `<emmintrin.h>`, `<arm_neon.h>`, `<wasm_simd128.h>`, `<intrin.h>`.
 
-The vendored {fmt} headers are held to the same list, through `auxid_fmt.hpp`.
+The vendored {fmt} headers are held to the same list, through `format.hpp`.
 
 The standard library's headers have their own needs. libc++ (LLVM 23) also needs, for the headers above:
 
@@ -106,7 +106,7 @@ None from the C++ runtime: no `operator new` or `delete`, no `__cxa_*` functions
 - **Heap.** `HeapAllocator` calls the hooks. libauxid's guarantee that any thread may allocate, including threads Auxid didn't create, becomes the hooks' to give.
 - **Errors allocate.** `Error` keeps its message in a `String` on the default heap, so `fail("...")` allocates. On paths that must not allocate, use `ResultT<T, E>` with an `E` that holds only a code, such as an `NTSTATUS` or an `i32`.
 - **SIMD.** The hash tables' SSE2 or NEON probe is used only when the compiler is allowed vector registers. Kernels built with `-mno-sse2` or `-mgeneral-regs-only` get the scalar probe automatically. `AUXID_DISABLE_HASHMAP_SIMD` still forces it.
-- **Format.** {fmt} instead of `std::format`, as described above. `Error::describe()` builds its text by hand, so it renders `domain/code: message` the same way in both libraries, even without floating-point registers.
+- **Format.** The same {fmt}, without its printing and `std::string` functions, as described above. `Error::describe()` builds its text by hand, so it renders `domain/code: message` the same way in both libraries, even without floating-point registers.
 
 ## Checks
 
