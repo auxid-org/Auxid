@@ -21,6 +21,7 @@ set(SRC_FILES
     "cpp/containers/hash_map.cpp"
     "cpp/containers/hash_set.cpp"
     "cpp/containers/pair.cpp"
+    "cpp/containers/guid.cpp"
     "cpp/containers/iterator_concepts.cpp"
     "cpp/containers/slot_map.cpp"
 )

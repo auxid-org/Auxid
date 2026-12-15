@@ -18,6 +18,7 @@ module;
 
 #include <atomic>
 #include <bit>
+#include <compare>
 #include <concepts>
 #include <functional>
 #include <iterator>
@@ -4123,6 +4124,240 @@ private:
 
 export namespace au
 {
+  // A 128-bit globally unique identifier, laid out exactly like UEFI's EFI_GUID and Windows' GUID:
+  // data1, data2 and data3 in the machine's byte order, then eight bytes. A Guid can go to and come
+  // from firmware and OS interfaces as it is (std::bit_cast, or a pointer cast to and from theirs).
+  //
+  // It is an aggregate, so the initializers in UEFI and Windows headers work unchanged:
+  //   constexpr Guid LOADED_IMAGE{0x5B1B31A1, 0x9562, 0x11D2, {0x8E, 0x3F, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B}};
+  // and so does its text form, through the literal in au::literals:
+  //   constexpr Guid LOADED_IMAGE = "5b1b31a1-9562-11d2-8e3f-00a0c969723b"_guid;
+  //
+  // The text form is 8-4-4-4-12 hex digits, data1 first. Guids compare and order field by field,
+  // which is the order of their text forms, and hash out of the box (au::Hash), so they work as
+  // HashMap and HashSet keys.
+  struct Guid
+  {
+    u32 data1 = 0;
+    u16 data2 = 0;
+    u16 data3 = 0;
+    u8 data4[8] = {};
+
+    // Characters in the text form, without braces: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx".
+    static constexpr usize STRING_LENGTH = 36;
+
+    // The all-zero Guid, which also is what Guid{} makes.
+    [[nodiscard]] static constexpr auto nil() -> Guid
+    {
+      return {};
+    }
+
+    [[nodiscard]] constexpr auto is_nil() const -> bool
+    {
+      return *this == Guid{};
+    }
+
+    // Reads the text form, in either case, with or without surrounding braces ("{...}", as the
+    // Windows registry writes it). Anything else is none.
+    [[nodiscard]] static constexpr auto parse(StringView text) -> Option<Guid>
+    {
+      if (text.size() == STRING_LENGTH + 2 && text[0] == '{' && text[STRING_LENGTH + 1] == '}')
+      {
+        text = StringView(text.data() + 1, STRING_LENGTH);
+      }
+      if (text.size() != STRING_LENGTH)
+      {
+        return containers::nullopt;
+      }
+
+      u8 bytes[16] = {};
+      usize pos = 0;
+      for (u8 &byte : bytes)
+      {
+        if (pos == 8 || pos == 13 || pos == 18 || pos == 23)
+        {
+          if (text[pos] != '-')
+          {
+            return containers::nullopt;
+          }
+          ++pos;
+        }
+        const i32 high = hex_value(text[pos]);
+        const i32 low = hex_value(text[pos + 1]);
+        if (high < 0 || low < 0)
+        {
+          return containers::nullopt;
+        }
+        byte = static_cast<u8>((high << 4) | low);
+        pos += 2;
+      }
+      return from_bytes(bytes);
+    }
+
+    // A random Guid: RFC 9562 version 4, 122 random bits. Unique for every practical purpose, but
+    // not unguessable, so don't use one as a secret or a token. Hosted, the bits come from a
+    // per-thread generator seeded from std::random_device; freestanding, from the kernel's
+    // auxid_random_seed().
+    [[nodiscard]] static auto generate() -> Guid
+    {
+      const u64 random[2] = {containers::detail::random_seed_64(), containers::detail::random_seed_64()};
+      u8 bytes[16] = {};
+      for (usize i = 0; i < 16; ++i)
+      {
+        bytes[i] = static_cast<u8>(random[i / 8] >> ((i % 8) * 8));
+      }
+      bytes[6] = static_cast<u8>((bytes[6] & 0x0F) | 0x40); // version 4
+      bytes[8] = static_cast<u8>((bytes[8] & 0x3F) | 0x80); // RFC 9562 variant
+      return from_bytes(bytes);
+    }
+
+    // The 16 bytes in RFC 9562 (network) order, the order the text form spells them: data1, data2
+    // and data3 big-endian, then data4. This is how UUIDs travel in files and protocols; a Guid's
+    // own memory holds data1 to data3 in the machine's byte order instead.
+    [[nodiscard]] static constexpr auto from_bytes(std::span<const u8, 16> bytes) -> Guid
+    {
+      Guid guid;
+      guid.data1 = (static_cast<u32>(bytes[0]) << 24) | (static_cast<u32>(bytes[1]) << 16) |
+                   (static_cast<u32>(bytes[2]) << 8) | static_cast<u32>(bytes[3]);
+      guid.data2 = static_cast<u16>((bytes[4] << 8) | bytes[5]);
+      guid.data3 = static_cast<u16>((bytes[6] << 8) | bytes[7]);
+      for (usize i = 0; i < 8; ++i)
+      {
+        guid.data4[i] = bytes[8 + i];
+      }
+      return guid;
+    }
+
+    constexpr auto to_bytes(std::span<u8, 16> out) const -> void
+    {
+      out[0] = static_cast<u8>(data1 >> 24);
+      out[1] = static_cast<u8>(data1 >> 16);
+      out[2] = static_cast<u8>(data1 >> 8);
+      out[3] = static_cast<u8>(data1);
+      out[4] = static_cast<u8>(data2 >> 8);
+      out[5] = static_cast<u8>(data2);
+      out[6] = static_cast<u8>(data3 >> 8);
+      out[7] = static_cast<u8>(data3);
+      for (usize i = 0; i < 8; ++i)
+      {
+        out[8 + i] = data4[i];
+      }
+    }
+
+    // The RFC 9562 version: the high four bits of data3 (4 for generate()'s Guids).
+    [[nodiscard]] constexpr auto version() const -> u8
+    {
+      return static_cast<u8>(data3 >> 12);
+    }
+
+    // Writes the text form, lowercase and without braces, with no allocation.
+    constexpr auto write_string(std::span<char, STRING_LENGTH> out) const -> void
+    {
+      constexpr const char *DIGITS = "0123456789abcdef";
+      u8 bytes[16] = {};
+      to_bytes(bytes);
+      usize pos = 0;
+      for (usize i = 0; i < 16; ++i)
+      {
+        if (i == 4 || i == 6 || i == 8 || i == 10)
+        {
+          out[pos++] = '-';
+        }
+        out[pos++] = DIGITS[bytes[i] >> 4];
+        out[pos++] = DIGITS[bytes[i] & 0x0F];
+      }
+    }
+
+    // The text form, lowercase and without braces. Guids also go straight into a "{}" in
+    // String::format and the logger.
+    [[nodiscard]] auto to_string() const -> String
+    {
+      char text[STRING_LENGTH];
+      write_string(text);
+      return String(StringView(text, STRING_LENGTH));
+    }
+
+    // Field by field, data4 byte by byte. Written out: GCC 15 crashes importing a defaulted
+    // operator<=> over the data4 array.
+    friend constexpr auto operator<=>(const Guid &lhs, const Guid &rhs) -> std::strong_ordering
+    {
+      if (const auto order = lhs.data1 <=> rhs.data1; order != 0)
+      {
+        return order;
+      }
+      if (const auto order = lhs.data2 <=> rhs.data2; order != 0)
+      {
+        return order;
+      }
+      if (const auto order = lhs.data3 <=> rhs.data3; order != 0)
+      {
+        return order;
+      }
+      for (usize i = 0; i < 8; ++i)
+      {
+        if (const auto order = lhs.data4[i] <=> rhs.data4[i]; order != 0)
+        {
+          return order;
+        }
+      }
+      return std::strong_ordering::equal;
+    }
+
+    friend constexpr auto operator==(const Guid &lhs, const Guid &rhs) -> bool
+    {
+      return (lhs <=> rhs) == 0;
+    }
+
+private:
+    [[nodiscard]] static constexpr auto hex_value(char c) -> i32
+    {
+      if (c >= '0' && c <= '9')
+      {
+        return c - '0';
+      }
+      if (c >= 'a' && c <= 'f')
+      {
+        return c - 'a' + 10;
+      }
+      if (c >= 'A' && c <= 'F')
+      {
+        return c - 'A' + 10;
+      }
+      return -1;
+    }
+  };
+
+  static_assert(sizeof(Guid) == 16 && alignof(Guid) == 4, "Guid must match EFI_GUID's layout");
+  static_assert(std::is_standard_layout_v<Guid> && std::is_trivially_copyable_v<Guid>);
+  static_assert(std::has_unique_object_representations_v<Guid>, "Guid hashes by its bytes");
+} // namespace au
+
+namespace au::detail
+{
+  // Not constexpr on purpose: a "..."_guid literal that doesn't parse calls it, which stops the
+  // build at that literal.
+  inline auto invalid_guid_literal() noexcept -> void
+  {
+  }
+} // namespace au::detail
+
+export namespace au::literals
+{
+  // "5b1b31a1-9562-11d2-8e3f-00a0c969723b"_guid, checked when it compiles.
+  consteval auto operator""_guid(const char *text, usize len) -> Guid
+  {
+    const Option<Guid> guid = Guid::parse(StringView(text, len));
+    if (guid.is_none())
+    {
+      detail::invalid_guid_literal();
+      return {};
+    }
+    return *guid;
+  }
+} // namespace au::literals
+
+export namespace au
+{
   // D-008: the default error type is the structured au::Error. ResultT<T, E>
   // stays fully generic for callers that want their own E.
   template<typename T> using Result = ResultT<T, Error>;
@@ -4138,7 +4373,8 @@ export namespace au::containers
   template<typename T> using Result = ::au::ResultT<T, ::au::Error>;
 }
 
-// Auxid's strings format like string_view, width, fill and precision included, and au::Error
+// Auxid's strings format like string_view, width, fill and precision included, au::Guid as its
+// lowercase text form (likewise), and au::Error
 // formats the way Error::describe() renders it, so a Result's error can go straight into a "{}"
 // (logs, fail(), String::format).
 #if !AUXID_FREESTANDING || AUXID_HAS_FP_REGISTERS
@@ -4157,6 +4393,16 @@ struct fmt::formatter<au::containers::BasicString<au::memory::HeapAllocator>> : 
       -> fmt::format_context::iterator
   {
     return fmt::formatter<fmt::string_view>::format(fmt::string_view{s.data(), s.size()}, ctx);
+  }
+};
+
+template<> struct fmt::formatter<au::Guid> : fmt::formatter<fmt::string_view>
+{
+  auto format(const au::Guid &guid, fmt::format_context &ctx) const -> fmt::format_context::iterator
+  {
+    char text[au::Guid::STRING_LENGTH];
+    guid.write_string(text);
+    return fmt::formatter<fmt::string_view>::format(fmt::string_view{text, au::Guid::STRING_LENGTH}, ctx);
   }
 };
 
