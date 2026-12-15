@@ -17,7 +17,7 @@ module;
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <format>
+#include <auxid/format.hpp>
 #include <string_view>
 
 #if !AU_PLATFORM_WINDOWS
@@ -321,7 +321,7 @@ namespace au
   {
   }
 
-  AUXID_API auto Logger::log_impl(ELevel level, StringView fmt, std::format_args args) -> void
+  AUXID_API auto Logger::log_impl(ELevel level, StringView fmt, fmt::format_args args) -> void
   {
     const auto msg = String::vformat(fmt, args);
     m_logger_mutex_ref.lock();

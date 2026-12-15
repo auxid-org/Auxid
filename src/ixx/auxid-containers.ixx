@@ -33,15 +33,14 @@ module;
 
 #if !AUXID_FREESTANDING
 #  include <algorithm>
-#  include <format>
 #  include <string>
 #  include <vector>
 #endif
 
-// String::format: std::format in libauxid, the vendored {fmt} in libauxid-core. fmt's argument
-// handling passes doubles, so a target without floating-point registers goes without it.
-#if AUXID_FREESTANDING && AUXID_HAS_FP_REGISTERS
-#  include <auxid_fmt.hpp>
+// String::format formats with the vendored {fmt} in both libraries. fmt's argument handling
+// passes doubles, so a libauxid-core target without floating-point registers goes without it.
+#if !AUXID_FREESTANDING || AUXID_HAS_FP_REGISTERS
+#  include <auxid/format.hpp>
 #endif
 
 #if AUXID_FREESTANDING && (defined(__clang__) || defined(__GNUC__))
@@ -1009,9 +1008,8 @@ public:
       return StringView(get_data(), get_size()).substr(pos, count);
     }
 
-    // Formatting uses std::format in libauxid and the vendored {fmt} in libauxid-core. The format
-    // syntax is the same; a type of your own needs a std::formatter or an fmt::formatter
-    // respectively.
+    // Formatting uses the vendored {fmt}, in both libraries: fmt's format syntax, and a type of
+    // your own needs an fmt::formatter (include <auxid/format.hpp>).
 private:
     // Output iterator appending straight into a BasicString, so vformat never
     // routes through a std::string temporary on the global heap.
@@ -1061,9 +1059,10 @@ public:
                     "docs/FREESTANDING.md.");
       return {};
     }
-#elif AUXID_FREESTANDING
+#else
     // fmt is a runtime format string: an invalid one, or an argument that doesn't fit it, panics
-    // through auxid_panic. Treat runtime format strings as trusted.
+    // in libauxid-core and reports and aborts in libauxid. Treat runtime format strings as
+    // trusted.
     static auto vformat(StringView fmt, ::fmt::format_args args) -> BasicString
       requires std::default_initializable<A>
     {
@@ -1078,26 +1077,6 @@ public:
     {
       auto converted = std::make_tuple(::au::detail::format_forward(args)...);
       return std::apply([&](auto &...conv) { return vformat(fmt, ::fmt::make_format_args(conv...)); }, converted);
-    }
-#else
-    // Rigid note: fmt is a RUNTIME format string. An invalid one raises
-    // std::format_error inside vformat_to, which under -fno-exceptions is a
-    // process abort — treat runtime format strings as trusted (format()
-    // validates at compile time; prefer it).
-    static auto vformat(StringView fmt, std::format_args args) -> BasicString
-      requires std::default_initializable<A>
-    {
-      BasicString out;
-      std::vformat_to(AppendIterator{&out}, std::string_view{fmt.data(), fmt.size()}, args);
-      return out;
-    }
-
-    template<typename... Args>
-    static auto format(StringView fmt, Args &&...args) -> BasicString
-      requires std::default_initializable<A>
-    {
-      auto converted = std::make_tuple(::au::detail::format_forward(args)...);
-      return std::apply([&](auto &...conv) { return vformat(fmt, std::make_format_args(conv...)); }, converted);
     }
 #endif
   };
@@ -4158,8 +4137,7 @@ export namespace au::containers
 // Auxid's strings format like string_view, width, fill and precision included, and au::Error
 // formats the way Error::describe() renders it, so a Result's error can go straight into a "{}"
 // (logs, fail(), String::format).
-#if AUXID_FREESTANDING
-#  if AUXID_HAS_FP_REGISTERS
+#if !AUXID_FREESTANDING || AUXID_HAS_FP_REGISTERS
 template<> struct fmt::formatter<au::StringView> : fmt::formatter<fmt::string_view>
 {
   auto format(const au::StringView &sv, fmt::format_context &ctx) const -> fmt::format_context::iterator
@@ -4184,140 +4162,6 @@ template<> struct fmt::formatter<au::Error> : fmt::formatter<fmt::string_view>
   {
     const auto text = error.describe();
     return fmt::formatter<fmt::string_view>::format(fmt::string_view{text.data(), text.size()}, ctx);
-  }
-};
-#  endif
-#else
-namespace au::containers::internal
-{
-  [[noreturn]] inline auto bad_string_format_spec() -> void
-  {
-    // panic_at, not panic: GCC 15 modules emit panic's default std::source_location argument
-    // as a label local to this module's object, which importers then cannot link against.
-    au::panic_at("invalid format spec for an Auxid string", __FILE__, __LINE__);
-  }
-
-  // The std-format-spec for strings, [[fill]align][width][.precision][s], with a literal width
-  // and precision. Parsed here rather than inherited from std::formatter<std::string_view>:
-  // MSVC in C++23 mode cannot evaluate that formatter's parse at compile time when the
-  // formatter comes from a module, so every compile-checked "{}" of an Auxid string failed.
-  // A bad spec calls a non-constexpr function, which fails the compile-time format check.
-  // Width and precision count code points, never splitting one.
-  struct StringFormatter
-  {
-    char fill = ' ';
-    char align = '<';
-    usize width = 0;
-    usize precision = static_cast<usize>(-1);
-
-    template<class ParseContext> constexpr auto parse(ParseContext &ctx) -> typename ParseContext::iterator
-    {
-      auto it = ctx.begin();
-      const auto end = ctx.end();
-      const auto is_align = [](char c) { return c == '<' || c == '>' || c == '^'; };
-      if (it != end && *it != '}')
-      {
-        auto next = it;
-        ++next;
-        if (next != end && is_align(*next))
-        {
-          if (*it == '{')
-            bad_string_format_spec();
-          fill = *it;
-          align = *next;
-          it = ++next;
-        }
-        else if (is_align(*it))
-        {
-          align = *it;
-          ++it;
-        }
-      }
-      const auto number = [&](usize &out) -> bool {
-        bool any = false;
-        usize value = 0;
-        while (it != end && *it >= '0' && *it <= '9')
-        {
-          value = value * 10 + static_cast<usize>(*it - '0');
-          ++it;
-          any = true;
-        }
-        if (any)
-          out = value;
-        return any;
-      };
-      number(width);
-      if (it != end && *it == '.')
-      {
-        ++it;
-        if (!number(precision))
-          bad_string_format_spec();
-      }
-      if (it != end && *it == 's')
-        ++it;
-      if (it != end && *it != '}')
-        bad_string_format_spec();
-      return it;
-    }
-
-    template<class FormatContext> auto write(std::string_view text, FormatContext &ctx) const
-    {
-      const auto is_lead = [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; };
-      usize cut = text.size();
-      usize points = 0;
-      for (usize i = 0; i < text.size(); ++i)
-      {
-        if (!is_lead(text[i]))
-          continue;
-        if (points == precision)
-        {
-          cut = i;
-          break;
-        }
-        ++points;
-      }
-      text = text.substr(0, cut);
-      const usize pad = width > points ? width - points : 0;
-      const usize before = align == '>' ? pad : align == '^' ? pad / 2 : 0;
-      auto out = ctx.out();
-      for (usize i = 0; i < before; ++i)
-        *out++ = fill;
-      out = std::copy(text.begin(), text.end(), out);
-      for (usize i = before; i < pad; ++i)
-        *out++ = fill;
-      return out;
-    }
-  };
-} // namespace au::containers::internal
-
-// Generic over the context type: std::println/format_to instantiate contexts other than
-// std::format_context (observed: libc++ 20), and a formatter pinned to one context type is
-// invisible to them.
-template<>
-struct std::formatter<au::containers::BasicString<au::memory::HeapAllocator>>
-    : au::containers::internal::StringFormatter
-{
-  template<class FormatContext>
-  [[nodiscard]] auto format(const au::containers::BasicString<au::memory::HeapAllocator> &s, FormatContext &ctx) const
-  {
-    return write(std::string_view{s.data(), s.size()}, ctx);
-  }
-};
-
-template<> struct std::formatter<au::StringView> : au::containers::internal::StringFormatter
-{
-  template<class FormatContext> [[nodiscard]] auto format(const au::StringView &sv, FormatContext &ctx) const
-  {
-    return write(std::string_view{sv.data(), sv.size()}, ctx);
-  }
-};
-
-template<> struct std::formatter<au::Error> : au::containers::internal::StringFormatter
-{
-  template<class FormatContext> [[nodiscard]] auto format(const au::Error &error, FormatContext &ctx) const
-  {
-    const auto text = error.describe();
-    return write(std::string_view{text.data(), text.size()}, ctx);
   }
 };
 #endif

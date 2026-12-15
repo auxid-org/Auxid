@@ -53,7 +53,8 @@ set(_sources
     "${AUXID_ROOT}/src/ixx/auxid-containers.ixx"
     "${AUXID_ROOT}/src/cpp/auxid-core.cpp"
     "${AUXID_ROOT}/src/cpp/auxid-containers.cpp"
-    "${AUXID_ROOT}/src/hpp/auxid_fmt.hpp"
+    "${AUXID_ROOT}/src/cpp/auxid-fmt.cpp"
+    "${AUXID_ROOT}/include/auxid/format.hpp"
     "${AUXID_ROOT}/include/auxid/api.hpp"
     "${AUXID_ROOT}/include/auxid/macros.hpp"
     "${AUXID_ROOT}/include/auxid/freestanding.hpp"
@@ -62,7 +63,7 @@ set(_sources
 # Keep in step with docs/FREESTANDING.md.
 set(_allowed
     # Auxid's own and vendored headers.
-    api.hpp macros.hpp freestanding.hpp wyhash.h auxid_fmt.hpp base.h format.h format-inl.h
+    api.hpp macros.hpp freestanding.hpp format.hpp wyhash.h base.h format.h format-inl.h
     # C++ headers that are freestanding as of C++26. Auxid uses only header-only parts.
     algorithm atomic bit compare concepts cstddef cstdint expected functional initializer_list
     iterator limits memory new optional ranges source_location span string_view tuple
@@ -109,7 +110,7 @@ foreach(_src IN LISTS _sources)
             if(NOT _name IN_LIST _allowed)
                 list(APPEND _violations "${_src}: includes <${_name}>")
             endif()
-            if(_path MATCHES "/(include/auxid|src/hpp|src/h/vendor/fmt)/")
+            if(_path MATCHES "/(include/auxid|src/hpp)/")
                 set(_checked 1)
             endif()
         endif()
