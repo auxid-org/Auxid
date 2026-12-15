@@ -1,3 +1,13 @@
+# Two libraries from one set of sources:
+#
+#   libauxid-core  the freestanding subset: auxid.core, auxid.memory and auxid.containers
+#                  built with AUXID_FREESTANDING=1. No OS, no C++ runtime library; the
+#                  environment provides the hooks in <auxid/freestanding.hpp>. For kernels
+#                  and bare metal. Always static. docs/FREESTANDING.md is the contract.
+#   libauxid       today's Auxid: the same three modules built hosted, plus the OS layer.
+#
+# The two define the same module names, so a program links one or the other, never both.
+
 if(MSVC)
     set(AUXID_CXX_FLAGS_NO_EXCEPTIONS "/EHs-c-")
     set(AUXID_CXX_FLAGS_NO_EXCEPTIONS "${AUXID_CXX_FLAGS_NO_EXCEPTIONS};/wd4530")
@@ -9,6 +19,84 @@ endif()
 
 set(AUXID_CXX_FLAGS_INTERNAL "${AUXID_CXX_FLAGS_NO_EXCEPTIONS};${AUXID_CXX_FLAGS_NO_RTTI}" CACHE INTERNAL "Auxid compiler flags")
 set(AUXID_LINK_FLAGS_INTERNAL "" CACHE INTERNAL "Auxid linker flags")
+
+if(MSVC)
+    foreach(_cfg CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE CMAKE_CXX_FLAGS_RELWITHDEBINFO CMAKE_CXX_FLAGS_MINSIZEREL)
+        if(DEFINED ${_cfg})
+            string(REPLACE "/EHsc" "" ${_cfg} "${${_cfg}}")
+            string(REGEX REPLACE "/GR( |$)" " " ${_cfg} "${${_cfg}}")
+        endif()
+    endforeach()
+endif()
+
+include(GNUInstallDirs)
+
+# Settings both libraries share.
+function(_auxid_configure_library target)
+    set_target_properties(${target} PROPERTIES CXX_SCAN_FOR_MODULES ON)
+    # Importers need C++20 at least, also when they add Auxid without auxid_setup_project().
+    target_compile_features(${target} PUBLIC cxx_std_20)
+
+    target_include_directories(${target} PUBLIC
+        "$<BUILD_INTERFACE:${AUXID_ROOT}/include>"
+        "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
+    )
+    target_include_directories(${target} PRIVATE
+        "${AUXID_ROOT}/src/h/vendor"
+        "${AUXID_ROOT}/src/hpp"
+    )
+
+    target_compile_options(${target} PUBLIC ${AUXID_CXX_FLAGS_NO_EXCEPTIONS} $<$<COMPILE_LANGUAGE:CXX>:${AUXID_CXX_FLAGS_NO_RTTI}>)
+
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        target_compile_options(${target} PRIVATE -Wno-TU-local-entity-exposure)
+    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(${target} PRIVATE -Wno-subobject-linkage)
+    endif()
+endfunction()
+
+# ---------------------------------------------------------------------------
+# libauxid-core
+# ---------------------------------------------------------------------------
+
+add_library(libauxid-core STATIC
+    cpp/auxid-core.cpp
+    cpp/auxid-containers.cpp
+)
+
+if(NOT WIN32)
+    set_target_properties(libauxid-core PROPERTIES OUTPUT_NAME auxid-core)
+endif()
+
+target_sources(libauxid-core
+    PUBLIC FILE_SET auxid_core_interfaces TYPE CXX_MODULES
+        BASE_DIRS "${AUXID_ROOT}/src/ixx"
+        FILES
+            "${AUXID_ROOT}/src/ixx/auxid.ixx"
+            "${AUXID_ROOT}/src/ixx/auxid-core.ixx"
+            "${AUXID_ROOT}/src/ixx/auxid-memory.ixx"
+            "${AUXID_ROOT}/src/ixx/auxid-containers.ixx"
+)
+
+_auxid_configure_library(libauxid-core)
+
+target_compile_definitions(libauxid-core PUBLIC AUXID_FREESTANDING=1)
+
+# -ffreestanding is PUBLIC because a module's importers must be compiled the way the module
+# was. A kernel adds its own target flags (-mno-red-zone, -mcmodel=kernel, /kernel, ...) on top.
+if(NOT MSVC)
+    target_compile_options(libauxid-core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-ffreestanding>)
+endif()
+
+message(STATUS "Auxid: libauxid-core (freestanding) enabled")
+
+# ---------------------------------------------------------------------------
+# libauxid
+# ---------------------------------------------------------------------------
+
+if(NOT Auxid_BUILD_HOSTED)
+    return()
+endif()
 
 set(SRC_FILES)
 
@@ -78,42 +166,16 @@ target_sources(libauxid
             "${AUXID_ROOT}/src/ixx/auxid-dl.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-test.ixx"
 )
-set_target_properties(libauxid PROPERTIES CXX_SCAN_FOR_MODULES ON)
 
-if(MSVC)
-    foreach(_cfg CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE CMAKE_CXX_FLAGS_RELWITHDEBINFO CMAKE_CXX_FLAGS_MINSIZEREL)
-        if(DEFINED ${_cfg})
-            string(REPLACE "/EHsc" "" ${_cfg} "${${_cfg}}")
-            string(REGEX REPLACE "/GR( |$)" " " ${_cfg} "${${_cfg}}")
-        endif()
-    endforeach()
-endif()
-
-include(GNUInstallDirs)
-
-target_include_directories(libauxid PUBLIC
-    "$<BUILD_INTERFACE:${AUXID_ROOT}/include>"
-    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
-)
-
-target_include_directories(libauxid PRIVATE
-        "${CMAKE_CURRENT_LIST_DIR}/h/vendor"
-        "hpp"
-)
+_auxid_configure_library(libauxid)
 
 if(CMAKE_DL_LIBS)
     target_link_libraries(libauxid PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
-target_compile_options(libauxid PUBLIC  ${AUXID_CXX_FLAGS_NO_EXCEPTIONS} $<$<COMPILE_LANGUAGE:CXX>:${AUXID_CXX_FLAGS_NO_RTTI}>)
 target_link_options(libauxid    PRIVATE ${AUXID_LINK_FLAGS_INTERNAL})
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    target_compile_options(libauxid PRIVATE -Wno-TU-local-entity-exposure)
-elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    target_compile_options(libauxid PRIVATE
-        -Wno-subobject-linkage
-    )
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(
         cpp/auxid-test.cpp
         

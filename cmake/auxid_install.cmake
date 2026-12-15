@@ -12,18 +12,31 @@ include(CMakePackageConfigHelpers)
 
 set(AUXID_INSTALL_CMAKEDIR "${CMAKE_INSTALL_LIBDIR}/cmake/Auxid")
 set(AUXID_MODULE_INSTALL_DIR "${CMAKE_INSTALL_DATADIR}/auxid/ixx")
+# libauxid-core's interfaces are the same files built another way, so they get a folder of
+# their own.
+set(AUXID_CORE_MODULE_INSTALL_DIR "${CMAKE_INSTALL_DATADIR}/auxid/ixx-core")
 
-install(TARGETS libauxid
+install(TARGETS libauxid-core
     EXPORT AuxidTargets
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    FILE_SET auxid_interfaces
-        DESTINATION ${AUXID_MODULE_INSTALL_DIR}
+    FILE_SET auxid_core_interfaces
+        DESTINATION ${AUXID_CORE_MODULE_INSTALL_DIR}
 )
+
+if(Auxid_BUILD_HOSTED)
+    install(TARGETS libauxid
+        EXPORT AuxidTargets
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        FILE_SET auxid_interfaces
+            DESTINATION ${AUXID_MODULE_INSTALL_DIR}
+    )
+endif()
 
 install(FILES
     "${AUXID_ROOT}/include/auxid/api.hpp"
+    "${AUXID_ROOT}/include/auxid/freestanding.hpp"
     "${AUXID_ROOT}/include/auxid/macros.hpp"
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid
 )
@@ -35,15 +48,17 @@ install(FILES
 )
 
 install(CODE "
-set(_auxid_module_dir \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/auxid/ixx\")
-file(GLOB _auxid_ixx_files \"\${_auxid_module_dir}/*.ixx\")
-foreach(_auxid_ixx IN LISTS _auxid_ixx_files)
-    get_filename_component(_auxid_name \"\${_auxid_ixx}\" NAME_WE)
-    file(RENAME \"\${_auxid_ixx}\" \"\${_auxid_module_dir}/\${_auxid_name}.cppm\")
+foreach(_auxid_dir ixx ixx-core)
+    set(_auxid_module_dir \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/auxid/\${_auxid_dir}\")
+    file(GLOB _auxid_ixx_files \"\${_auxid_module_dir}/*.ixx\")
+    foreach(_auxid_ixx IN LISTS _auxid_ixx_files)
+        get_filename_component(_auxid_name \"\${_auxid_ixx}\" NAME_WE)
+        file(RENAME \"\${_auxid_ixx}\" \"\${_auxid_module_dir}/\${_auxid_name}.cppm\")
+    endforeach()
+    if(EXISTS \"\${_auxid_module_dir}/auxid-test.cppm\")
+        file(REMOVE \"\${_auxid_module_dir}/auxid-test.cppm\")
+    endif()
 endforeach()
-if(EXISTS \"\${_auxid_module_dir}/auxid-test.cppm\")
-    file(REMOVE \"\${_auxid_module_dir}/auxid-test.cppm\")
-endif()
 ")
 
 install(EXPORT AuxidTargets

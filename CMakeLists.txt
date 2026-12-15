@@ -21,6 +21,10 @@ else()
     set(AUXID_IS_TOP_LEVEL OFF)
 endif()
 
+# OFF builds only libauxid-core, the freestanding subset, for a kernel or bare-metal
+# toolchain that has no OS headers or C++ runtime library (docs/FREESTANDING.md).
+option(Auxid_BUILD_HOSTED "Build libauxid, which needs an operating system" ON)
+
 include(cmake/auxid_setup_project.cmake)
 
 auxid_setup_project()
@@ -28,6 +32,12 @@ auxid_setup_project()
 option(Auxid_BUILD_TESTS "Build unit tests" ${AUXID_IS_TOP_LEVEL})
 option(Auxid_BUILD_BENCHMARKS "Build microbenchmarks (requires Google Benchmark via FetchContent)" OFF)
 option(Auxid_BUILD_SHARED "Build libauxid as a shared library" OFF)
+
+if(NOT Auxid_BUILD_HOSTED)
+    # The tests and benchmarks run on libauxid.
+    set(Auxid_BUILD_TESTS OFF)
+    set(Auxid_BUILD_BENCHMARKS OFF)
+endif()
 
 if(Auxid_BUILD_SHARED AND EMSCRIPTEN)
     message(FATAL_ERROR
@@ -70,6 +80,8 @@ if(Auxid_BUILD_TESTS)
             -DAUXID_SRC_DIR=${AUXID_ROOT}/src
             -P ${AUXID_ROOT}/cmake/auxid_lint_ban_list.cmake
   )
+
+  add_subdirectory(tests/freestanding)
 endif()
 
 if(Auxid_BUILD_BENCHMARKS)
