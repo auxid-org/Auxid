@@ -38,6 +38,13 @@ set(_allowed
 # protector and stack probes, and the Mach-O/ELF linker symbols).
 set(_allowed_patterns
     "^__(u?(div|mod|mul)[sdt]i3|u?divmod[sdt]i4)$"
+    "^__(ashl|ashr|lshr)[dt]i3$"
+    # Software floating point, for a long double the hardware lacks (128-bit on WebAssembly and
+    # AArch64); {fmt} formats long double.
+    "^__(add|sub|mul|div|neg|cmp|eq|ne|lt|le|gt|ge|unord|pow)[sdtx]f[23]$"
+    "^__(extend|trunc)[hsdtx]f[hsdtx]f2$"
+    "^__(fix|fixuns)[sdtx]f[sdt]i$"
+    "^__float(un)?[sdt]i[sdtx]f$"
     "^__stack_chk_(fail|guard)$"
     "^_?_?chkstk(_darwin)?$"
     "^__bzero$|^bzero$"

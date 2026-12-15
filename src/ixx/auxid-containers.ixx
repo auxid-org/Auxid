@@ -33,6 +33,12 @@ module;
 #  include <vector>
 #endif
 
+// String::format: std::format in libauxid, the vendored {fmt} in libauxid-core. fmt's argument
+// handling passes doubles, so a target without floating-point registers goes without it.
+#if AUXID_FREESTANDING && AUXID_HAS_FP_REGISTERS
+#  include <auxid_fmt.hpp>
+#endif
+
 #if AUXID_FREESTANDING && (defined(__clang__) || defined(__GNUC__))
 // wyhash reads its input with small fixed-size memcpy calls. -ffreestanding implies
 // -fno-builtin, which would turn each one into a real call; the builtin keeps them inline.
@@ -367,17 +373,22 @@ public:
   }
 } // namespace au
 
-#if !AUXID_FREESTANDING
 namespace au::detail
 {
+  template<typename T> inline constexpr bool IS_STD_STRING = false;
+#if !AUXID_FREESTANDING
+  template<> inline constexpr bool IS_STD_STRING<std::string> = true;
+#endif
+
+  // Passes string-like arguments (anything with data() and size()) to the formatter as a
+  // StringView, which has a formatter in both libraries.
   template<typename T> [[nodiscard]] constexpr auto format_forward(T &&value) -> decltype(auto)
   {
     using Decay = std::decay_t<T>;
     if constexpr (requires(const Decay &v) {
                     { v.data() } -> std::convertible_to<const char *>;
                     { v.size() } -> std::same_as<usize>;
-                  } && !std::is_same_v<Decay, ::au::StringView> && !std::is_same_v<Decay, std::string> &&
-                  !std::is_pointer_v<Decay>)
+                  } && !std::is_same_v<Decay, ::au::StringView> && !IS_STD_STRING<Decay> && !std::is_pointer_v<Decay>)
     {
       return ::au::StringView(value.data(), value.size());
     }
@@ -387,7 +398,6 @@ namespace au::detail
     }
   }
 } // namespace au::detail
-#endif
 
 export namespace au::containers
 {
@@ -994,8 +1004,9 @@ public:
       return StringView(get_data(), get_size()).substr(pos, count);
     }
 
-    // Formatting needs <format>, so libauxid-core has none.
-#if !AUXID_FREESTANDING
+    // Formatting uses std::format in libauxid and the vendored {fmt} in libauxid-core. The format
+    // syntax is the same; a type of your own needs a std::formatter or an fmt::formatter
+    // respectively.
 private:
     // Output iterator appending straight into a BasicString, so vformat never
     // routes through a std::string temporary on the global heap.
@@ -1033,6 +1044,37 @@ private:
     };
 
 public:
+#if AUXID_FREESTANDING && !AUXID_HAS_FP_REGISTERS
+    // Declared so that a call explains itself.
+    template<typename... Args>
+    static auto format(StringView, Args &&...) -> BasicString
+      requires std::default_initializable<A>
+    {
+      static_assert(sizeof...(Args) < 0,
+                    "String::format needs floating-point registers: fmt's argument handling passes doubles in "
+                    "them, and this target is compiled without (-mno-sse, -mgeneral-regs-only). See "
+                    "docs/FREESTANDING.md.");
+      return {};
+    }
+#elif AUXID_FREESTANDING
+    // fmt is a runtime format string: an invalid one, or an argument that doesn't fit it, panics
+    // through auxid_panic. Treat runtime format strings as trusted.
+    static auto vformat(StringView fmt, ::fmt::format_args args) -> BasicString
+      requires std::default_initializable<A>
+    {
+      BasicString out;
+      ::fmt::vformat_to(AppendIterator{&out}, ::fmt::string_view{fmt.data(), fmt.size()}, args);
+      return out;
+    }
+
+    template<typename... Args>
+    static auto format(StringView fmt, Args &&...args) -> BasicString
+      requires std::default_initializable<A>
+    {
+      auto converted = std::make_tuple(::au::detail::format_forward(args)...);
+      return std::apply([&](auto &...conv) { return vformat(fmt, ::fmt::make_format_args(conv...)); }, converted);
+    }
+#else
     // Rigid note: fmt is a RUNTIME format string. An invalid one raises
     // std::format_error inside vformat_to, which under -fno-exceptions is a
     // process abort — treat runtime format strings as trusted (format()
@@ -2050,9 +2092,13 @@ private:
 
 export namespace au
 {
-  // Vec is std::vector, which needs the hosted <vector>: libauxid-core has CompactVec and
-  // TinyVec instead.
-#if !AUXID_FREESTANDING
+  // Vec is std::vector in libauxid. libauxid-core has no <vector>, so there Vec is a CompactVec
+  // with a usize index. Code that sticks to push_back, emplace_back, pop_back, back, operator[],
+  // data, size, empty, clear, reserve, resize and iteration builds against either.
+#if AUXID_FREESTANDING
+  template<typename T, memory::AllocatorHandle A = memory::HeapAllocator>
+  using Vec = containers::CompactVecBase<T, usize, A>;
+#else
   template<typename T, memory::AllocatorHandle A = memory::HeapAllocator>
   using Vec = std::vector<T, memory::StdAllocatorAdapter<T, A>>;
 #endif
@@ -2064,16 +2110,47 @@ export namespace au
   using CompactVec = containers::CompactVecBase<T, u32, A>;
 } // namespace au
 
-#if !AUXID_FREESTANDING
 export namespace au
 {
-  template<typename T, typename A> [[nodiscard]] inline auto clone(const std::vector<T, A> &v) -> std::vector<T, A>
+  template<typename T, typename I, typename A>
+  [[nodiscard]] inline auto clone(const containers::CompactVecBase<T, I, A> &v) -> containers::CompactVecBase<T, I, A>
   {
     return v;
   }
 
   template<typename T, typename I, typename A>
-  [[nodiscard]] inline auto clone(const containers::CompactVecBase<T, I, A> &v) -> containers::CompactVecBase<T, I, A>
+  inline auto reserve_exact(containers::CompactVecBase<T, I, A> &v, I n) -> void
+  {
+    v.reserve_exact(n);
+  }
+
+  template<typename T, typename I, typename A>
+  inline auto reserve_at_least(containers::CompactVecBase<T, I, A> &v, I n) -> void
+  {
+    v.reserve_at_least(n);
+  }
+
+  template<typename T, typename I, typename A> inline auto push(containers::CompactVecBase<T, I, A> &v, T &&x) -> void
+  {
+    v.push(std::forward<T>(x));
+  }
+
+  template<typename T, typename I, typename A>
+  inline auto push(containers::CompactVecBase<T, I, A> &v, const T &x) -> void
+  {
+    v.push(x);
+  }
+
+  template<typename T, typename I, typename A> inline auto pop(containers::CompactVecBase<T, I, A> &v) -> void
+  {
+    v.pop();
+  }
+} // namespace au
+
+#if !AUXID_FREESTANDING
+export namespace au
+{
+  template<typename T, typename A> [[nodiscard]] inline auto clone(const std::vector<T, A> &v) -> std::vector<T, A>
   {
     return v;
   }
@@ -2093,18 +2170,6 @@ export namespace au
     v.reserve(geom > n ? geom : n);
   }
 
-  template<typename T, typename I, typename A>
-  inline auto reserve_exact(containers::CompactVecBase<T, I, A> &v, I n) -> void
-  {
-    v.reserve_exact(n);
-  }
-
-  template<typename T, typename I, typename A>
-  inline auto reserve_at_least(containers::CompactVecBase<T, I, A> &v, I n) -> void
-  {
-    v.reserve_at_least(n);
-  }
-
   template<typename T, typename A> inline auto push(std::vector<T, A> &v, T &&x) -> void
   {
     v.push_back(std::forward<T>(x));
@@ -2119,22 +2184,6 @@ export namespace au
   {
     if (!v.empty())
       v.pop_back();
-  }
-
-  template<typename T, typename I, typename A> inline auto push(containers::CompactVecBase<T, I, A> &v, T &&x) -> void
-  {
-    v.push(std::forward<T>(x));
-  }
-
-  template<typename T, typename I, typename A>
-  inline auto push(containers::CompactVecBase<T, I, A> &v, const T &x) -> void
-  {
-    v.push(x);
-  }
-
-  template<typename T, typename I, typename A> inline auto pop(containers::CompactVecBase<T, I, A> &v) -> void
-  {
-    v.pop();
   }
 
   template<typename T, typename A> [[nodiscard]] inline auto as_span(std::vector<T, A> &v) noexcept -> std::span<T>
@@ -4090,12 +4139,10 @@ export namespace au
   // stays fully generic for callers that want their own E.
   template<typename T> using Result = ResultT<T, Error>;
 
-#if !AUXID_FREESTANDING
   template<typename... Args> [[nodiscard]] inline auto fail(StringView fmt, Args &&...args)
   {
     return fail(String::format(fmt, std::forward<Args>(args)...));
   }
-#endif
 } // namespace au
 
 export namespace au::containers
@@ -4103,53 +4150,66 @@ export namespace au::containers
   template<typename T> using Result = ::au::ResultT<T, ::au::Error>;
 }
 
-#if !AUXID_FREESTANDING
-template<> struct std::formatter<au::containers::BasicString<au::memory::HeapAllocator>>
+// Auxid's strings format like string_view, width, fill and precision included, and au::Error
+// formats the way Error::describe() renders it, so a Result's error can go straight into a "{}"
+// (logs, fail(), String::format).
+#if AUXID_FREESTANDING
+#  if AUXID_HAS_FP_REGISTERS
+template<> struct fmt::formatter<au::StringView> : fmt::formatter<fmt::string_view>
 {
-  template<class ParseContext> constexpr auto parse(ParseContext &ctx)
+  auto format(const au::StringView &sv, fmt::format_context &ctx) const -> fmt::format_context::iterator
   {
-    return ctx.begin();
+    return fmt::formatter<fmt::string_view>::format(fmt::string_view{sv.data(), sv.size()}, ctx);
   }
+};
 
-  // Generic over the context type: std::println/format_to instantiate
-  // contexts other than std::format_context (observed: libc++ 20), and a
-  // formatter pinned to one context type is invisible to them.
+template<>
+struct fmt::formatter<au::containers::BasicString<au::memory::HeapAllocator>> : fmt::formatter<fmt::string_view>
+{
+  auto format(const au::containers::BasicString<au::memory::HeapAllocator> &s, fmt::format_context &ctx) const
+      -> fmt::format_context::iterator
+  {
+    return fmt::formatter<fmt::string_view>::format(fmt::string_view{s.data(), s.size()}, ctx);
+  }
+};
+
+template<> struct fmt::formatter<au::Error> : fmt::formatter<fmt::string_view>
+{
+  auto format(const au::Error &error, fmt::format_context &ctx) const -> fmt::format_context::iterator
+  {
+    const auto text = error.describe();
+    return fmt::formatter<fmt::string_view>::format(fmt::string_view{text.data(), text.size()}, ctx);
+  }
+};
+#  endif
+#else
+// Generic over the context type: std::println/format_to instantiate contexts other than
+// std::format_context (observed: libc++ 20), and a formatter pinned to one context type is
+// invisible to them.
+template<>
+struct std::formatter<au::containers::BasicString<au::memory::HeapAllocator>> : std::formatter<std::string_view>
+{
   template<class FormatContext>
   [[nodiscard]] auto format(const au::containers::BasicString<au::memory::HeapAllocator> &s, FormatContext &ctx) const
   {
-    const std::string_view view{s.data(), s.size()};
-    return std::copy(view.begin(), view.end(), ctx.out());
+    return std::formatter<std::string_view>::format(std::string_view{s.data(), s.size()}, ctx);
   }
 };
 
-template<> struct std::formatter<au::StringView>
+template<> struct std::formatter<au::StringView> : std::formatter<std::string_view>
 {
-  template<class ParseContext> constexpr auto parse(ParseContext &ctx)
-  {
-    return ctx.begin();
-  }
-
   template<class FormatContext> [[nodiscard]] auto format(const au::StringView &sv, FormatContext &ctx) const
   {
-    const std::string_view view{sv.data(), sv.size()};
-    return std::copy(view.begin(), view.end(), ctx.out());
+    return std::formatter<std::string_view>::format(std::string_view{sv.data(), sv.size()}, ctx);
   }
 };
 
-// Formats an au::Error the way Error::describe() renders it, so a Result's
-// error can go straight into a "{}" (logs, fail(), String::format).
-template<> struct std::formatter<au::Error>
+template<> struct std::formatter<au::Error> : std::formatter<std::string_view>
 {
-  template<class ParseContext> constexpr auto parse(ParseContext &ctx)
-  {
-    return ctx.begin();
-  }
-
   template<class FormatContext> [[nodiscard]] auto format(const au::Error &error, FormatContext &ctx) const
   {
     const auto text = error.describe();
-    const std::string_view view{text.data(), text.size()};
-    return std::copy(view.begin(), view.end(), ctx.out());
+    return std::formatter<std::string_view>::format(std::string_view{text.data(), text.size()}, ctx);
   }
 };
 #endif

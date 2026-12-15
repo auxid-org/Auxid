@@ -51,6 +51,18 @@ install(FILES
     "${AUXID_ROOT}/src/h/vendor/wyhash/wyhash.h"
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid/vendor/wyhash
 )
+# libauxid-core's auxid.containers formats with the vendored {fmt} through auxid_fmt.hpp.
+install(FILES
+    "${AUXID_ROOT}/src/h/vendor/fmt/base.h"
+    "${AUXID_ROOT}/src/h/vendor/fmt/format.h"
+    "${AUXID_ROOT}/src/h/vendor/fmt/format-inl.h"
+    "${AUXID_ROOT}/src/h/vendor/fmt/LICENSE"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid/vendor/fmt
+)
+install(FILES
+    "${AUXID_ROOT}/src/hpp/auxid_fmt.hpp"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid/vendor
+)
 if(Auxid_BUILD_HOSTED AND NOT AUXID_USE_SYSTEM_MALLOC)
     install(FILES
         "${AUXID_ROOT}/src/h/vendor/rpmalloc/rpmalloc.h"

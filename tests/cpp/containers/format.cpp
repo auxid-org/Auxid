@@ -25,6 +25,7 @@ namespace
     {
       add_test("std_format_string", [this] { return std_format_string(); });
       add_test("logger_format_string", [this] { return logger_format_string(); });
+      add_test("string_format_specs", [this] { return string_format_specs(); });
     }
 
     auto std_format_string() -> bool
@@ -33,6 +34,17 @@ namespace
       const StringView sv("world");
       return check_eq(String::format("{}", s), "hello", "String::format with String") &&
              check_eq(String::format("{}", sv), "world", "String::format with StringView");
+    }
+
+    // Auxid's strings and errors format like std::string_view: width, fill and alignment apply.
+    auto string_format_specs() -> bool
+    {
+      const String s("ab");
+      const StringView sv("cd");
+      const Error error(ErrorDomain::Parse, 22, String("not a digit"));
+      return check_eq(String::format("[{:>4}]", s), "[  ab]", "String with a width") &&
+             check_eq(String::format("[{:*<4}]", sv), "[cd**]", "StringView with fill") &&
+             check_eq(String::format("[{:.5}]", error), "[parse]", "Error with a precision");
     }
 
     auto logger_format_string() -> bool

@@ -42,8 +42,8 @@ function(_auxid_configure_library target)
         "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
     )
     # Importers compile the module interfaces themselves, from the installed copies, so the
-    # vendored headers those interfaces include (wyhash, rpmalloc) are installed too, under
-    # include/auxid/vendor. auxid_win32.hpp is only used by implementation units.
+    # headers those interfaces include (wyhash, rpmalloc, fmt and auxid_fmt.hpp) are installed
+    # too, under include/auxid/vendor. auxid_win32.hpp is only used by implementation units.
     target_include_directories(${target} PRIVATE
         "$<BUILD_INTERFACE:${AUXID_ROOT}/src/h/vendor>"
         "$<BUILD_INTERFACE:${AUXID_ROOT}/src/hpp>"

@@ -147,7 +147,7 @@ Debug builds panic if you clear or destroy an arena while a handle to it is stil
 | [`auxid.dl`](src/ixx/auxid-dl.ixx) | `Library`: open, look up a symbol, close |
 | [`auxid.test`](src/ixx/auxid-test.ixx) | The small test framework Auxid uses for its own tests |
 
-Interfaces are in `src/ixx`, implementations in `src/cpp`, and the public headers (`api.hpp`, `macros.hpp` and `freestanding.hpp`) in `include/auxid`. rpmalloc and wyhash are vendored under `src/c/vendor` and `src/h/vendor`.
+Interfaces are in `src/ixx`, implementations in `src/cpp`, and the public headers (`api.hpp`, `macros.hpp` and `freestanding.hpp`) in `include/auxid`. rpmalloc, wyhash and {fmt} are vendored under `src/c/vendor` and `src/h/vendor`.
 
 ## Without an operating system: libauxid-core
 
@@ -156,7 +156,7 @@ The build makes two libraries from the same sources:
 - **`libauxid`** is everything above.
 - **`libauxid-core`** is `auxid.core`, `auxid.memory` and `auxid.containers` with nothing underneath: no operating system and no C++ runtime library. It is for kernels, drivers, bootloaders and bare metal. The environment provides five hooks (heap, panic, a random seed) and the C string functions, and `import auxid;` gives the three modules.
 
-Strings, `Result`, `Option`, the hash containers, `CompactVec`, `SlotMap`, arenas and the smart pointers all work there. `String::format`, `Vec`, `Mutex` and the OS modules don't. Pass `-DAuxid_BUILD_HOSTED=OFF` to build only `libauxid-core`, for example from a kernel toolchain. The contract, including what the environment provides, is in [docs/FREESTANDING.md](docs/FREESTANDING.md).
+Strings, `Result`, `Option`, the hash containers, `CompactVec`, `SlotMap`, arenas and the smart pointers all work there. `String::format` (on the vendored {fmt}) and `Vec` (a `CompactVec`) work too. `Mutex` and the OS modules don't. Pass `-DAuxid_BUILD_HOSTED=OFF` to build only `libauxid-core`, for example from a kernel toolchain. The contract, including what the environment provides, is in [docs/FREESTANDING.md](docs/FREESTANDING.md).
 
 A program links one of the two libraries, not both.
 
@@ -202,4 +202,4 @@ Copyright © 2026 IASoft (PVT) LTD. Licensed under either of, at your option:
 
 Unless you explicitly state otherwise, any contribution you submit for inclusion in Auxid is licensed as above, without any additional terms or conditions.
 
-The vendored [rpmalloc](https://github.com/mjansson/rpmalloc) and [wyhash](https://github.com/wangyi-fudan/wyhash) keep their own licenses, recorded in their source headers.
+The vendored [rpmalloc](https://github.com/mjansson/rpmalloc) and [wyhash](https://github.com/wangyi-fudan/wyhash) keep their own licenses, recorded in their source headers. The vendored [{fmt}](https://github.com/fmtlib/fmt), used by `libauxid-core`, keeps its MIT license, in `src/h/vendor/fmt/LICENSE`.

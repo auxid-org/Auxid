@@ -14,6 +14,7 @@
 #include <auxid/macros.hpp>
 
 #include <new>
+#include <type_traits>
 
 import auxid;
 
@@ -96,6 +97,65 @@ namespace
     check(small.empty());
   }
 
+  // String::format needs floating-point registers (see AUXID_HAS_FP_REGISTERS); a kernel built
+  // without them still gets everything else.
+#if AUXID_HAS_FP_REGISTERS
+  auto formatting() -> void
+  {
+    check(String::format("{} {:>5} {:#x} {} {}", 42, "abc", 255u, true, 'z') == StringView("42   abc 0xff true z"));
+    check(String::format("{:.3f} {:e} {}", 3.14159, 1e10, -0.0) == StringView("3.142 1.000000e+10 -0"));
+
+    const String name("kernel");
+    const StringView view("view");
+    check(String::format("[{}] [{:<6}] [{:^8}]", name, view, name) == StringView("[kernel] [view  ] [ kernel ]"));
+
+    const Error error(ErrorDomain::Parse, 22, String("not a digit"));
+    check(String::format("failed: {}", error) == StringView("failed: parse/22: not a digit"));
+
+    // Longer than the inline buffer, so the string grows while fmt writes into it.
+    const auto long_text = String::format("{:->100}", '|');
+    check(long_text.size() == 100 && long_text.data()[99] == '|' && long_text.data()[0] == '-');
+
+    // Past fmt's 500-byte inline buffer, so fmt allocates on its own (through auxid_heap_alloc);
+    // the runner checks every block comes back. fmt 12.2.1 drops a digit from 767 places up,
+    // fixed upstream after that release.
+    const auto precise = String::format("{:.700f}", 1.0);
+    check(precise.size() == 702 && precise.data()[701] == '0');
+
+    Result<i32> failed = fail("bad value {} at {}", 7, StringView("offset"));
+    check(failed.is_err() && failed.unwrap_err().describe() == StringView("bad value 7 at offset"));
+  }
+
+#endif
+
+  auto growable_vectors() -> void
+  {
+    Vec<String> names;
+    static_assert(std::is_same_v<Vec<String>::size_type, usize>);
+    for (u32 i = 0; i < 100; ++i)
+    {
+      String name("name-");
+      const char digit = static_cast<char>('0' + i % 10);
+      name.append(StringView(&digit, 1));
+      names.push_back(static_cast<String &&>(name));
+    }
+    names.emplace_back("last");
+    check(names.size() == 101);
+    check(names[42] == StringView("name-2"));
+    check(names.back() == StringView("last"));
+
+    usize total = 0;
+    for (const auto &name : names)
+      total += name.size();
+    check(total > 0);
+
+    names.pop_back();
+    names.resize(10);
+    check(names.size() == 10 && !names.empty());
+    names.clear();
+    check(names.empty());
+  }
+
   auto hash_tables() -> void
   {
     HashMap<u32, String> names;
@@ -176,6 +236,10 @@ extern "C" auto auxid_core_smoke() -> u32
   results_and_errors();
   strings();
   vectors();
+#if AUXID_HAS_FP_REGISTERS
+  formatting();
+#endif
+  growable_vectors();
   hash_tables();
   slot_maps_and_queues();
   memory_types();
