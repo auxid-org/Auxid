@@ -260,7 +260,9 @@ private:
     auto print_fail(const char *desc, const String &v1, const String &v2) -> void
     {
       detail::write_stdout(fmt::format("{}    {}... {}FAILED\n      Expected: {}\n      Actual:   {}{}\n",
-                                       console::BLUE, std::string_view(desc), console::RED, v2, v1, console::RESET));
+                                       console::BLUE, std::string_view(desc), console::RED,
+                                       std::string_view(v2.data(), v2.size()), std::string_view(v1.data(), v1.size()),
+                                       console::RESET));
     }
 
     Vec<TestUnit> m_units;

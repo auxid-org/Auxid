@@ -384,23 +384,27 @@ namespace au::detail
   template<> inline constexpr bool IS_STD_STRING<std::string> = true;
 #endif
 
-  // Passes string-like arguments (anything with data() and size()) to the formatter as a
-  // StringView, which has a formatter in both libraries.
+#if !AUXID_FREESTANDING || AUXID_HAS_FP_REGISTERS
+  // Passes string-like arguments (anything with data() and size(), Auxid's strings included) to
+  // fmt as fmt::string_view, which fmt formats natively: same output, width, fill and precision
+  // included, without going through a formatter specialization. (MSVC 19.44 crashed generating
+  // code for fmt's custom-formatter path over au::String in a module interface.)
   template<typename T> [[nodiscard]] constexpr auto format_forward(T &&value) -> decltype(auto)
   {
     using Decay = std::decay_t<T>;
     if constexpr (requires(const Decay &v) {
                     { v.data() } -> std::convertible_to<const char *>;
                     { v.size() } -> std::same_as<usize>;
-                  } && !std::is_same_v<Decay, ::au::StringView> && !IS_STD_STRING<Decay> && !std::is_pointer_v<Decay>)
+                  } && !IS_STD_STRING<Decay> && !std::is_pointer_v<Decay>)
     {
-      return ::au::StringView(value.data(), value.size());
+      return ::fmt::string_view(value.data(), value.size());
     }
     else
     {
       return std::forward<T>(value);
     }
   }
+#endif
 } // namespace au::detail
 
 export namespace au::containers
