@@ -1,0 +1,5 @@
+# Mechanical commits: git blame skips them, so their lines keep their earlier author.
+# Use: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# [MAINTAIN]: Apply clang-format To The Whole Repository
+2db8cfad374dd0ce670b1de3a07ea03ec1a174c9

@@ -8,7 +8,7 @@ Who wrote the code in this repository: Claude and IASoft Engineers. How it's mea
 
 | | Lines | Claude | IASoft Engineers |
 | --- | --- | --- | --- |
-| Whole repository | 17,683 | **43.2%** | **56.8%** |
+| Whole repository | 17,566 | **43.2%** | **56.8%** |
 | Commits | | 42 | 99 |
 
 Measured at the code in `HEAD`. 3,382 more lines are vendored third-party code, which isn't credited to anyone. Percentages are rounded.
@@ -17,10 +17,10 @@ Measured at the code in `HEAD`. 3,382 more lines are vendored third-party code, 
 
 | Area | Lines | Claude | IASoft Engineers | Mostly |
 | --- | --- | --- | --- | --- |
-| OS layer | 2,555 | 100.0% | 0.0% | Claude |
-| Library | 7,329 | 32.8% | 67.2% | IASoft Engineers |
-| Tests | 3,389 | 58.5% | 41.5% | Mixed: Claude, IASoft Engineers |
-| Benchmarks | 1,744 | 0.0% | 100.0% | IASoft Engineers |
+| OS layer | 2,535 | 100.0% | 0.0% | Claude |
+| Library | 7,277 | 32.6% | 67.4% | IASoft Engineers |
+| Tests | 3,377 | 58.4% | 41.6% | Mixed: Claude, IASoft Engineers |
+| Benchmarks | 1,711 | 0.0% | 100.0% | IASoft Engineers |
 | Build | 1,652 | 16.3% | 83.7% | IASoft Engineers |
 | CI and tools | 1,014 | 43.0% | 57.0% | Mixed: IASoft Engineers, Claude |
 
