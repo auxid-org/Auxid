@@ -122,6 +122,12 @@ if(NOT MSVC AND NOT _auxid_std_module_json AND NOT CMAKE_CXX_COMPILER_IMPORT_STD
     target_compile_options(libauxid-core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-ffreestanding>)
 elseif(NOT MSVC)
     message(STATUS "Auxid: the toolchain ships a std module; libauxid-core is built without -ffreestanding")
+    # Without -ffreestanding, Clang turns memcmp(...) == 0 into bcmp(), which is not among the
+    # C functions the environment provides. -fno-builtin stops that, as -ffreestanding would;
+    # -fno-builtin-bcmp would not, because Clang drops it when it compiles a module interface
+    # from its .pcm (clang 21). Auxid calls __builtin_memcpy and friends explicitly, so those
+    # are still inlined. PUBLIC for the same reason as -ffreestanding.
+    target_compile_options(libauxid-core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-fno-builtin>)
 endif()
 
 message(STATUS "Auxid: libauxid-core (freestanding) enabled")
