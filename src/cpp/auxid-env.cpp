@@ -48,14 +48,14 @@ namespace au::env
       if (!utf8.empty())
       {
         // SAFETY: reads utf8.size() bytes and only counts.
-        AU_UNSAFE const int needed = ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(),
-                                                           static_cast<int>(utf8.size()), nullptr, 0);
+        AU_UNSAFE const int needed =
+            ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
         if (needed > 0)
         {
           wide.resize(static_cast<usize>(needed));
           // SAFETY: the same input, written to the `needed` units just allocated.
-          AU_UNSAFE ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(), static_cast<int>(utf8.size()),
-                                          wide.data(), needed);
+          AU_UNSAFE ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(),
+                                          needed);
         }
       }
       wide.push_back(L'\0');
@@ -67,8 +67,8 @@ namespace au::env
       if (wide_len == 0)
         return String();
       // SAFETY: the caller passes wide_len readable units; this call only counts.
-      AU_UNSAFE const int needed = ::WideCharToMultiByte(win32::CP_UTF8_, 0, wide, static_cast<int>(wide_len),
-                                                         nullptr, 0, nullptr, nullptr);
+      AU_UNSAFE const int needed =
+          ::WideCharToMultiByte(win32::CP_UTF8_, 0, wide, static_cast<int>(wide_len), nullptr, 0, nullptr, nullptr);
       if (needed <= 0)
         return String();
       Vec<char> utf8(static_cast<usize>(needed));
@@ -345,8 +345,7 @@ namespace au::env
     case StandardDir::Data: {
       auto home = required_var("HOME");
       if (home.is_ok())
-        resolved = joined(joined(std::move(home.unwrap()), "Library/Application Support"),
-                          app_name);
+        resolved = joined(joined(std::move(home.unwrap()), "Library/Application Support"), app_name);
       else
         resolved = std::move(home);
       break;

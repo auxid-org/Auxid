@@ -76,7 +76,7 @@ namespace au::proc
     // An open handle or descriptor, closed on destruction: spawn gives up its copies on every path.
     class OwnedNative
     {
-public:
+  public:
       OwnedNative() noexcept = default;
 
       explicit OwnedNative(i64 native) noexcept : m_native(native)
@@ -128,7 +128,7 @@ public:
           close_native(release());
       }
 
-private:
+  private:
       i64 m_native = -1;
     };
 
@@ -140,9 +140,8 @@ private:
     // quote; the argument is wrapped in quotes when it contains separators.
     auto append_quoted_arg(String &cmdline, StringView arg) -> void
     {
-      const bool needs_quotes =
-          arg.empty() || arg.find(' ') != StringView::npos || arg.find('\t') != StringView::npos ||
-          arg.find('"') != StringView::npos;
+      const bool needs_quotes = arg.empty() || arg.find(' ') != StringView::npos ||
+                                arg.find('\t') != StringView::npos || arg.find('"') != StringView::npos;
       if (!needs_quotes)
       {
         cmdline.append(arg);
@@ -185,14 +184,14 @@ private:
       if (!utf8.empty())
       {
         // SAFETY: reads utf8.size() bytes and only counts.
-        AU_UNSAFE const int needed = ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(),
-                                                 static_cast<int>(utf8.size()), nullptr, 0);
+        AU_UNSAFE const int needed =
+            ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
         if (needed > 0)
         {
           wide.resize(static_cast<usize>(needed));
           // SAFETY: the same input, written to the `needed` units just allocated.
-          AU_UNSAFE ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(), static_cast<int>(utf8.size()),
-                                wide.data(), needed);
+          AU_UNSAFE ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(),
+                                          needed);
         }
       }
       wide.push_back(L'\0');
@@ -218,8 +217,8 @@ private:
       case StdioMode::Null: {
         // SAFETY: the name is a literal; no other pointer is passed.
         AU_UNSAFE void *null_handle =
-            ::CreateFileW(L"NUL", win32::GENERIC_READ_ | win32::GENERIC_WRITE_,
-                          win32::FILE_SHARE_READ_WRITE_, nullptr, win32::OPEN_EXISTING_, 0, nullptr);
+            ::CreateFileW(L"NUL", win32::GENERIC_READ_ | win32::GENERIC_WRITE_, win32::FILE_SHARE_READ_WRITE_, nullptr,
+                          win32::OPEN_EXISTING_, 0, nullptr);
         if (null_handle == win32::invalid_handle())
           return fail(Error::os_last().ctx("proc::spawn: opening NUL"));
         // SAFETY: a HANDLE fits in 64 bits; to_handle reverses this.
@@ -332,8 +331,8 @@ private:
     win32::JobExtendedLimits limits{};
     limits.basic.limit_flags = win32::JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE_;
     // SAFETY: limits has the layout this information class requires (checked in auxid_win32.hpp).
-    AU_UNSAFE const int limited = ::SetInformationJobObject(job, win32::JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_, &limits,
-                                                            sizeof(limits));
+    AU_UNSAFE const int limited =
+        ::SetInformationJobObject(job, win32::JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_, &limits, sizeof(limits));
     if (limited == 0)
     {
       Error err = Error::os_last();
@@ -369,7 +368,7 @@ private:
       const auto exe_utf8 = exe.u8string();
       // SAFETY: char may read any object's bytes, and the view covers exactly exe_utf8.
       AU_UNSAFE append_quoted_arg(cmdline,
-                        StringView(reinterpret_cast<const char *>(exe_utf8.data()), exe_utf8.size()));
+                                  StringView(reinterpret_cast<const char *>(exe_utf8.data()), exe_utf8.size()));
       for (usize i = 0; i < opts.args.size(); i++)
       {
         cmdline.append(" ");
@@ -413,10 +412,10 @@ private:
 
     // SAFETY: the strings and the environment block are null-terminated and outlive the call, wcmdline is writable as
     // required, and si and pi have the layout of the SDK structs (checked in auxid_win32.hpp).
-    AU_UNSAFE const int created = ::CreateProcessW(
-        native_exe.c_str(), wcmdline.data(), nullptr, nullptr, 1, creation_flags,
-        opts.env.has_value() ? env_block.data() : nullptr,
-        opts.working_dir.has_value() ? opts.working_dir->c_str() : nullptr, &si, &pi);
+    AU_UNSAFE const int created =
+        ::CreateProcessW(native_exe.c_str(), wcmdline.data(), nullptr, nullptr, 1, creation_flags,
+                         opts.env.has_value() ? env_block.data() : nullptr,
+                         opts.working_dir.has_value() ? opts.working_dir->c_str() : nullptr, &si, &pi);
     if (created == 0)
     {
       Error err = Error::os_last();
@@ -667,8 +666,7 @@ private:
           ::close(fd_of(io->parent_end));
       }
       // SAFETY: chdir_to is null-terminated and points into opts.working_dir.
-      AU_UNSAFE if (chdir_to != nullptr && ::chdir(chdir_to) != 0)
-        ::_exit(126);
+      AU_UNSAFE if (chdir_to != nullptr && ::chdir(chdir_to) != 0)::_exit(126);
       if (opts.env.has_value())
       {
         // SAFETY: argv and envp end in null and point into strings that are alive in the child's copy of memory.

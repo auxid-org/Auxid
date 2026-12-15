@@ -37,22 +37,12 @@ namespace au_bench
   };
 
   inline constexpr std::uint32_t THRESHOLD_0_PCT = 0u;
-  inline constexpr std::uint32_t THRESHOLD_1_PCT =
-      static_cast<std::uint32_t>(0.01 * static_cast<double>(UINT32_MAX));
-  inline constexpr std::uint32_t THRESHOLD_5_PCT =
-      static_cast<std::uint32_t>(0.05 * static_cast<double>(UINT32_MAX));
-  inline constexpr std::uint32_t THRESHOLD_25_PCT =
-      static_cast<std::uint32_t>(0.25 * static_cast<double>(UINT32_MAX));
-  inline constexpr std::uint32_t THRESHOLD_50_PCT =
-      static_cast<std::uint32_t>(0.50 * static_cast<double>(UINT32_MAX));
+  inline constexpr std::uint32_t THRESHOLD_1_PCT = static_cast<std::uint32_t>(0.01 * static_cast<double>(UINT32_MAX));
+  inline constexpr std::uint32_t THRESHOLD_5_PCT = static_cast<std::uint32_t>(0.05 * static_cast<double>(UINT32_MAX));
+  inline constexpr std::uint32_t THRESHOLD_25_PCT = static_cast<std::uint32_t>(0.25 * static_cast<double>(UINT32_MAX));
+  inline constexpr std::uint32_t THRESHOLD_50_PCT = static_cast<std::uint32_t>(0.50 * static_cast<double>(UINT32_MAX));
 
 #define AU_BENCH_RESULT_ARGS(BM)                                                                                       \
-  BENCHMARK(BM)                                                                                                        \
-      ->Args({1024, 1})                                                                                                \
-      ->Args({1024, 4})                                                                                                \
-      ->Args({1024, 8})                                                                                                \
-      ->Args({16384, 1})                                                                                               \
-      ->Args({16384, 4})                                                                                               \
-      ->Args({16384, 8})
+  BENCHMARK(BM)->Args({1024, 1})->Args({1024, 4})->Args({1024, 8})->Args({16384, 1})->Args({16384, 4})->Args({16384, 8})
 
 } // namespace au_bench

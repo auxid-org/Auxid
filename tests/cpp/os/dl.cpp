@@ -40,8 +40,7 @@ namespace
 
     auto honest_absence() -> bool
     {
-      return check(dl::Library::open(filesystem::Path("libc.so")).is_err(),
-                   "open is an honest Err on wasm");
+      return check(dl::Library::open(filesystem::Path("libc.so")).is_err(), "open is an honest Err on wasm");
     }
 
 #else
@@ -88,8 +87,7 @@ namespace
       if (!check(lib_res.is_ok(), "system library opens"))
         return false;
       auto lib = static_cast<dl::Library &&>(lib_res.unwrap());
-      return check(lib.symbol("auxid_definitely_not_a_symbol").is_err(),
-                   "missing symbol is an Err");
+      return check(lib.symbol("auxid_definitely_not_a_symbol").is_err(), "missing symbol is an Err");
     }
 
 #endif

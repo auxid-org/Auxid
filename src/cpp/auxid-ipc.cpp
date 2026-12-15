@@ -68,14 +68,14 @@ namespace au::ipc
       if (!utf8.empty())
       {
         // SAFETY: reads utf8.size() bytes and only counts.
-        AU_UNSAFE const int needed = ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(),
-                                                 static_cast<int>(utf8.size()), nullptr, 0);
+        AU_UNSAFE const int needed =
+            ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
         if (needed > 0)
         {
           wide.resize(static_cast<usize>(needed));
           // SAFETY: the same input, written to the `needed` units just allocated.
-          AU_UNSAFE ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(), static_cast<int>(utf8.size()),
-                                wide.data(), needed);
+          AU_UNSAFE ::MultiByteToWideChar(win32::CP_UTF8_, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(),
+                                          needed);
         }
       }
       wide.push_back(L'\0');
@@ -95,10 +95,9 @@ namespace au::ipc
       const String full = pipe_name_utf8(name);
       const Vec<wchar_t> wfull = widen(StringView(full.data(), full.size()));
       // SAFETY: widen null-terminates, and the name outlives the call.
-      AU_UNSAFE void *handle = ::CreateNamedPipeW(wfull.data(), win32::PIPE_ACCESS_DUPLEX_,
-                                        win32::PIPE_TYPE_BYTE_STREAM_,
-                                        win32::PIPE_UNLIMITED_INSTANCES_, 64 * 1024, 64 * 1024, 0,
-                                        nullptr);
+      AU_UNSAFE void *handle =
+          ::CreateNamedPipeW(wfull.data(), win32::PIPE_ACCESS_DUPLEX_, win32::PIPE_TYPE_BYTE_STREAM_,
+                             win32::PIPE_UNLIMITED_INSTANCES_, 64 * 1024, 64 * 1024, 0, nullptr);
       if (handle == win32::invalid_handle())
         return fail(Error::os_last().ctx("ipc::ChannelListener::bind"));
       return handle;
@@ -196,16 +195,14 @@ namespace au::ipc
       }
     }
 
-    [[nodiscard]] auto write_fd(i64 native, Span<const u8> data, bool is_socket, const char *op)
-        -> Result<usize>
+    [[nodiscard]] auto write_fd(i64 native, Span<const u8> data, bool is_socket, const char *op) -> Result<usize>
     {
       for (;;)
       {
 #  if defined(MSG_NOSIGNAL)
         // SAFETY: reads at most data.size() bytes of data.
-        AU_UNSAFE const auto put = is_socket
-                             ? ::send(static_cast<int>(native), data.data(), data.size(), MSG_NOSIGNAL)
-                             : ::write(static_cast<int>(native), data.data(), data.size());
+        AU_UNSAFE const auto put = is_socket ? ::send(static_cast<int>(native), data.data(), data.size(), MSG_NOSIGNAL)
+                                             : ::write(static_cast<int>(native), data.data(), data.size());
 #  else
         AU_UNUSED(is_socket); // SO_NOSIGPIPE was set at socket creation
         // SAFETY: reads at most data.size() bytes of data.
@@ -323,8 +320,7 @@ namespace au::ipc
     AU_UNSAFE const int ok = ::CreatePipe(&read_end, &write_end, nullptr, 0);
     if (ok == 0)
       return fail(Error::os_last().ctx("ipc::pipe"));
-    return PipePair{PipeReader::adopt_native(from_handle(read_end)),
-                    PipeWriter::adopt_native(from_handle(write_end))};
+    return PipePair{PipeReader::adopt_native(from_handle(read_end)), PipeWriter::adopt_native(from_handle(write_end))};
   }
 
   AUXID_API auto PipeReader::read(Span<u8> buffer) -> Result<usize>
@@ -355,8 +351,8 @@ namespace au::ipc
     for (int attempt = 0; attempt < 8; attempt++)
     {
       // SAFETY: widen null-terminates, and the name outlives the call.
-      AU_UNSAFE void *handle = ::CreateFileW(wfull.data(), win32::GENERIC_READ_ | win32::GENERIC_WRITE_, 0,
-                                   nullptr, win32::OPEN_EXISTING_, 0, nullptr);
+      AU_UNSAFE void *handle = ::CreateFileW(wfull.data(), win32::GENERIC_READ_ | win32::GENERIC_WRITE_, 0, nullptr,
+                                             win32::OPEN_EXISTING_, 0, nullptr);
       if (handle != win32::invalid_handle())
         return Channel::adopt_native(from_handle(handle));
 
@@ -446,8 +442,7 @@ namespace au::ipc
     {
       // SAFETY: the handle was just opened and has no other owner.
       AU_UNSAFE ::CloseHandle(handle);
-      return fail(Error(ErrorDomain::Os, last.code,
-                        String("ipc::InstanceLock::acquire: instance already held")));
+      return fail(Error(ErrorDomain::Os, last.code, String("ipc::InstanceLock::acquire: instance already held")));
     }
 
     InstanceLock lock;
@@ -470,8 +465,7 @@ namespace au::ipc
 
   AUXID_API auto is_already_held(const Error &err) noexcept -> bool
   {
-    return err.domain == ErrorDomain::Os &&
-           static_cast<unsigned long>(err.code) == win32::ERROR_ALREADY_EXISTS_;
+    return err.domain == ErrorDomain::Os && static_cast<unsigned long>(err.code) == win32::ERROR_ALREADY_EXISTS_;
   }
 
 #else // POSIX
@@ -562,8 +556,7 @@ namespace au::ipc
         if (status == 0)
         {
           ::close(probe);
-          return fail(Error(ErrorDomain::Os, EADDRINUSE,
-                            String("ipc::ChannelListener::bind: name already in use")));
+          return fail(Error(ErrorDomain::Os, EADDRINUSE, String("ipc::ChannelListener::bind: name already in use")));
         }
         const int saved = errno;
         ::close(probe);
@@ -641,8 +634,7 @@ namespace au::ipc
     {
       const int saved = errno;
       ::close(fd);
-      return fail(
-          Error(ErrorDomain::Os, saved, String("ipc::InstanceLock::acquire: instance already held")));
+      return fail(Error(ErrorDomain::Os, saved, String("ipc::InstanceLock::acquire: instance already held")));
     }
 
     // The lock file is deliberately never unlinked (unlink-vs-flock races);
@@ -665,8 +657,7 @@ namespace au::ipc
 
   AUXID_API auto is_already_held(const Error &err) noexcept -> bool
   {
-    return err.domain == ErrorDomain::Os &&
-           (err.code == EWOULDBLOCK || err.code == EAGAIN || err.code == EACCES);
+    return err.domain == ErrorDomain::Os && (err.code == EWOULDBLOCK || err.code == EAGAIN || err.code == EACCES);
   }
 
 #endif

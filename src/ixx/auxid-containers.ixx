@@ -370,15 +370,14 @@ public:
 #if !AUXID_FREESTANDING
 namespace au::detail
 {
-  template<typename T>
-  [[nodiscard]] constexpr auto format_forward(T &&value) -> decltype(auto)
+  template<typename T> [[nodiscard]] constexpr auto format_forward(T &&value) -> decltype(auto)
   {
     using Decay = std::decay_t<T>;
     if constexpr (requires(const Decay &v) {
-                     { v.data() } -> std::convertible_to<const char *>;
-                     { v.size() } -> std::same_as<usize>;
-                   } && !std::is_same_v<Decay, ::au::StringView> && !std::is_same_v<Decay, std::string> &&
-                   !std::is_pointer_v<Decay>)
+                    { v.data() } -> std::convertible_to<const char *>;
+                    { v.size() } -> std::same_as<usize>;
+                  } && !std::is_same_v<Decay, ::au::StringView> && !std::is_same_v<Decay, std::string> &&
+                  !std::is_pointer_v<Decay>)
     {
       return ::au::StringView(value.data(), value.size());
     }
@@ -528,10 +527,8 @@ public:
       // SAFETY: starts the short layout, empty.
       AU_UNSAFE m_storage.s.size_shifted = 0;
       // SAFETY: as above.
-      AU_UNSAFE if (str)
-        assign(StringView(str));
-      else
-        m_storage.s.data[0] = '\0';
+      AU_UNSAFE if (str) assign(StringView(str));
+      else m_storage.s.data[0] = '\0';
     }
 
     BasicString(const char *str, usize len)
@@ -985,10 +982,8 @@ public:
     auto clear() -> void
     {
       // SAFETY: is_short() says which layout is alive.
-      AU_UNSAFE if (is_short())
-        set_short_size(0);
-      else
-        m_storage.l.size = 0;
+      AU_UNSAFE if (is_short()) set_short_size(0);
+      else m_storage.l.size = 0;
 
       // SAFETY: the buffer always holds at least a terminator.
       AU_UNSAFE get_data()[0] = '\0';
@@ -1055,8 +1050,7 @@ public:
       requires std::default_initializable<A>
     {
       auto converted = std::make_tuple(::au::detail::format_forward(args)...);
-      return std::apply(
-          [&](auto &...conv) { return vformat(fmt, std::make_format_args(conv...)); }, converted);
+      return std::apply([&](auto &...conv) { return vformat(fmt, std::make_format_args(conv...)); }, converted);
     }
 #endif
   };
@@ -1228,16 +1222,14 @@ public:
     AU_IMPLICIT [[nodiscard]] constexpr operator std::optional<T>() const &
     {
       // SAFETY: m_has_value says whether m_val is alive.
-      AU_UNSAFE if (m_has_value)
-        return std::optional<T>{m_val};
+      AU_UNSAFE if (m_has_value) return std::optional<T>{m_val};
       return std::nullopt;
     }
 
     AU_IMPLICIT [[nodiscard]] constexpr operator std::optional<T>() &&
     {
       // SAFETY: m_has_value says whether m_val is alive.
-      AU_UNSAFE if (m_has_value)
-        return std::optional<T>{std::move(m_val)};
+      AU_UNSAFE if (m_has_value) return std::optional<T>{std::move(m_val)};
       return std::nullopt;
     }
 
@@ -1485,7 +1477,7 @@ export namespace au
     Fs,      // filesystem ops; code is the platform error value
     Net,     // reserved for IANet interop
     Parse,
-    App,     // product-defined codes
+    App, // product-defined codes
   };
 
   class AUXID_API Error
@@ -1618,7 +1610,7 @@ public:
       return out;
     }
   };
-}
+} // namespace au
 
 export namespace au::containers
 {
@@ -1662,8 +1654,7 @@ public:
       if constexpr (std::is_trivially_copyable_v<T>)
       {
         // SAFETY: T is trivially copyable, and the buffer was reserved for init.size() elements.
-        AU_UNSAFE if (init.size() > 0)
-          compiler::memcpy(m_data, init.begin(), init.size() * sizeof(T));
+        AU_UNSAFE if (init.size() > 0) compiler::memcpy(m_data, init.begin(), init.size() * sizeof(T));
         m_size = static_cast<size_type>(init.size());
       }
       else
@@ -1710,15 +1701,13 @@ public:
       if constexpr (std::is_trivially_copyable_v<T>)
       {
         // SAFETY: T is trivially copyable, and the buffer was reserved for other.m_size elements.
-        AU_UNSAFE if (other.m_size > 0)
-          compiler::memcpy(m_data, other.m_data, other.m_size * sizeof(T));
+        AU_UNSAFE if (other.m_size > 0) compiler::memcpy(m_data, other.m_data, other.m_size * sizeof(T));
         m_size = other.m_size;
       }
       else
       {
         // SAFETY: the buffer was reserved for other.m_size elements, and none is alive yet.
-        AU_UNSAFE for (size_type i = 0; i < other.m_size; ++i)
-          au::construct_at(&m_data[i], other.m_data[i]);
+        AU_UNSAFE for (size_type i = 0; i < other.m_size; ++i) au::construct_at(&m_data[i], other.m_data[i]);
         m_size = other.m_size;
       }
     }
@@ -1740,15 +1729,13 @@ public:
         if constexpr (std::is_trivially_copyable_v<T>)
         {
           // SAFETY: T is trivially copyable, and the buffer was reserved for other.m_size elements.
-          AU_UNSAFE if (other.m_size > 0)
-            compiler::memcpy(m_data, other.m_data, other.m_size * sizeof(T));
+          AU_UNSAFE if (other.m_size > 0) compiler::memcpy(m_data, other.m_data, other.m_size * sizeof(T));
           m_size = other.m_size;
         }
         else
         {
           // SAFETY: the buffer was reserved for other.m_size elements, and none is alive yet.
-          AU_UNSAFE for (size_type i = 0; i < other.m_size; ++i)
-            au::construct_at(&m_data[i], other.m_data[i]);
+          AU_UNSAFE for (size_type i = 0; i < other.m_size; ++i) au::construct_at(&m_data[i], other.m_data[i]);
           m_size = other.m_size;
         }
       }
@@ -1827,8 +1814,7 @@ public:
       if constexpr (!std::is_trivially_destructible_v<T>)
       {
         // SAFETY: the first m_size elements are alive.
-        AU_UNSAFE for (size_type i = 0; i < m_size; ++i)
-          au::destroy_at(&m_data[i]);
+        AU_UNSAFE for (size_type i = 0; i < m_size; ++i) au::destroy_at(&m_data[i]);
       }
       m_size = 0;
     }
@@ -1861,14 +1847,12 @@ public:
         if (new_size > m_capacity)
           reserve_at_least(new_size);
         // SAFETY: the capacity is at least new_size, and these elements are not alive yet.
-        AU_UNSAFE for (size_type i = m_size; i < new_size; ++i)
-          au::construct_at(&m_data[i]);
+        AU_UNSAFE for (size_type i = m_size; i < new_size; ++i) au::construct_at(&m_data[i]);
       }
       else if (new_size < m_size)
       {
         // SAFETY: the first m_size elements are alive.
-        AU_UNSAFE if constexpr (!std::is_trivially_destructible_v<T>)
-          for (size_type i = new_size; i < m_size; ++i)
+        AU_UNSAFE if constexpr (!std::is_trivially_destructible_v<T>) for (size_type i = new_size; i < m_size; ++i)
             au::destroy_at(&m_data[i]);
       }
       m_size = new_size;
@@ -1887,14 +1871,12 @@ public:
       if (new_size > m_size)
       {
         // SAFETY: the capacity is at least new_size, and these elements are not alive yet.
-        AU_UNSAFE for (size_type i = m_size; i < new_size; ++i)
-          au::construct_at(&m_data[i], fill_val);
+        AU_UNSAFE for (size_type i = m_size; i < new_size; ++i) au::construct_at(&m_data[i], fill_val);
       }
       else if (new_size < m_size)
       {
         // SAFETY: the first m_size elements are alive.
-        AU_UNSAFE if constexpr (!std::is_trivially_destructible_v<T>)
-          for (size_type i = new_size; i < m_size; ++i)
+        AU_UNSAFE if constexpr (!std::is_trivially_destructible_v<T>) for (size_type i = new_size; i < m_size; ++i)
             au::destroy_at(&m_data[i]);
       }
       m_size = new_size;
@@ -2952,8 +2934,7 @@ public:
     {
       m_entries.clear();
       // SAFETY: m_ctrl is null or an array of m_capacity control bytes.
-      AU_UNSAFE if (m_ctrl)
-        compiler::memset(m_ctrl, swiss::kEmpty, m_capacity);
+      AU_UNSAFE if (m_ctrl) compiler::memset(m_ctrl, swiss::kEmpty, m_capacity);
       m_tombstones = 0;
     }
 
@@ -3265,8 +3246,7 @@ private:
           {
             const size_type slot = seq.offset() + ed.lowest();
             // SAFETY: slot is inside the group, so it is below m_capacity.
-            AU_UNSAFE if (m_ctrl[slot] == swiss::kDeleted)
-              tombstone_slot = slot;
+            AU_UNSAFE if (m_ctrl[slot] == swiss::kDeleted) tombstone_slot = slot;
           }
         }
 
@@ -4124,8 +4104,7 @@ export namespace au::containers
 }
 
 #if !AUXID_FREESTANDING
-template<>
-struct std::formatter<au::containers::BasicString<au::memory::HeapAllocator>>
+template<> struct std::formatter<au::containers::BasicString<au::memory::HeapAllocator>>
 {
   template<class ParseContext> constexpr auto parse(ParseContext &ctx)
   {
@@ -4136,24 +4115,21 @@ struct std::formatter<au::containers::BasicString<au::memory::HeapAllocator>>
   // contexts other than std::format_context (observed: libc++ 20), and a
   // formatter pinned to one context type is invisible to them.
   template<class FormatContext>
-  [[nodiscard]] auto format(const au::containers::BasicString<au::memory::HeapAllocator> &s,
-                            FormatContext &ctx) const
+  [[nodiscard]] auto format(const au::containers::BasicString<au::memory::HeapAllocator> &s, FormatContext &ctx) const
   {
     const std::string_view view{s.data(), s.size()};
     return std::copy(view.begin(), view.end(), ctx.out());
   }
 };
 
-template<>
-struct std::formatter<au::StringView>
+template<> struct std::formatter<au::StringView>
 {
   template<class ParseContext> constexpr auto parse(ParseContext &ctx)
   {
     return ctx.begin();
   }
 
-  template<class FormatContext>
-  [[nodiscard]] auto format(const au::StringView &sv, FormatContext &ctx) const
+  template<class FormatContext> [[nodiscard]] auto format(const au::StringView &sv, FormatContext &ctx) const
   {
     const std::string_view view{sv.data(), sv.size()};
     return std::copy(view.begin(), view.end(), ctx.out());
@@ -4162,16 +4138,14 @@ struct std::formatter<au::StringView>
 
 // Formats an au::Error the way Error::describe() renders it, so a Result's
 // error can go straight into a "{}" (logs, fail(), String::format).
-template<>
-struct std::formatter<au::Error>
+template<> struct std::formatter<au::Error>
 {
   template<class ParseContext> constexpr auto parse(ParseContext &ctx)
   {
     return ctx.begin();
   }
 
-  template<class FormatContext>
-  [[nodiscard]] auto format(const au::Error &error, FormatContext &ctx) const
+  template<class FormatContext> [[nodiscard]] auto format(const au::Error &error, FormatContext &ctx) const
   {
     const auto text = error.describe();
     const std::string_view view{text.data(), text.size()};

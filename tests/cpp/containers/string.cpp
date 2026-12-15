@@ -32,8 +32,7 @@ namespace
       add_test("arena_string_copy_assign", [this] { return arena_string_copy_assign(); });
       add_test("append_itself", [this] { return append_itself(); });
       add_test("assign_part_of_itself", [this] { return assign_part_of_itself(); });
-      add_test("find_needle_longer_than_haystack",
-               [this] { return find_needle_longer_than_haystack(); });
+      add_test("find_needle_longer_than_haystack", [this] { return find_needle_longer_than_haystack(); });
     }
 
     auto append_itself() -> bool
@@ -83,11 +82,9 @@ namespace
       // the haystack, turning the search bound into ~SIZE_MAX (out-of-bounds
       // reads; found via a SEGV in LaVista's color-scheme query).
       const StringView haystack("hi");
-      if (!check_eq(haystack.find(StringView("prefer-dark")), StringView::npos,
-                    "needle longer than haystack is npos"))
+      if (!check_eq(haystack.find(StringView("prefer-dark")), StringView::npos, "needle longer than haystack is npos"))
         return false;
-      if (!check_eq(StringView("").find(StringView("x")), StringView::npos,
-                    "empty haystack is npos"))
+      if (!check_eq(StringView("").find(StringView("x")), StringView::npos, "empty haystack is npos"))
         return false;
       if (!check_eq(haystack.find(StringView("hi")), 0u, "exact-length match still found"))
         return false;

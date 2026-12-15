@@ -143,8 +143,8 @@ namespace au::detail
 
     // SAFETY: pthread_t is an integer or a pointer, no wider than a pointer; the handle is only turned back into a
     // pthread_t.
-    AU_UNSAFE return NativeThread{reinterpret_cast<void *>(handle), static_cast<u64>(reinterpret_cast<std::uintptr_t>(
-                                                              reinterpret_cast<void *>(handle)))};
+    AU_UNSAFE return NativeThread{reinterpret_cast<void *>(handle),
+                                  static_cast<u64>(reinterpret_cast<std::uintptr_t>(reinterpret_cast<void *>(handle)))};
   }
 
   AUXID_API auto join_native_thread(NativeThread &thread) -> void
@@ -301,7 +301,7 @@ namespace au::auxid
     auto *data = state.thread_data.find(Thread::get_calling_thread_id());
     // SAFETY: find returns null or an entry that stays put while the registry is locked.
     AU_UNSAFE if (data == nullptr || !data->logger)
-      panic("get_thread_logger() on a thread with no guard (foreign threads have no logger)");
+        panic("get_thread_logger() on a thread with no guard (foreign threads have no logger)");
     // SAFETY: checked above. The Logger is in its own allocation, so it outlives the lock; only this thread resets it.
     AU_UNSAFE return *data->logger;
   }

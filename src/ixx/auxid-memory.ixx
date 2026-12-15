@@ -271,8 +271,7 @@ public:
     [[nodiscard]] static inline auto try_alloc(usize size, usize align) -> void *
     {
       // SAFETY: released with std::free or std::realloc; the caller handles null.
-      AU_UNSAFE if (align <= SYSTEM_MALLOC_NATURAL_ALIGN)
-        return std::malloc(size);
+      AU_UNSAFE if (align <= SYSTEM_MALLOC_NATURAL_ALIGN) return std::malloc(size);
       return sys_aligned_alloc(size, align);
     }
 
@@ -300,10 +299,8 @@ public:
     {
       AU_UNUSED(size);
       // SAFETY: the same alignment chose std::malloc in alloc, or ptr is null.
-      AU_UNSAFE if (align <= SYSTEM_MALLOC_NATURAL_ALIGN)
-        std::free(ptr);
-      else
-        sys_aligned_free(ptr);
+      AU_UNSAFE if (align <= SYSTEM_MALLOC_NATURAL_ALIGN) std::free(ptr);
+      else sys_aligned_free(ptr);
     }
 #else
     [[nodiscard]] static inline auto alloc(usize size) -> void *
@@ -865,8 +862,7 @@ private:
     auto retain() const noexcept -> void
     {
       // SAFETY: m_block is null or a block this Arc, or the one it was copied from, holds a reference to.
-      AU_UNSAFE if (m_block)
-        m_block->refs.fetch_add(1, std::memory_order_relaxed);
+      AU_UNSAFE if (m_block) m_block->refs.fetch_add(1, std::memory_order_relaxed);
     }
 
     auto release() noexcept -> void
@@ -990,8 +986,7 @@ public:
     explicit IntrusiveArc(T *ptr, Allocator alloc) noexcept : m_ptr(ptr), m_alloc(alloc)
     {
       // SAFETY: checked, and the caller keeps the object alive until this reference is taken.
-      AU_UNSAFE if (m_ptr)
-        m_ptr->arc_retain();
+      AU_UNSAFE if (m_ptr) m_ptr->arc_retain();
     }
 
     ~IntrusiveArc()
@@ -1002,8 +997,7 @@ public:
     IntrusiveArc(const IntrusiveArc &o) noexcept : m_ptr(o.m_ptr), m_alloc(o.m_alloc)
     {
       // SAFETY: checked, and the caller keeps the object alive until this reference is taken.
-      AU_UNSAFE if (m_ptr)
-        m_ptr->arc_retain();
+      AU_UNSAFE if (m_ptr) m_ptr->arc_retain();
     }
 
     IntrusiveArc(IntrusiveArc &&o) noexcept : m_ptr(o.m_ptr), m_alloc(o.m_alloc)

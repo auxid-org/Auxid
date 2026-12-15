@@ -54,8 +54,7 @@ namespace
       benchmark::DoNotOptimize(acc);
       benchmark::DoNotOptimize(err_count);
     }
-    state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations()) *
-                            static_cast<std::int64_t>(workload_size) *
+    state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations()) * static_cast<std::int64_t>(workload_size) *
                             static_cast<std::int64_t>(depth));
   }
 } // namespace
@@ -64,28 +63,33 @@ static auto BM_Exception_HappyPath(benchmark::State &state) -> void
 {
   run_throw(state, au_bench::THRESHOLD_0_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_Exception_HappyPath);
 
 static auto BM_Exception_ErrorRate_1pct(benchmark::State &state) -> void
 {
   run_throw(state, au_bench::THRESHOLD_1_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_Exception_ErrorRate_1pct);
 
 static auto BM_Exception_ErrorRate_5pct(benchmark::State &state) -> void
 {
   run_throw(state, au_bench::THRESHOLD_5_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_Exception_ErrorRate_5pct);
 
 static auto BM_Exception_ErrorRate_25pct(benchmark::State &state) -> void
 {
   run_throw(state, au_bench::THRESHOLD_25_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_Exception_ErrorRate_25pct);
 
 static auto BM_Exception_ErrorRate_50pct(benchmark::State &state) -> void
 {
   run_throw(state, au_bench::THRESHOLD_50_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_Exception_ErrorRate_50pct);

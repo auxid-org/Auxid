@@ -217,8 +217,7 @@ export namespace au
     if constexpr (std::is_array_v<T>)
     {
       // SAFETY: the caller passes a live array.
-      AU_UNSAFE for (auto &elem : *p)
-        au::destroy_at(compiler::addressof(elem));
+      AU_UNSAFE for (auto &elem : *p) au::destroy_at(compiler::addressof(elem));
     }
     else
     {
@@ -255,7 +254,8 @@ export namespace au
 
   [[noreturn]] AUXID_API auto panic_at(const char *msg, const char *file, u32 line) -> void;
 
-  [[noreturn]] AUXID_API auto panic(const char *msg, std::source_location loc = std::source_location::current()) -> void;
+  [[noreturn]] AUXID_API auto panic(const char *msg, std::source_location loc = std::source_location::current())
+      -> void;
 } // namespace au
 
 #if !AUXID_FREESTANDING
@@ -302,26 +302,21 @@ public:
     AU_IMPLICIT constexpr ResultT(const std::expected<T, E> &exp) : m_is_ok(exp.has_value())
     {
       // SAFETY: construction sets m_is_ok and builds the member it names.
-      AU_UNSAFE if (m_is_ok)
-        au::construct_at(&m_val, *exp);
-      else
-        au::construct_at(&m_err, exp.error());
+      AU_UNSAFE if (m_is_ok) au::construct_at(&m_val, *exp);
+      else au::construct_at(&m_err, exp.error());
     }
 
     AU_IMPLICIT constexpr ResultT(std::expected<T, E> &&exp) : m_is_ok(exp.has_value())
     {
       // SAFETY: construction sets m_is_ok and builds the member it names.
-      AU_UNSAFE if (m_is_ok)
-        au::construct_at(&m_val, std::move(*exp));
-      else
-        au::construct_at(&m_err, std::move(exp.error()));
+      AU_UNSAFE if (m_is_ok) au::construct_at(&m_val, std::move(*exp));
+      else au::construct_at(&m_err, std::move(exp.error()));
     }
 
     AU_IMPLICIT [[nodiscard]] constexpr operator std::expected<T, E>() const &
     {
       // SAFETY: m_is_ok says which union member is alive.
-      AU_UNSAFE if (m_is_ok)
-        return std::expected<T, E>{m_val};
+      AU_UNSAFE if (m_is_ok) return std::expected<T, E>{m_val};
       // SAFETY: m_is_ok says which union member is alive.
       AU_UNSAFE return std::expected<T, E>{std::unexpect, m_err};
     }
@@ -329,8 +324,7 @@ public:
     AU_IMPLICIT [[nodiscard]] constexpr operator std::expected<T, E>() &&
     {
       // SAFETY: m_is_ok says which union member is alive.
-      AU_UNSAFE if (m_is_ok)
-        return std::expected<T, E>{std::move(m_val)};
+      AU_UNSAFE if (m_is_ok) return std::expected<T, E>{std::move(m_val)};
       // SAFETY: m_is_ok says which union member is alive.
       AU_UNSAFE return std::expected<T, E>{std::unexpect, std::move(m_err)};
     }
@@ -356,10 +350,8 @@ public:
         : m_is_ok(other.m_is_ok)
     {
       // SAFETY: m_is_ok is copied from other, so both name the same member.
-      AU_UNSAFE if (m_is_ok)
-        au::construct_at(&m_val, other.m_val);
-      else
-        au::construct_at(&m_err, other.m_err);
+      AU_UNSAFE if (m_is_ok) au::construct_at(&m_val, other.m_val);
+      else au::construct_at(&m_err, other.m_err);
     }
 
     constexpr ResultT(ResultT &&other) noexcept
@@ -367,10 +359,8 @@ public:
         : m_is_ok(other.m_is_ok)
     {
       // SAFETY: m_is_ok is copied from other, so both name the same member.
-      AU_UNSAFE if (m_is_ok)
-        au::construct_at(&m_val, std::move(other.m_val));
-      else
-        au::construct_at(&m_err, std::move(other.m_err));
+      AU_UNSAFE if (m_is_ok) au::construct_at(&m_val, std::move(other.m_val));
+      else au::construct_at(&m_err, std::move(other.m_err));
     }
 
     constexpr auto operator=(const ResultT &other) -> ResultT &
@@ -558,8 +548,7 @@ public:
     constexpr ResultT(ResultT &&other) noexcept : m_is_ok(other.m_is_ok)
     {
       // SAFETY: m_is_ok is copied from other, so both name the same member.
-      AU_UNSAFE if (!m_is_ok)
-        au::construct_at(&m_err, std::move(other.m_err));
+      AU_UNSAFE if (!m_is_ok) au::construct_at(&m_err, std::move(other.m_err));
     }
 
     constexpr ResultT(const ResultT &other)
@@ -567,8 +556,7 @@ public:
         : m_is_ok(other.m_is_ok)
     {
       // SAFETY: m_is_ok is copied from other, so both name the same member.
-      AU_UNSAFE if (!m_is_ok)
-        au::construct_at(&m_err, other.m_err);
+      AU_UNSAFE if (!m_is_ok) au::construct_at(&m_err, other.m_err);
     }
 
     constexpr auto operator=(const ResultT &other) -> ResultT &
@@ -625,15 +613,13 @@ public:
     AU_IMPLICIT constexpr ResultT(const std::expected<void, E> &exp) : m_is_ok(exp.has_value())
     {
       // SAFETY: construction sets m_is_ok and builds m_err if it is false.
-      AU_UNSAFE if (!m_is_ok)
-        au::construct_at(&m_err, exp.error());
+      AU_UNSAFE if (!m_is_ok) au::construct_at(&m_err, exp.error());
     }
 
     AU_IMPLICIT constexpr ResultT(std::expected<void, E> &&exp) : m_is_ok(exp.has_value())
     {
       // SAFETY: construction sets m_is_ok and builds m_err if it is false.
-      AU_UNSAFE if (!m_is_ok)
-        au::construct_at(&m_err, std::move(exp.error()));
+      AU_UNSAFE if (!m_is_ok) au::construct_at(&m_err, std::move(exp.error()));
     }
 
     AU_IMPLICIT [[nodiscard]] constexpr operator std::expected<void, E>() const &

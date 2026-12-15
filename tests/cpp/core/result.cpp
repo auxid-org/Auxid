@@ -150,8 +150,7 @@ namespace
       auto chained = Error(ErrorDomain::Fs, 2, String("open: no such file")).ctx("loading config");
       if (!check(chained.domain == ErrorDomain::Fs && chained.code == 2, "ctx preserves domain and code"))
         return false;
-      return check_eq(chained.describe(), "fs/2: loading config: open: no such file",
-                      "ctx chains outermost-first");
+      return check_eq(chained.describe(), "fs/2: loading config: open: no such file", "ctx chains outermost-first");
     }
 
     auto error_format() -> bool

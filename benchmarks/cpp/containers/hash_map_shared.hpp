@@ -134,8 +134,7 @@ namespace au_bench_hash
     return indices;
   }
 
-  template<typename T>
-  inline auto vector_contains(const std::vector<T> &values, const T &value) -> bool
+  template<typename T> inline auto vector_contains(const std::vector<T> &values, const T &value) -> bool
   {
     for (const auto &v : values)
     {

@@ -99,8 +99,7 @@ namespace
       auto got = reader.read(Span<u8>(buffer, sizeof(buffer)));
       if (!check(got.is_ok(), "read ok"))
         return false;
-      if (!check_eq(String(reinterpret_cast<const char *>(buffer), got.unwrap()), "hello-pipe",
-                    "payload round-trips"))
+      if (!check_eq(String(reinterpret_cast<const char *>(buffer), got.unwrap()), "hello-pipe", "payload round-trips"))
         return false;
 
       writer.close();
@@ -128,8 +127,7 @@ namespace
           return;
         u8 buffer[16] = {};
         auto got = chan.read(Span<u8>(buffer, sizeof(buffer)));
-        client_ok = got.is_ok() &&
-                    String(reinterpret_cast<const char *>(buffer), got.unwrap()) == "pong";
+        client_ok = got.is_ok() && String(reinterpret_cast<const char *>(buffer), got.unwrap()) == "pong";
       });
       if (!check(client_res.is_ok(), "client thread spawned"))
         return false;
@@ -145,8 +143,7 @@ namespace
 
       u8 buffer[16] = {};
       auto got = server.read(Span<u8>(buffer, sizeof(buffer)));
-      const bool got_ping =
-          got.is_ok() && String(reinterpret_cast<const char *>(buffer), got.unwrap()) == "ping";
+      const bool got_ping = got.is_ok() && String(reinterpret_cast<const char *>(buffer), got.unwrap()) == "ping";
       const bool sent_pong = server.write_all(as_bytes("pong")).is_ok();
 
       client.join();
