@@ -9,8 +9,10 @@
 
 # Fails if a libauxid-core source includes a header outside the freestanding list in
 # docs/FREESTANDING.md. Each source is preprocessed as libauxid-core builds it
-# (AUXID_FREESTANDING=1), and the compiler's -H output gives the headers it includes
-# directly, after #if: a hosted header behind #if !AUXID_FREESTANDING is not reported.
+# (AUXID_FREESTANDING=1), and the compiler's -H output gives the headers it includes, after
+# #if: a hosted header behind #if !AUXID_FREESTANDING is not reported. The check covers every
+# include made by Auxid's own files and by the vendored {fmt}, at any depth; what a standard
+# header includes in turn is the standard library's business.
 #
 #   -DAUXID_CXX=<clang++ or g++>
 #   -DAUXID_FLAGS=<a|b|...>   -std, -D and target flags, separated by '|'
@@ -51,6 +53,7 @@ set(_sources
     "${AUXID_ROOT}/src/ixx/auxid-containers.ixx"
     "${AUXID_ROOT}/src/cpp/auxid-core.cpp"
     "${AUXID_ROOT}/src/cpp/auxid-containers.cpp"
+    "${AUXID_ROOT}/src/hpp/auxid_fmt.hpp"
     "${AUXID_ROOT}/include/auxid/api.hpp"
     "${AUXID_ROOT}/include/auxid/macros.hpp"
     "${AUXID_ROOT}/include/auxid/freestanding.hpp"
@@ -59,13 +62,13 @@ set(_sources
 # Keep in step with docs/FREESTANDING.md.
 set(_allowed
     # Auxid's own and vendored headers.
-    api.hpp macros.hpp freestanding.hpp wyhash.h
+    api.hpp macros.hpp freestanding.hpp wyhash.h auxid_fmt.hpp base.h format.h format-inl.h
     # C++ headers that are freestanding as of C++26. Auxid uses only header-only parts.
     algorithm atomic bit compare concepts cstddef cstdint expected functional initializer_list
     iterator limits memory new optional ranges source_location span string_view tuple
     type_traits utility version
-    # C headers: the two freestanding ones, and <string.h> for the string functions.
-    stddef.h stdint.h string.h
+    # C headers: the freestanding ones, and <string.h> for the string functions.
+    float.h limits.h stddef.h stdint.h string.h
     # Compiler intrinsics and target macros.
     emmintrin.h arm_neon.h wasm_simd128.h intrin.h TargetConditionals.h
 )
@@ -74,7 +77,7 @@ set(_violations "")
 foreach(_src IN LISTS _sources)
     execute_process(
         COMMAND "${AUXID_CXX}" -x c++ ${_flags}
-                "-I${AUXID_ROOT}/include" "-I${AUXID_ROOT}/src/h/vendor"
+                "-I${AUXID_ROOT}/include" "-I${AUXID_ROOT}/src/h/vendor" "-I${AUXID_ROOT}/src/hpp"
                 -E -H -o "${_scratch}/out.i" "${_src}"
         OUTPUT_VARIABLE _out
         ERROR_VARIABLE _err
@@ -84,19 +87,33 @@ foreach(_src IN LISTS _sources)
         message(FATAL_ERROR "auxid_lint_freestanding_headers: preprocessing '${_src}' failed:\n${_err}")
     endif()
     string(REPLACE "\n" ";" _lines "${_err}")
+    # -H prints one dot per include depth. _includers holds, per depth, whether the file at that
+    # depth is one whose includes are checked: the source itself, then Auxid's and fmt's headers.
+    set(_includers "1")
     foreach(_line IN LISTS _lines)
-        # -H prints one dot per include depth; one dot is a direct include.
-        if(NOT _line MATCHES "^\\. (.+)$")
+        if(NOT _line MATCHES "^(\\.+) (.+)$")
             continue()
         endif()
-        get_filename_component(_name "${CMAKE_MATCH_1}" NAME)
+        string(LENGTH "${CMAKE_MATCH_1}" _depth)
+        set(_path "${CMAKE_MATCH_2}")
+        get_filename_component(_name "${_path}" NAME)
         # Apple Clang-based drivers also list the SDK's SDKSettings.json, which is no header.
         if(_name MATCHES "\\.json$")
             continue()
         endif()
-        if(NOT _name IN_LIST _allowed)
-            list(APPEND _violations "${_src}: includes <${_name}>")
+        math(EXPR _parent "${_depth} - 1")
+        list(SUBLIST _includers 0 ${_depth} _includers)
+        list(GET _includers ${_parent} _parent_checked)
+        set(_checked 0)
+        if(_parent_checked)
+            if(NOT _name IN_LIST _allowed)
+                list(APPEND _violations "${_src}: includes <${_name}>")
+            endif()
+            if(_path MATCHES "/(include/auxid|src/hpp|src/h/vendor/fmt)/")
+                set(_checked 1)
+            endif()
         endif()
+        list(APPEND _includers ${_checked})
     endforeach()
 endforeach()
 

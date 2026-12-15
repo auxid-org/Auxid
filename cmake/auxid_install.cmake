@@ -47,19 +47,28 @@ install(FILES
     DESTINATION ${CMAKE_INSTALL_DATADIR}/auxid/cmake
 )
 
-install(CODE "
-foreach(_auxid_dir ixx ixx-core)
-    set(_auxid_module_dir \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/auxid/\${_auxid_dir}\")
-    file(GLOB _auxid_ixx_files \"\${_auxid_module_dir}/*.ixx\")
-    foreach(_auxid_ixx IN LISTS _auxid_ixx_files)
-        get_filename_component(_auxid_name \"\${_auxid_ixx}\" NAME_WE)
-        file(RENAME \"\${_auxid_ixx}\" \"\${_auxid_module_dir}/\${_auxid_name}.cppm\")
-    endforeach()
-    if(EXISTS \"\${_auxid_module_dir}/auxid-test.cppm\")
-        file(REMOVE \"\${_auxid_module_dir}/auxid-test.cppm\")
-    endif()
-endforeach()
-")
+install(FILES
+    "${AUXID_ROOT}/src/h/vendor/wyhash/wyhash.h"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid/vendor/wyhash
+)
+# libauxid-core's auxid.containers formats with the vendored {fmt} through auxid_fmt.hpp.
+install(FILES
+    "${AUXID_ROOT}/src/h/vendor/fmt/base.h"
+    "${AUXID_ROOT}/src/h/vendor/fmt/format.h"
+    "${AUXID_ROOT}/src/h/vendor/fmt/format-inl.h"
+    "${AUXID_ROOT}/src/h/vendor/fmt/LICENSE"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid/vendor/fmt
+)
+install(FILES
+    "${AUXID_ROOT}/src/hpp/auxid_fmt.hpp"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid/vendor
+)
+if(Auxid_BUILD_HOSTED AND NOT AUXID_USE_SYSTEM_MALLOC)
+    install(FILES
+        "${AUXID_ROOT}/src/h/vendor/rpmalloc/rpmalloc.h"
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid/vendor/rpmalloc
+    )
+endif()
 
 install(EXPORT AuxidTargets
     FILE AuxidTargets.cmake
