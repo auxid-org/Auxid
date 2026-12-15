@@ -47,6 +47,17 @@
 #  define AUXID_FREESTANDING 0
 #endif
 
+// AUXID_HAS_FP_REGISTERS is 0 when the compiler may not use floating-point registers, as in
+// kernels built with -mno-sse (x86-64) or -mgeneral-regs-only (AArch64). Such code can't touch
+// float or double, and String::format, whose argument handling passes doubles, isn't available.
+#if !defined(AUXID_HAS_FP_REGISTERS)
+#  if (defined(__x86_64__) && !defined(__SSE2__) && !defined(_MSC_VER)) || (defined(__aarch64__) && !defined(__ARM_FP))
+#    define AUXID_HAS_FP_REGISTERS 0
+#  else
+#    define AUXID_HAS_FP_REGISTERS 1
+#  endif
+#endif
+
 #if defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || defined(__NT__)
 #  define AU_PLATFORM_WINDOWS 1
 #elif __APPLE__

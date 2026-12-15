@@ -38,6 +38,13 @@ set(_allowed
 # protector and stack probes, and the Mach-O/ELF linker symbols).
 set(_allowed_patterns
     "^__(u?(div|mod|mul)[sdt]i3|u?divmod[sdt]i4)$"
+    "^__(ashl|ashr|lshr)[dt]i3$"
+    # Software floating point, for a long double the hardware lacks (128-bit on WebAssembly and
+    # AArch64); {fmt} formats long double.
+    "^__(add|sub|mul|div|neg|cmp|eq|ne|lt|le|gt|ge|unord|pow)[sdtx]f[23]$"
+    "^__(extend|trunc)[hsdtx]f[hsdtx]f2$"
+    "^__(fix|fixuns)[sdtx]f[sdt]i$"
+    "^__float(un)?[sdt]i[sdtx]f$"
     "^__stack_chk_(fail|guard)$"
     "^_?_?chkstk(_darwin)?$"
     "^__bzero$|^bzero$"
@@ -45,6 +52,9 @@ set(_allowed_patterns
     # Defined by the WebAssembly linker.
     "^__(stack_pointer|indirect_function_table|memory_base|table_base|tls_base)$"
     "^__aarch64_(cas|swp|ldadd|ldclr|ldeor|ldset)[0-9]+_(relax|acq|rel|acq_rel)$"
+    # MSVC-ABI compilers reference it from any object that uses floating point; the CRT
+    # defines it, and a kernel without the CRT defines it itself (docs/FREESTANDING.md).
+    "^_fltused$"
 )
 
 set(_defined "")

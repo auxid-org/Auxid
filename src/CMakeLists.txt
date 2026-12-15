@@ -41,9 +41,13 @@ function(_auxid_configure_library target)
         "$<BUILD_INTERFACE:${AUXID_ROOT}/include>"
         "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
     )
+    # Importers compile the module interfaces themselves, from the installed copies, so the
+    # headers those interfaces include (wyhash, rpmalloc, fmt and auxid_fmt.hpp) are installed
+    # too, under include/auxid/vendor. auxid_win32.hpp is only used by implementation units.
     target_include_directories(${target} PRIVATE
-        "${AUXID_ROOT}/src/h/vendor"
-        "${AUXID_ROOT}/src/hpp"
+        "$<BUILD_INTERFACE:${AUXID_ROOT}/src/h/vendor>"
+        "$<BUILD_INTERFACE:${AUXID_ROOT}/src/hpp>"
+        "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/auxid/vendor>"
     )
 
     target_compile_options(${target} PUBLIC ${AUXID_CXX_FLAGS_NO_EXCEPTIONS} $<$<COMPILE_LANGUAGE:CXX>:${AUXID_CXX_FLAGS_NO_RTTI}>)
@@ -62,6 +66,7 @@ endfunction()
 add_library(libauxid-core STATIC
     cpp/auxid-core.cpp
     cpp/auxid-containers.cpp
+    cpp/auxid-fmt.cpp
 )
 
 if(NOT WIN32)
@@ -81,6 +86,12 @@ target_sources(libauxid-core
 _auxid_configure_library(libauxid-core)
 
 target_compile_definitions(libauxid-core PUBLIC AUXID_FREESTANDING=1)
+
+# The vendored {fmt} requires UTF-8 string literals on MSVC (a static_assert in fmt/base.h).
+# PUBLIC because importers compile auxid.containers, which includes fmt, themselves.
+if(MSVC)
+    target_compile_options(libauxid-core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
+endif()
 
 # -ffreestanding is PUBLIC because a module's importers must be compiled the way the module
 # was. A kernel adds its own target flags (-mno-red-zone, -mcmodel=kernel, /kernel, ...) on top.
@@ -144,7 +155,6 @@ set(AUXID_IMPL_MODULES
     cpp/auxid-ipc.cpp
     cpp/auxid-proc.cpp
     cpp/auxid-dl.cpp
-    cpp/auxid-test.cpp
 )
 
 if(Auxid_BUILD_SHARED)
@@ -195,8 +205,8 @@ target_sources(libauxid
             "${AUXID_ROOT}/src/ixx/auxid-ipc.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-proc.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-dl.ixx"
-            "${AUXID_ROOT}/src/ixx/auxid-test.ixx"
 )
+
 
 _auxid_configure_library(libauxid)
 
@@ -206,11 +216,29 @@ endif()
 
 target_link_options(libauxid    PRIVATE ${AUXID_LINK_FLAGS_INTERNAL})
 
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+# auxid.test, the framework Auxid's own tests use. A library of its own, so that it is not
+# installed: an exported target must install all of its module interfaces.
+add_library(libauxid-test STATIC cpp/auxid-test.cpp)
+target_sources(libauxid-test
+    PUBLIC FILE_SET auxid_test_interfaces TYPE CXX_MODULES
+        BASE_DIRS "${AUXID_ROOT}/src/ixx"
+        FILES
+            "${AUXID_ROOT}/src/ixx/auxid-test.ixx"
+)
+set_target_properties(libauxid-test PROPERTIES CXX_SCAN_FOR_MODULES ON)
+target_link_libraries(libauxid-test PUBLIC libauxid)
+target_include_directories(libauxid-test PRIVATE "${AUXID_ROOT}/src/hpp")
+# A shared libauxid makes AUXID_API mean dllimport for its users; here it must mean the
+# functions this library defines itself.
+target_compile_definitions(libauxid-test PRIVATE AUXID_BUILDING_LIBRARY=1)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(libauxid-test PRIVATE -Wno-TU-local-entity-exposure)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(libauxid-test PRIVATE -Wno-subobject-linkage)
     set_source_files_properties(
         cpp/auxid-test.cpp
-        
-        TARGET libauxid
+        TARGET libauxid-test
         PROPERTIES
             COMPILE_OPTIONS "-O2"
     )
