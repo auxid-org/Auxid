@@ -32,6 +32,11 @@ auxid_setup_project()
 option(Auxid_BUILD_TESTS "Build unit tests" ${AUXID_IS_TOP_LEVEL})
 option(Auxid_BUILD_BENCHMARKS "Build microbenchmarks (requires Google Benchmark via FetchContent)" OFF)
 option(Auxid_BUILD_SHARED "Build libauxid as a shared library" OFF)
+# A project that adds Auxid with add_subdirectory or FetchContent and installs a target linking
+# it sets this ON before adding Auxid. Auxid then installs its own libraries, interfaces and
+# headers, and exports them as Auxid::, so the project's package can find_dependency(Auxid).
+option(Auxid_INSTALL "Install Auxid and its CMake package (default: only when Auxid is the top-level project)"
+       ${AUXID_IS_TOP_LEVEL})
 
 if(NOT Auxid_BUILD_HOSTED)
     # The tests and benchmarks run on libauxid.
@@ -67,7 +72,7 @@ endif()
 
 add_subdirectory(src)
 
-if(AUXID_IS_TOP_LEVEL)
+if(Auxid_INSTALL)
     include(cmake/auxid_install.cmake)
 endif()
 

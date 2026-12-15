@@ -95,6 +95,7 @@ The `<new>` and `<vector>` includes are for GCC, which needs them next to the im
 - Auxid builds as C++20 unless you ask for something newer. Auxid and your code must use the same standard, so set `CMAKE_CXX_STANDARD` before `FetchContent_MakeAvailable`.
 - `auxid_setup_project()` turns CMake's module scanning off by default, which is why the target above turns it back on.
 - AppleClang doesn't work. Use Homebrew LLVM on macOS.
+- Added with `FetchContent` or `add_subdirectory`, Auxid doesn't install anything. If your project installs a target that links Auxid, `set(Auxid_INSTALL ON)` before adding it. Auxid then installs itself and its `Auxid` CMake package, and your exported targets refer to `Auxid::libauxid` or `Auxid::libauxid-core`. Your package config calls `find_dependency(Auxid)`. Don't add Auxid's targets to your own `install(TARGETS)`. A target that writes `import auxid;` should link `Auxid::libauxid` or `Auxid::libauxid-core` itself: CMake doesn't build an installed package's modules for targets that only get it through another library.
 - GCC 15.2 currently crashes when it compiles `libauxid` in Release. Debug builds are fine.
 
 ## What's in it
