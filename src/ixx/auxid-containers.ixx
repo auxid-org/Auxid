@@ -9,6 +9,11 @@
 
 module;
 
+// GCC: no _FORTIFY_SOURCE in module interfaces; see auxid-core.ixx.
+#if defined(__GNUC__) && !defined(__clang__)
+#  undef _FORTIFY_SOURCE
+#endif
+
 #include <auxid/macros.hpp>
 
 #include <atomic>
@@ -4187,7 +4192,9 @@ namespace au::containers::internal
 {
   [[noreturn]] inline auto bad_string_format_spec() -> void
   {
-    au::panic("invalid format spec for an Auxid string");
+    // panic_at, not panic: GCC 15 modules emit panic's default std::source_location argument
+    // as a label local to this module's object, which importers then cannot link against.
+    au::panic_at("invalid format spec for an Auxid string", __FILE__, __LINE__);
   }
 
   // The std-format-spec for strings, [[fill]align][width][.precision][s], with a literal width
