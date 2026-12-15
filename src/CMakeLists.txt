@@ -66,6 +66,7 @@ endfunction()
 add_library(libauxid-core STATIC
     cpp/auxid-core.cpp
     cpp/auxid-containers.cpp
+    cpp/auxid-fmt.cpp
 )
 
 if(NOT WIN32)
@@ -85,6 +86,12 @@ target_sources(libauxid-core
 _auxid_configure_library(libauxid-core)
 
 target_compile_definitions(libauxid-core PUBLIC AUXID_FREESTANDING=1)
+
+# The vendored {fmt} requires UTF-8 string literals on MSVC (a static_assert in fmt/base.h).
+# PUBLIC because importers compile auxid.containers, which includes fmt, themselves.
+if(MSVC)
+    target_compile_options(libauxid-core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
+endif()
 
 # -ffreestanding is PUBLIC because a module's importers must be compiled the way the module
 # was. A kernel adds its own target flags (-mno-red-zone, -mcmodel=kernel, /kernel, ...) on top.

@@ -26,6 +26,10 @@
  * - FILE, stdout, stderr, errno, malloc and free are redirected the same way. fmt's own heap use
  *   (memory_buffer, very long float conversions) goes to auxid_heap_alloc and auxid_heap_free.
  * - FMT_THROW and fmt's assertion handler call auxid_panic.
+ * - fmt is not header-only: its non-template functions (format-inl.h) are compiled once, in
+ *   src/cpp/auxid-fmt.cpp, which defines AUXID_FMT_IMPLEMENTATION before including this header.
+ *   Compiled header-only, every importer of auxid.containers would emit them too, and GCC on
+ *   PE/COFF emits their function-local statics outside COMDAT sections, so they collide at link.
  *
  * Every redirected name is saved with push_macro and restored afterwards; only fmt's own FMT_
  * configuration macros stay defined.
@@ -431,6 +435,7 @@ private:
 #pragma push_macro("fputs")
 #pragma push_macro("fflush")
 #pragma push_macro("abort")
+#pragma push_macro("EOF")
 #undef std
 #undef FILE
 #undef stdout
@@ -457,9 +462,11 @@ private:
 #define fputs auxid_fmt_fputs
 #define fflush auxid_fmt_fflush
 #define abort auxid_fmt_abort
+#ifndef EOF
+#  define EOF (-1) // format-inl.h's FILE reader; <cstdio> isn't freestanding
+#endif
 
 #define FMT_MODULE
-#define FMT_HEADER_ONLY
 #define FMT_USE_EXCEPTIONS 0
 #define FMT_USE_LOCALE 0
 #define FMT_CUSTOM_ASSERT_FAIL
@@ -472,6 +479,9 @@ private:
 #  pragma GCC diagnostic ignored "-Wunused-parameter"
 #endif
 #include <fmt/format.h>
+#ifdef AUXID_FMT_IMPLEMENTATION
+#  include <fmt/format-inl.h>
+#endif
 #if defined(__GNUC__) || defined(__clang__)
 #  pragma GCC diagnostic pop
 #endif
@@ -484,6 +494,7 @@ FMT_NORETURN inline void assert_fail(const char *, int, const char *message)
 
 FMT_END_NAMESPACE
 
+#pragma pop_macro("EOF")
 #pragma pop_macro("abort")
 #pragma pop_macro("fflush")
 #pragma pop_macro("fputs")

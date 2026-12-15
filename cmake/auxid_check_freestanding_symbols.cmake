@@ -52,6 +52,9 @@ set(_allowed_patterns
     # Defined by the WebAssembly linker.
     "^__(stack_pointer|indirect_function_table|memory_base|table_base|tls_base)$"
     "^__aarch64_(cas|swp|ldadd|ldclr|ldeor|ldset)[0-9]+_(relax|acq|rel|acq_rel)$"
+    # MSVC-ABI compilers reference it from any object that uses floating point; the CRT
+    # defines it, and a kernel without the CRT defines it itself (docs/FREESTANDING.md).
+    "^_fltused$"
 )
 
 set(_defined "")

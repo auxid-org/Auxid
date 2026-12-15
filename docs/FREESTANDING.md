@@ -99,7 +99,7 @@ The standard library's headers have their own needs. libc++ (LLVM 23) also needs
 
 ### Runtime support
 
-None from the C++ runtime: no `operator new` or `delete`, no `__cxa_*` functions (no static constructors, destructors or guarded statics), no thread-local storage, no RTTI and no exceptions. The compiler's own support library (libgcc or compiler-rt builtins) may be needed for things like 128-bit division, as for any freestanding code. On targets where `long double` is a 128-bit software type (AArch64, WebAssembly), `String::format` also uses its soft-float routines (`__netf2`, `__trunctfdf2` and so on); x86-64 needs none.
+None from the C++ runtime: no `operator new` or `delete`, no `__cxa_*` functions (no static constructors, destructors or guarded statics), no thread-local storage, no RTTI and no exceptions. The compiler's own support library (libgcc or compiler-rt builtins) may be needed for things like 128-bit division, as for any freestanding code. On targets where `long double` is a 128-bit software type (AArch64, WebAssembly), `String::format` also uses its soft-float routines (`__netf2`, `__trunctfdf2` and so on); x86-64 needs none. On MSVC-ABI targets (MSVC, clang-cl, `*-windows-msvc`), the compiler references `_fltused` from any object that uses floating point; without the CRT, define it yourself (`extern "C" int _fltused = 0;`), as UEFI code does. MSVC builds of libauxid-core also add `/utf-8` to their importers' flags, which fmt requires.
 
 ## Behaviour that differs from libauxid
 
