@@ -85,13 +85,32 @@ target_compile_definitions(libauxid-core PUBLIC AUXID_FREESTANDING=1)
 # -ffreestanding is PUBLIC because a module's importers must be compiled the way the module
 # was. A kernel adds its own target flags (-mno-red-zone, -mcmodel=kernel, /kernel, ...) on top.
 #
-# Not where the toolchain ships a std module (CMAKE_CXX_COMPILER_IMPORT_STD, e.g. GCC 15+
-# with a hosted libstdc++): CMake then builds that module with each module target's flags,
-# and a hosted std module fails under -ffreestanding. Such a toolchain is a hosted one; a
-# kernel toolchain passes -ffreestanding itself, and the FreestandingHeaders and
-# FreestandingSymbols tests hold libauxid-core to the freestanding subset either way.
-if(NOT MSVC AND NOT CMAKE_CXX_COMPILER_IMPORT_STD)
+# Not where the toolchain ships a std module (e.g. GCC 15+ with a hosted libstdc++): CMake
+# may then build that module with each module target's flags, and a hosted std module fails
+# under -ffreestanding. CMake finds it through the compiler's modules.json, so this looks
+# for the same file. Such a toolchain is a hosted one; a kernel toolchain passes
+# -ffreestanding itself, and the FreestandingHeaders and FreestandingSymbols tests hold
+# libauxid-core to the freestanding subset either way.
+set(_auxid_std_module_json "${CMAKE_CXX_STDLIB_MODULES_JSON}")
+if(NOT _auxid_std_module_json AND NOT MSVC)
+    foreach(_auxid_json IN ITEMS libstdc++.modules.json libc++.modules.json)
+        execute_process(
+            COMMAND "${CMAKE_CXX_COMPILER}" ${CMAKE_CXX_COMPILER_ARG1} "-print-file-name=${_auxid_json}"
+            OUTPUT_VARIABLE _auxid_json_path
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+            RESULT_VARIABLE _auxid_json_rc
+        )
+        if(_auxid_json_rc EQUAL 0 AND IS_ABSOLUTE "${_auxid_json_path}" AND EXISTS "${_auxid_json_path}")
+            set(_auxid_std_module_json "${_auxid_json_path}")
+            break()
+        endif()
+    endforeach()
+endif()
+if(NOT MSVC AND NOT _auxid_std_module_json AND NOT CMAKE_CXX_COMPILER_IMPORT_STD)
     target_compile_options(libauxid-core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-ffreestanding>)
+elseif(NOT MSVC)
+    message(STATUS "Auxid: the toolchain ships a std module; libauxid-core is built without -ffreestanding")
 endif()
 
 message(STATUS "Auxid: libauxid-core (freestanding) enabled")
