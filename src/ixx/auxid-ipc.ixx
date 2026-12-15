@@ -271,8 +271,7 @@ public:
     InstanceLock(const InstanceLock &) = delete;
     auto operator=(const InstanceLock &) -> InstanceLock & = delete;
 
-    InstanceLock(InstanceLock &&other) noexcept
-        : m_native(other.m_native), m_path(static_cast<String &&>(other.m_path))
+    InstanceLock(InstanceLock &&other) noexcept : m_native(other.m_native), m_path(static_cast<String &&>(other.m_path))
     {
       other.m_native = K_INVALID_IPC_HANDLE;
     }

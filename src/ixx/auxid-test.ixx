@@ -116,15 +116,13 @@ public:
     TestFunctor(const TestFunctor &other) noexcept : m_invoke(other.m_invoke)
     {
       // SAFETY: if m_invoke is set, both buffers hold kBufSize bytes of a trivially copyable functor.
-      AU_UNSAFE if (m_invoke != nullptr)
-        std::memcpy(m_buf, other.m_buf, kBufSize);
+      AU_UNSAFE if (m_invoke != nullptr) std::memcpy(m_buf, other.m_buf, kBufSize);
     }
 
     TestFunctor(TestFunctor &&other) noexcept : m_invoke(other.m_invoke)
     {
       // SAFETY: if m_invoke is set, both buffers hold kBufSize bytes of a trivially copyable functor.
-      AU_UNSAFE if (m_invoke != nullptr)
-        std::memcpy(m_buf, other.m_buf, kBufSize);
+      AU_UNSAFE if (m_invoke != nullptr) std::memcpy(m_buf, other.m_buf, kBufSize);
       other.m_invoke = nullptr;
     }
 
@@ -134,8 +132,7 @@ public:
       {
         m_invoke = other.m_invoke;
         // SAFETY: if m_invoke is set, both buffers hold kBufSize bytes of a trivially copyable functor.
-        AU_UNSAFE if (m_invoke != nullptr)
-          std::memcpy(m_buf, other.m_buf, kBufSize);
+        AU_UNSAFE if (m_invoke != nullptr) std::memcpy(m_buf, other.m_buf, kBufSize);
       }
       return *this;
     }
@@ -146,8 +143,7 @@ public:
       {
         m_invoke = other.m_invoke;
         // SAFETY: if m_invoke is set, both buffers hold kBufSize bytes of a trivially copyable functor.
-        AU_UNSAFE if (m_invoke != nullptr)
-          std::memcpy(m_buf, other.m_buf, kBufSize);
+        AU_UNSAFE if (m_invoke != nullptr) std::memcpy(m_buf, other.m_buf, kBufSize);
         other.m_invoke = nullptr;
       }
       return *this;
@@ -159,8 +155,7 @@ public:
     }
 
 private:
-    template<class F>
-    static auto invoke_impl(const void *p) noexcept(noexcept((*static_cast<const F *>(p))())) -> bool
+    template<class F> static auto invoke_impl(const void *p) noexcept(noexcept((*static_cast<const F *>(p))())) -> bool
     {
       // SAFETY: p is m_buf, and m_invoke is this function only while m_buf holds an F.
       AU_UNSAFE return (*static_cast<const F *>(p))();

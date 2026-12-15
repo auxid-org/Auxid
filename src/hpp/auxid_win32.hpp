@@ -46,36 +46,32 @@ extern "C"
   // kernel32 — UTF-8 <-> UTF-16
   int __stdcall MultiByteToWideChar(unsigned int code_page, unsigned long flags, const char *multi_byte,
                                     int multi_byte_len, wchar_t *wide, int wide_len);
-  int __stdcall WideCharToMultiByte(unsigned int code_page, unsigned long flags, const wchar_t *wide,
-                                    int wide_len, char *multi_byte, int multi_byte_len,
-                                    const char *default_char, int *used_default_char);
+  int __stdcall WideCharToMultiByte(unsigned int code_page, unsigned long flags, const wchar_t *wide, int wide_len,
+                                    char *multi_byte, int multi_byte_len, const char *default_char,
+                                    int *used_default_char);
 
   // kernel32 — environment & module paths
-  unsigned long __stdcall GetEnvironmentVariableW(const wchar_t *name, wchar_t *buffer,
-                                                  unsigned long buffer_size);
+  unsigned long __stdcall GetEnvironmentVariableW(const wchar_t *name, wchar_t *buffer, unsigned long buffer_size);
   int __stdcall SetEnvironmentVariableW(const wchar_t *name, const wchar_t *value);
   unsigned long __stdcall GetModuleFileNameW(void *module, wchar_t *filename, unsigned long size);
 
   // kernel32 — anonymous pipes & file I/O (security attributes passed as
   // void*; Auxid only ever passes nullptr)
-  int __stdcall CreatePipe(void **read_pipe, void **write_pipe, void *security_attributes,
-                           unsigned long size);
-  int __stdcall ReadFile(void *handle, void *buffer, unsigned long to_read, unsigned long *read,
-                         void *overlapped);
-  int __stdcall WriteFile(void *handle, const void *buffer, unsigned long to_write,
-                          unsigned long *written, void *overlapped);
+  int __stdcall CreatePipe(void **read_pipe, void **write_pipe, void *security_attributes, unsigned long size);
+  int __stdcall ReadFile(void *handle, void *buffer, unsigned long to_read, unsigned long *read, void *overlapped);
+  int __stdcall WriteFile(void *handle, const void *buffer, unsigned long to_write, unsigned long *written,
+                          void *overlapped);
   int __stdcall FlushFileBuffers(void *handle);
 
   // kernel32 — named pipes
-  void *__stdcall CreateNamedPipeW(const wchar_t *name, unsigned long open_mode,
-                                   unsigned long pipe_mode, unsigned long max_instances,
-                                   unsigned long out_buffer_size, unsigned long in_buffer_size,
-                                   unsigned long default_timeout, void *security_attributes);
+  void *__stdcall CreateNamedPipeW(const wchar_t *name, unsigned long open_mode, unsigned long pipe_mode,
+                                   unsigned long max_instances, unsigned long out_buffer_size,
+                                   unsigned long in_buffer_size, unsigned long default_timeout,
+                                   void *security_attributes);
   int __stdcall ConnectNamedPipe(void *handle, void *overlapped);
   int __stdcall DisconnectNamedPipe(void *handle);
-  void *__stdcall CreateFileW(const wchar_t *name, unsigned long desired_access,
-                              unsigned long share_mode, void *security_attributes,
-                              unsigned long creation_disposition, unsigned long flags,
+  void *__stdcall CreateFileW(const wchar_t *name, unsigned long desired_access, unsigned long share_mode,
+                              void *security_attributes, unsigned long creation_disposition, unsigned long flags,
                               void *template_file);
   int __stdcall WaitNamedPipeW(const wchar_t *name, unsigned long timeout_ms);
 
@@ -84,19 +80,17 @@ extern "C"
 
   // kernel32 — process creation & supervision. Struct layouts are declared
   // below in au::win32 (layout-identical to the SDK's) and passed as void*.
-  int __stdcall CreateProcessW(const wchar_t *application_name, wchar_t *command_line,
-                               void *process_attributes, void *thread_attributes,
-                               int inherit_handles, unsigned long creation_flags,
-                               void *environment, const wchar_t *current_directory,
-                               void *startup_info, void *process_information);
+  int __stdcall CreateProcessW(const wchar_t *application_name, wchar_t *command_line, void *process_attributes,
+                               void *thread_attributes, int inherit_handles, unsigned long creation_flags,
+                               void *environment, const wchar_t *current_directory, void *startup_info,
+                               void *process_information);
   void *__stdcall GetStdHandle(unsigned long std_handle);
   int __stdcall SetHandleInformation(void *handle, unsigned long mask, unsigned long flags);
   int __stdcall GetExitCodeProcess(void *process, unsigned long *exit_code);
   int __stdcall TerminateProcess(void *process, unsigned int exit_code);
   unsigned long __stdcall ResumeThread(void *thread);
   void *__stdcall CreateJobObjectW(void *security_attributes, const wchar_t *name);
-  int __stdcall SetInformationJobObject(void *job, int information_class, void *information,
-                                        unsigned long length);
+  int __stdcall SetInformationJobObject(void *job, int information_class, void *information, unsigned long length);
   int __stdcall AssignProcessToJobObject(void *job, void *process);
 
   // kernel32 — dynamic libraries
@@ -155,6 +149,7 @@ namespace au::win32
     unsigned char *reserved2;
     void *std_input, *std_output, *std_error;
   };
+
   static_assert(sizeof(StartupInfoW) == 104, "STARTUPINFOW layout drift");
 
   struct ProcessInformation
@@ -164,6 +159,7 @@ namespace au::win32
     unsigned long process_id;
     unsigned long thread_id;
   };
+
   static_assert(sizeof(ProcessInformation) == 24, "PROCESS_INFORMATION layout drift");
 
   struct JobBasicLimits
@@ -194,6 +190,7 @@ namespace au::win32
     unsigned long long peak_process_memory_used;
     unsigned long long peak_job_memory_used;
   };
+
   static_assert(sizeof(JobExtendedLimits) == 144, "JOBOBJECT_EXTENDED_LIMIT_INFORMATION layout drift");
 } // namespace au::win32
 

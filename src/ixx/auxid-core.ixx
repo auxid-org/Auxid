@@ -11,18 +11,27 @@ module;
 
 #include <auxid/macros.hpp>
 
+// Freestanding headers only, here and in auxid.memory and auxid.containers: these three
+// modules are also libauxid-core (docs/FREESTANDING.md). Hosted headers go in the
+// !AUXID_FREESTANDING block.
+#include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <format>
 #include <memory>
-#include <mutex>
 #include <new>
 #include <source_location>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 #include <version>
+
+#if AUXID_FREESTANDING
+#  include <auxid/freestanding.hpp>
+#  include <string.h>
+#else
+#  include <cstdlib>
+#  include <cstring>
+#  include <mutex>
+#endif
 
 #if defined(__cpp_lib_expected)
 #  include <expected>
@@ -72,7 +81,13 @@ export namespace au::compiler
   {
 #if defined(_MSC_VER) && !defined(__clang__)
     __debugbreak();
+#  if AUXID_FREESTANDING
+    __fastfail(7); // FAST_FAIL_FATAL_APP_EXIT; never returns
+#  else
     std::abort();
+#  endif
+#elif AUXID_FREESTANDING
+    __builtin_trap();
 #elif defined(__has_builtin)
 #  if __has_builtin(__builtin_trap)
     __builtin_trap();
@@ -84,22 +99,103 @@ export namespace au::compiler
 #endif
   }
 
+  // The C string functions Auxid uses. A freestanding environment must provide them (the
+  // compiler emits calls to the mem* ones anyway); the builtins let the compiler inline
+  // them even under -ffreestanding, which implies -fno-builtin.
   inline auto memcmp(const void *lhs, const void *rhs, std::size_t n) noexcept -> int
   {
+#if AUXID_FREESTANDING
+#  if defined(__clang__) || defined(__GNUC__)
+    // SAFETY: the caller passes n readable bytes on both sides.
+    AU_UNSAFE return __builtin_memcmp(lhs, rhs, n);
+#  else
+    // SAFETY: the caller passes n readable bytes on both sides.
+    AU_UNSAFE return ::memcmp(lhs, rhs, n);
+#  endif
+#else
     // SAFETY: the caller passes n readable bytes on both sides.
     AU_UNSAFE return std::memcmp(lhs, rhs, n);
+#endif
   }
 
   inline auto strlen(const char *s) noexcept -> std::size_t
   {
+#if AUXID_FREESTANDING
+#  if defined(__clang__) || defined(__GNUC__)
+    // SAFETY: the caller passes a null-terminated string.
+    AU_UNSAFE return __builtin_strlen(s);
+#  else
+    // SAFETY: the caller passes a null-terminated string.
+    AU_UNSAFE return ::strlen(s);
+#  endif
+#else
     // SAFETY: the caller passes a null-terminated string.
     AU_UNSAFE return std::strlen(s);
+#endif
   }
 
   inline auto memchr(const void *p, int c, std::size_t n) noexcept -> const void *
   {
+#if AUXID_FREESTANDING
+#  if defined(__clang__) || defined(__GNUC__)
+    // SAFETY: the caller passes n readable bytes.
+    AU_UNSAFE return __builtin_memchr(p, c, n);
+#  else
+    // SAFETY: the caller passes n readable bytes.
+    AU_UNSAFE return ::memchr(p, c, n);
+#  endif
+#else
     // SAFETY: the caller passes n readable bytes.
     AU_UNSAFE return std::memchr(p, c, n);
+#endif
+  }
+
+  inline auto memcpy(void *dst, const void *src, std::size_t n) noexcept -> void *
+  {
+#if AUXID_FREESTANDING
+#  if defined(__clang__) || defined(__GNUC__)
+    // SAFETY: the caller passes n bytes on both sides, and they do not overlap.
+    AU_UNSAFE return __builtin_memcpy(dst, src, n);
+#  else
+    // SAFETY: the caller passes n bytes on both sides, and they do not overlap.
+    AU_UNSAFE return ::memcpy(dst, src, n);
+#  endif
+#else
+    // SAFETY: the caller passes n bytes on both sides, and they do not overlap.
+    AU_UNSAFE return std::memcpy(dst, src, n);
+#endif
+  }
+
+  inline auto memmove(void *dst, const void *src, std::size_t n) noexcept -> void *
+  {
+#if AUXID_FREESTANDING
+#  if defined(__clang__) || defined(__GNUC__)
+    // SAFETY: the caller passes n bytes on both sides.
+    AU_UNSAFE return __builtin_memmove(dst, src, n);
+#  else
+    // SAFETY: the caller passes n bytes on both sides.
+    AU_UNSAFE return ::memmove(dst, src, n);
+#  endif
+#else
+    // SAFETY: the caller passes n bytes on both sides.
+    AU_UNSAFE return std::memmove(dst, src, n);
+#endif
+  }
+
+  inline auto memset(void *dst, int value, std::size_t n) noexcept -> void *
+  {
+#if AUXID_FREESTANDING
+#  if defined(__clang__) || defined(__GNUC__)
+    // SAFETY: the caller passes n writable bytes.
+    AU_UNSAFE return __builtin_memset(dst, value, n);
+#  else
+    // SAFETY: the caller passes n writable bytes.
+    AU_UNSAFE return ::memset(dst, value, n);
+#  endif
+#else
+    // SAFETY: the caller passes n writable bytes.
+    AU_UNSAFE return std::memset(dst, value, n);
+#endif
   }
 } // namespace au::compiler
 
@@ -121,8 +217,7 @@ export namespace au
     if constexpr (std::is_array_v<T>)
     {
       // SAFETY: the caller passes a live array.
-      AU_UNSAFE for (auto &elem : *p)
-        au::destroy_at(compiler::addressof(elem));
+      AU_UNSAFE for (auto &elem : *p) au::destroy_at(compiler::addressof(elem));
     }
     else
     {
@@ -159,9 +254,11 @@ export namespace au
 
   [[noreturn]] AUXID_API auto panic_at(const char *msg, const char *file, u32 line) -> void;
 
-  [[noreturn]] AUXID_API auto panic(const char *msg, std::source_location loc = std::source_location::current()) -> void;
+  [[noreturn]] AUXID_API auto panic(const char *msg, std::source_location loc = std::source_location::current())
+      -> void;
 } // namespace au
 
+#if !AUXID_FREESTANDING
 export namespace au::detail
 {
   // Writes UTF-8 text to the standard streams, where C++23 code would use
@@ -170,6 +267,7 @@ export namespace au::detail
   AUXID_API auto write_stdout(std::string_view text) noexcept -> void;
   AUXID_API auto write_stderr(std::string_view text) noexcept -> void;
 } // namespace au::detail
+#endif
 
 export namespace au
 {
@@ -204,26 +302,21 @@ public:
     AU_IMPLICIT constexpr ResultT(const std::expected<T, E> &exp) : m_is_ok(exp.has_value())
     {
       // SAFETY: construction sets m_is_ok and builds the member it names.
-      AU_UNSAFE if (m_is_ok)
-        au::construct_at(&m_val, *exp);
-      else
-        au::construct_at(&m_err, exp.error());
+      AU_UNSAFE if (m_is_ok) au::construct_at(&m_val, *exp);
+      else au::construct_at(&m_err, exp.error());
     }
 
     AU_IMPLICIT constexpr ResultT(std::expected<T, E> &&exp) : m_is_ok(exp.has_value())
     {
       // SAFETY: construction sets m_is_ok and builds the member it names.
-      AU_UNSAFE if (m_is_ok)
-        au::construct_at(&m_val, std::move(*exp));
-      else
-        au::construct_at(&m_err, std::move(exp.error()));
+      AU_UNSAFE if (m_is_ok) au::construct_at(&m_val, std::move(*exp));
+      else au::construct_at(&m_err, std::move(exp.error()));
     }
 
     AU_IMPLICIT [[nodiscard]] constexpr operator std::expected<T, E>() const &
     {
       // SAFETY: m_is_ok says which union member is alive.
-      AU_UNSAFE if (m_is_ok)
-        return std::expected<T, E>{m_val};
+      AU_UNSAFE if (m_is_ok) return std::expected<T, E>{m_val};
       // SAFETY: m_is_ok says which union member is alive.
       AU_UNSAFE return std::expected<T, E>{std::unexpect, m_err};
     }
@@ -231,8 +324,7 @@ public:
     AU_IMPLICIT [[nodiscard]] constexpr operator std::expected<T, E>() &&
     {
       // SAFETY: m_is_ok says which union member is alive.
-      AU_UNSAFE if (m_is_ok)
-        return std::expected<T, E>{std::move(m_val)};
+      AU_UNSAFE if (m_is_ok) return std::expected<T, E>{std::move(m_val)};
       // SAFETY: m_is_ok says which union member is alive.
       AU_UNSAFE return std::expected<T, E>{std::unexpect, std::move(m_err)};
     }
@@ -258,10 +350,8 @@ public:
         : m_is_ok(other.m_is_ok)
     {
       // SAFETY: m_is_ok is copied from other, so both name the same member.
-      AU_UNSAFE if (m_is_ok)
-        au::construct_at(&m_val, other.m_val);
-      else
-        au::construct_at(&m_err, other.m_err);
+      AU_UNSAFE if (m_is_ok) au::construct_at(&m_val, other.m_val);
+      else au::construct_at(&m_err, other.m_err);
     }
 
     constexpr ResultT(ResultT &&other) noexcept
@@ -269,10 +359,8 @@ public:
         : m_is_ok(other.m_is_ok)
     {
       // SAFETY: m_is_ok is copied from other, so both name the same member.
-      AU_UNSAFE if (m_is_ok)
-        au::construct_at(&m_val, std::move(other.m_val));
-      else
-        au::construct_at(&m_err, std::move(other.m_err));
+      AU_UNSAFE if (m_is_ok) au::construct_at(&m_val, std::move(other.m_val));
+      else au::construct_at(&m_err, std::move(other.m_err));
     }
 
     constexpr auto operator=(const ResultT &other) -> ResultT &
@@ -460,8 +548,7 @@ public:
     constexpr ResultT(ResultT &&other) noexcept : m_is_ok(other.m_is_ok)
     {
       // SAFETY: m_is_ok is copied from other, so both name the same member.
-      AU_UNSAFE if (!m_is_ok)
-        au::construct_at(&m_err, std::move(other.m_err));
+      AU_UNSAFE if (!m_is_ok) au::construct_at(&m_err, std::move(other.m_err));
     }
 
     constexpr ResultT(const ResultT &other)
@@ -469,8 +556,7 @@ public:
         : m_is_ok(other.m_is_ok)
     {
       // SAFETY: m_is_ok is copied from other, so both name the same member.
-      AU_UNSAFE if (!m_is_ok)
-        au::construct_at(&m_err, other.m_err);
+      AU_UNSAFE if (!m_is_ok) au::construct_at(&m_err, other.m_err);
     }
 
     constexpr auto operator=(const ResultT &other) -> ResultT &
@@ -527,15 +613,13 @@ public:
     AU_IMPLICIT constexpr ResultT(const std::expected<void, E> &exp) : m_is_ok(exp.has_value())
     {
       // SAFETY: construction sets m_is_ok and builds m_err if it is false.
-      AU_UNSAFE if (!m_is_ok)
-        au::construct_at(&m_err, exp.error());
+      AU_UNSAFE if (!m_is_ok) au::construct_at(&m_err, exp.error());
     }
 
     AU_IMPLICIT constexpr ResultT(std::expected<void, E> &&exp) : m_is_ok(exp.has_value())
     {
       // SAFETY: construction sets m_is_ok and builds m_err if it is false.
-      AU_UNSAFE if (!m_is_ok)
-        au::construct_at(&m_err, std::move(exp.error()));
+      AU_UNSAFE if (!m_is_ok) au::construct_at(&m_err, std::move(exp.error()));
     }
 
     AU_IMPLICIT [[nodiscard]] constexpr operator std::expected<void, E>() const &
@@ -640,6 +724,9 @@ export namespace au::build
   inline constexpr bool IS_UNIX = true;
 #endif
 
+  // True in libauxid-core, false in libauxid.
+  inline constexpr bool IS_FREESTANDING = AUXID_FREESTANDING != 0;
+
   inline constexpr usize MAX_PATH_LEN = 4096;
 } // namespace au::build
 
@@ -658,6 +745,9 @@ export namespace au
   };
 } // namespace au
 
+// A freestanding environment brings its own locks: which one is right depends on what the
+// code may block on (a kernel spin lock versus a mutex), so libauxid-core has none.
+#if !AUXID_FREESTANDING
 export namespace au
 {
   class Mutex
@@ -692,3 +782,4 @@ private:
     std::mutex m_handle{};
   };
 } // namespace au
+#endif

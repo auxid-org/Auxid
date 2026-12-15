@@ -118,9 +118,8 @@ namespace
 
     auto standard_dirs_absolute() -> bool
     {
-      const env::StandardDir dirs[] = {env::StandardDir::Config, env::StandardDir::Cache,
-                                       env::StandardDir::Data,   env::StandardDir::Runtime,
-                                       env::StandardDir::Home,   env::StandardDir::Temp};
+      const env::StandardDir dirs[] = {env::StandardDir::Config,  env::StandardDir::Cache, env::StandardDir::Data,
+                                       env::StandardDir::Runtime, env::StandardDir::Home,  env::StandardDir::Temp};
       for (const auto dir : dirs)
       {
         auto path = env::standard_dir(dir, "AuxidTest");
@@ -132,8 +131,7 @@ namespace
 
       auto config = env::standard_dir(env::StandardDir::Config, "AuxidTest");
       const auto config_str = config.unwrap().generic_string();
-      return check(config_str.find("AuxidTest") != std::string::npos,
-                   "app-scoped dir contains the app name");
+      return check(config_str.find("AuxidTest") != std::string::npos, "app-scoped dir contains the app name");
     }
   };
 

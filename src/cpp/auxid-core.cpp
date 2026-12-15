@@ -11,20 +11,27 @@
 module;
 
 #include <auxid/macros.hpp>
-#include <auxid_win32.hpp>
 
-#include <cstdio>
-#include <cstdlib>
 #include <source_location>
-#include <string_view>
+
+#if AUXID_FREESTANDING
+#  include <auxid/freestanding.hpp>
+#else
+#  include <auxid_win32.hpp>
+
+#  include <cstdio>
+#  include <cstdlib>
+#  include <string_view>
+#endif
 
 module auxid.core;
 
+#if !AUXID_FREESTANDING
 namespace au::detail
 {
   namespace
   {
-#if AU_PLATFORM_WINDOWS
+#  if AU_PLATFORM_WINDOWS
     // Splits on UTF-8 boundaries so a code point never straddles two chunks; a
     // chunk of N bytes never needs more than N UTF-16 units.
     auto write_console(void *console, std::string_view text) noexcept -> void
@@ -63,11 +70,11 @@ namespace au::detail
         text.remove_prefix(n);
       }
     }
-#endif
+#  endif
 
     auto write_text(std::FILE *stream, std::string_view text) noexcept -> void
     {
-#if AU_PLATFORM_WINDOWS
+#  if AU_PLATFORM_WINDOWS
       // SAFETY: stream is stdout or stderr, see the two callers below.
       AU_UNSAFE const int fd = ::_fileno(stream);
       if (fd >= 0)
@@ -85,7 +92,7 @@ namespace au::detail
           return;
         }
       }
-#endif
+#  endif
       // SAFETY: reads exactly text's bytes; stream is stdout or stderr.
       AU_UNSAFE std::fwrite(text.data(), 1, text.size(), stream);
     }
@@ -102,9 +109,17 @@ namespace au::detail
   }
 } // namespace au::detail
 
+#endif
+
 namespace au
 {
-#if !defined(AUXID_DISABLE_DEFAULT_PANIC_HANDLER)
+#if AUXID_FREESTANDING
+  // libauxid-core: the environment decides what a panic does (docs/FREESTANDING.md).
+  [[noreturn]] AUXID_API auto panic_handler(const char *msg, const char *file, u32 line) -> void
+  {
+    ::auxid_panic(msg, file, line);
+  }
+#elif !defined(AUXID_DISABLE_DEFAULT_PANIC_HANDLER)
   [[noreturn]] AUXID_API auto panic_handler(const char *msg, const char *file, u32 line) -> void
   {
     char buffer[1024];

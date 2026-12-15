@@ -209,9 +209,8 @@ public:
       memory::HeapAllocator heap{};
       void *mem = heap.alloc(sizeof(Invoker), alignof(Invoker));
       // SAFETY: mem is fresh and has the size and alignment of Invoker.
-      AU_UNSAFE Invoker *invoker =
-          au::construct_at(static_cast<Invoker *>(mem),
-                           Invoker{std::forward<F>(f), std::make_tuple(std::forward<Args>(args)...)});
+      AU_UNSAFE Invoker *invoker = au::construct_at(
+          static_cast<Invoker *>(mem), Invoker{std::forward<F>(f), std::make_tuple(std::forward<Args>(args)...)});
 
       const auto entry = +[](void *raw) {
         auxid::WorkerThreadGuard _guard;

@@ -23,8 +23,7 @@ using namespace au_bench_hash;
 
 namespace
 {
-  template<typename Map, typename Key>
-  inline auto insert_i32(Map &map, const Key &key, i32 val) -> void
+  template<typename Map, typename Key> inline auto insert_i32(Map &map, const Key &key, i32 val) -> void
   {
     if constexpr (requires { map.emplace(key, val); })
     {
@@ -36,8 +35,7 @@ namespace
     }
   }
 
-  template<typename Map, typename Key>
-  inline auto lookup_value_i32(const Map &map, const Key &key) -> i64
+  template<typename Map, typename Key> inline auto lookup_value_i32(const Map &map, const Key &key) -> i64
   {
     if constexpr (requires { map.find(key); })
     {
@@ -54,8 +52,7 @@ namespace
     }
   }
 
-  template<typename Map>
-  inline auto configure_std_map(Map &map) -> void
+  template<typename Map> inline auto configure_std_map(Map &map) -> void
   {
     if constexpr (requires { map.max_load_factor(1.0f); })
     {
@@ -78,8 +75,7 @@ namespace
   // Insert (i32)
   // ---------------------------------------------------------------------------
 
-  template<typename Map>
-  static auto run_insert_i32(benchmark::State &state, bool reserve) -> void
+  template<typename Map> static auto run_insert_i32(benchmark::State &state, bool reserve) -> void
   {
     const auto n = static_cast<usize>(state.range(0));
     const auto keys = make_keys_i32_unique(n);
@@ -128,56 +124,63 @@ namespace
   {
     run_insert_i32_au(state, true);
   }
+
   AU_BENCH_HASH_RANGE(BM_AuHashMap_Insert_i32);
 
   static auto BM_AuHashMap_Insert_i32_NoReserve(benchmark::State &state) -> void
   {
     run_insert_i32_au(state, false);
   }
+
   AU_BENCH_HASH_RANGE(BM_AuHashMap_Insert_i32_NoReserve);
 
   static auto BM_StdUnorderedMap_Insert_i32_StdStock(benchmark::State &state) -> void
   {
     run_insert_i32<StdUnorderedMapStock<i32, i32>>(state, true);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_i32_StdStock);
 
   static auto BM_StdUnorderedMap_Insert_i32_StdStock_NoReserve(benchmark::State &state) -> void
   {
     run_insert_i32<StdUnorderedMapStock<i32, i32>>(state, false);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_i32_StdStock_NoReserve);
 
   static auto BM_StdUnorderedMap_Insert_i32_StdSameAlloc(benchmark::State &state) -> void
   {
     run_insert_i32<StdUnorderedMapSameAlloc<i32, i32>>(state, true);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_i32_StdSameAlloc);
 
   static auto BM_StdUnorderedMap_Insert_i32_StdSameAlloc_NoReserve(benchmark::State &state) -> void
   {
     run_insert_i32<StdUnorderedMapSameAlloc<i32, i32>>(state, false);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_i32_StdSameAlloc_NoReserve);
 
   static auto BM_StdUnorderedMap_Insert_i32_StdSameHashAlloc(benchmark::State &state) -> void
   {
     run_insert_i32<StdUnorderedMapSameHashAlloc<i32, i32, AuI32Hash>>(state, true);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_i32_StdSameHashAlloc);
 
   static auto BM_StdUnorderedMap_Insert_i32_StdSameHashAlloc_NoReserve(benchmark::State &state) -> void
   {
     run_insert_i32<StdUnorderedMapSameHashAlloc<i32, i32, AuI32Hash>>(state, false);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_i32_StdSameHashAlloc_NoReserve);
 
   // ---------------------------------------------------------------------------
   // Lookup (i32)
   // ---------------------------------------------------------------------------
 
-  template<typename Map>
-  static auto run_lookup_i32(benchmark::State &state, unsigned hit_percent) -> void
+  template<typename Map> static auto run_lookup_i32(benchmark::State &state, unsigned hit_percent) -> void
   {
     const auto n = static_cast<usize>(state.range(0));
     const auto keys = make_keys_i32_unique(n);
@@ -192,9 +195,8 @@ namespace
       insert_i32(map, keys[i], static_cast<i32>(i));
     }
 
-    run_batched_lookup(
-        state, map, keys, miss_keys, plan,
-        [](const Map &m, const i32 &k) -> i64 { return lookup_value_i32(m, k); });
+    run_batched_lookup(state, map, keys, miss_keys, plan,
+                       [](const Map &m, const i32 &k) -> i64 { return lookup_value_i32(m, k); });
   }
 
   static auto run_lookup_i32_au(benchmark::State &state, unsigned hit_percent) -> void
@@ -211,33 +213,31 @@ namespace
       map.insert(keys[i], static_cast<i32>(i));
     }
 
-    run_batched_lookup(
-        state, map, keys, miss_keys, plan,
-        [](const HashMap<i32, i32> &m, const i32 &k) -> i64 {
-          const auto *v = m.find(k);
-          return v ? static_cast<i64>(*v) : 0;
-        });
+    run_batched_lookup(state, map, keys, miss_keys, plan, [](const HashMap<i32, i32> &m, const i32 &k) -> i64 {
+      const auto *v = m.find(k);
+      return v ? static_cast<i64>(*v) : 0;
+    });
   }
 
 #define DEFINE_LOOKUP_I32_BENCH(NAME, HIT)                                                                             \
-  static auto BM_AuHashMap_Lookup_i32_##NAME(benchmark::State &state) -> void                                        \
+  static auto BM_AuHashMap_Lookup_i32_##NAME(benchmark::State &state) -> void                                          \
   {                                                                                                                    \
     run_lookup_i32_au(state, HIT);                                                                                     \
   }                                                                                                                    \
   AU_BENCH_HASH_RANGE(BM_AuHashMap_Lookup_i32_##NAME);                                                                 \
-  static auto BM_StdUnorderedMap_Lookup_i32_StdStock_##NAME(benchmark::State &state) -> void                         \
+  static auto BM_StdUnorderedMap_Lookup_i32_StdStock_##NAME(benchmark::State &state) -> void                           \
   {                                                                                                                    \
-    run_lookup_i32<StdUnorderedMapStock<i32, i32>>(state, HIT);                                                      \
+    run_lookup_i32<StdUnorderedMapStock<i32, i32>>(state, HIT);                                                        \
   }                                                                                                                    \
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Lookup_i32_StdStock_##NAME);                                                  \
-  static auto BM_StdUnorderedMap_Lookup_i32_StdSameAlloc_##NAME(benchmark::State &state) -> void                     \
+  static auto BM_StdUnorderedMap_Lookup_i32_StdSameAlloc_##NAME(benchmark::State &state) -> void                       \
   {                                                                                                                    \
-    run_lookup_i32<StdUnorderedMapSameAlloc<i32, i32>>(state, HIT);                                                  \
+    run_lookup_i32<StdUnorderedMapSameAlloc<i32, i32>>(state, HIT);                                                    \
   }                                                                                                                    \
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Lookup_i32_StdSameAlloc_##NAME);                                              \
-  static auto BM_StdUnorderedMap_Lookup_i32_StdSameHashAlloc_##NAME(benchmark::State &state) -> void                \
+  static auto BM_StdUnorderedMap_Lookup_i32_StdSameHashAlloc_##NAME(benchmark::State &state) -> void                   \
   {                                                                                                                    \
-    run_lookup_i32<StdUnorderedMapSameHashAlloc<i32, i32, AuI32Hash>>(state, HIT);                                   \
+    run_lookup_i32<StdUnorderedMapSameHashAlloc<i32, i32, AuI32Hash>>(state, HIT);                                     \
   }                                                                                                                    \
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Lookup_i32_StdSameHashAlloc_##NAME)
 
@@ -253,7 +253,7 @@ namespace
 
   class I32EraseFixture : public benchmark::Fixture
   {
-  public:
+public:
     void SetUp(const benchmark::State &state) override
     {
       n = static_cast<usize>(state.range(0));
@@ -289,9 +289,8 @@ namespace
     }
     state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) * static_cast<int64_t>(n));
   }
-  BENCHMARK_REGISTER_F(I32EraseFixture, AuHashMap_Erase_i32)
-      ->UseManualTime()
-      ->Range(RANGE_MIN, RANGE_MAX);
+
+  BENCHMARK_REGISTER_F(I32EraseFixture, AuHashMap_Erase_i32)->UseManualTime()->Range(RANGE_MIN, RANGE_MAX);
 
   template<typename Map>
   static auto erase_i32_fixture_body(benchmark::State &state, const std::vector<i32> &keys,
@@ -324,6 +323,7 @@ namespace
   {
     erase_i32_fixture_body<StdUnorderedMapStock<i32, i32>>(state, keys, erase_order, n);
   }
+
   BENCHMARK_REGISTER_F(I32EraseFixture, StdUnorderedMap_Erase_i32_StdStock)
       ->UseManualTime()
       ->Range(RANGE_MIN, RANGE_MAX);
@@ -332,6 +332,7 @@ namespace
   {
     erase_i32_fixture_body<StdUnorderedMapSameAlloc<i32, i32>>(state, keys, erase_order, n);
   }
+
   BENCHMARK_REGISTER_F(I32EraseFixture, StdUnorderedMap_Erase_i32_StdSameAlloc)
       ->UseManualTime()
       ->Range(RANGE_MIN, RANGE_MAX);
@@ -340,6 +341,7 @@ namespace
   {
     erase_i32_fixture_body<StdUnorderedMapSameHashAlloc<i32, i32, AuI32Hash>>(state, keys, erase_order, n);
   }
+
   BENCHMARK_REGISTER_F(I32EraseFixture, StdUnorderedMap_Erase_i32_StdSameHashAlloc)
       ->UseManualTime()
       ->Range(RANGE_MIN, RANGE_MAX);
@@ -348,8 +350,7 @@ namespace
   // Mixed (i32)
   // ---------------------------------------------------------------------------
 
-  template<typename Map>
-  static auto run_mixed_i32(benchmark::State &state) -> void
+  template<typename Map> static auto run_mixed_i32(benchmark::State &state) -> void
   {
     const auto n = static_cast<usize>(state.range(0));
     const auto keys = make_keys_i32_unique(n);
@@ -406,32 +407,35 @@ namespace
   {
     run_mixed_i32_au(state);
   }
+
   AU_BENCH_HASH_RANGE(BM_AuHashMap_Mixed_i32);
 
   static auto BM_StdUnorderedMap_Mixed_i32_StdStock(benchmark::State &state) -> void
   {
     run_mixed_i32<StdUnorderedMapStock<i32, i32>>(state);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Mixed_i32_StdStock);
 
   static auto BM_StdUnorderedMap_Mixed_i32_StdSameAlloc(benchmark::State &state) -> void
   {
     run_mixed_i32<StdUnorderedMapSameAlloc<i32, i32>>(state);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Mixed_i32_StdSameAlloc);
 
   static auto BM_StdUnorderedMap_Mixed_i32_StdSameHashAlloc(benchmark::State &state) -> void
   {
     run_mixed_i32<StdUnorderedMapSameHashAlloc<i32, i32, AuI32Hash>>(state);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Mixed_i32_StdSameHashAlloc);
 
   // ---------------------------------------------------------------------------
   // Iterate (i32)
   // ---------------------------------------------------------------------------
 
-  template<typename Map>
-  static auto run_iterate_i32(benchmark::State &state) -> void
+  template<typename Map> static auto run_iterate_i32(benchmark::State &state) -> void
   {
     const auto n = static_cast<usize>(state.range(0));
     const auto keys = make_keys_i32_unique(n);
@@ -481,24 +485,28 @@ namespace
   {
     run_iterate_i32_au(state);
   }
+
   AU_BENCH_HASH_RANGE(BM_AuHashMap_Iterate_i32);
 
   static auto BM_StdUnorderedMap_Iterate_i32_StdStock(benchmark::State &state) -> void
   {
     run_iterate_i32<StdUnorderedMapStock<i32, i32>>(state);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Iterate_i32_StdStock);
 
   static auto BM_StdUnorderedMap_Iterate_i32_StdSameAlloc(benchmark::State &state) -> void
   {
     run_iterate_i32<StdUnorderedMapSameAlloc<i32, i32>>(state);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Iterate_i32_StdSameAlloc);
 
   static auto BM_StdUnorderedMap_Iterate_i32_StdSameHashAlloc(benchmark::State &state) -> void
   {
     run_iterate_i32<StdUnorderedMapSameHashAlloc<i32, i32, AuI32Hash>>(state);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Iterate_i32_StdSameHashAlloc);
 
   // ---------------------------------------------------------------------------
@@ -519,13 +527,12 @@ namespace
       map.insert(keys[i], static_cast<i32>(i));
     }
 
-    run_batched_lookup(
-        state, map, keys, miss_keys, plan,
-        [](const HashMap<u64, i32> &m, const u64 &k) -> i64 {
-          const auto *v = m.find(k);
-          return v ? static_cast<i64>(*v) : 0;
-        });
+    run_batched_lookup(state, map, keys, miss_keys, plan, [](const HashMap<u64, i32> &m, const u64 &k) -> i64 {
+      const auto *v = m.find(k);
+      return v ? static_cast<i64>(*v) : 0;
+    });
   }
+
   AU_BENCH_HASH_RANGE(BM_HighCollision_AdvAuxid_Lookup_u64);
 
   static auto BM_HighCollision_AdvStdHashIdentity_Lookup_u64(benchmark::State &state) -> void
@@ -545,18 +552,16 @@ namespace
 
     run_batched_lookup(
         state, map, keys, miss_keys, plan,
-        [](const StdUnorderedMapStock<u64, i32> &m, const u64 &k) -> i64 {
-          return lookup_value_i32(m, k);
-        });
+        [](const StdUnorderedMapStock<u64, i32> &m, const u64 &k) -> i64 { return lookup_value_i32(m, k); });
   }
+
   AU_BENCH_HASH_RANGE(BM_HighCollision_AdvStdHashIdentity_Lookup_u64);
 
   // ---------------------------------------------------------------------------
   // Insert (String)
   // ---------------------------------------------------------------------------
 
-  template<typename Map>
-  static auto run_insert_string(benchmark::State &state, bool reserve) -> void
+  template<typename Map> static auto run_insert_string(benchmark::State &state, bool reserve) -> void
   {
     const auto n = static_cast<usize>(state.range(0));
     const auto keys = to_au_strings(make_keys_string_unique(n));
@@ -605,56 +610,63 @@ namespace
   {
     run_insert_string_au(state, true);
   }
+
   AU_BENCH_HASH_RANGE(BM_AuHashMap_Insert_String);
 
   static auto BM_AuHashMap_Insert_String_NoReserve(benchmark::State &state) -> void
   {
     run_insert_string_au(state, false);
   }
+
   AU_BENCH_HASH_RANGE(BM_AuHashMap_Insert_String_NoReserve);
 
   static auto BM_StdUnorderedMap_Insert_String_StdStock(benchmark::State &state) -> void
   {
     run_insert_string<StdUnorderedMapStringStock<String, i32, AuStringStdHash, AuStringStdEq>>(state, true);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_String_StdStock);
 
   static auto BM_StdUnorderedMap_Insert_String_StdStock_NoReserve(benchmark::State &state) -> void
   {
     run_insert_string<StdUnorderedMapStringStock<String, i32, AuStringStdHash, AuStringStdEq>>(state, false);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_String_StdStock_NoReserve);
 
   static auto BM_StdUnorderedMap_Insert_String_StdSameAlloc(benchmark::State &state) -> void
   {
     run_insert_string<StdUnorderedMapStringSameAlloc<String, i32, AuStringStdHash, AuStringStdEq>>(state, true);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_String_StdSameAlloc);
 
   static auto BM_StdUnorderedMap_Insert_String_StdSameAlloc_NoReserve(benchmark::State &state) -> void
   {
     run_insert_string<StdUnorderedMapStringSameAlloc<String, i32, AuStringStdHash, AuStringStdEq>>(state, false);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_String_StdSameAlloc_NoReserve);
 
   static auto BM_StdUnorderedMap_Insert_String_StdSameHashAlloc(benchmark::State &state) -> void
   {
     run_insert_string<StdUnorderedMapSameHashAlloc<String, i32, AuStringStdHash, AuStringStdEq>>(state, true);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_String_StdSameHashAlloc);
 
   static auto BM_StdUnorderedMap_Insert_String_StdSameHashAlloc_NoReserve(benchmark::State &state) -> void
   {
     run_insert_string<StdUnorderedMapSameHashAlloc<String, i32, AuStringStdHash, AuStringStdEq>>(state, false);
   }
+
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Insert_String_StdSameHashAlloc_NoReserve);
 
   // ---------------------------------------------------------------------------
   // Lookup (String)
   // ---------------------------------------------------------------------------
 
-  template<typename Map>
-  static auto run_lookup_string(benchmark::State &state, unsigned hit_percent) -> void
+  template<typename Map> static auto run_lookup_string(benchmark::State &state, unsigned hit_percent) -> void
   {
     const auto n = static_cast<usize>(state.range(0));
     const auto keys = to_au_strings(make_keys_string_unique(n));
@@ -669,9 +681,8 @@ namespace
       insert_i32(map, keys[i], static_cast<i32>(i));
     }
 
-    run_batched_lookup(
-        state, map, keys, miss_keys, plan,
-        [](const Map &m, const String &k) -> i64 { return lookup_value_i32(m, k); });
+    run_batched_lookup(state, map, keys, miss_keys, plan,
+                       [](const Map &m, const String &k) -> i64 { return lookup_value_i32(m, k); });
   }
 
   static auto run_lookup_string_au(benchmark::State &state, unsigned hit_percent) -> void
@@ -688,33 +699,31 @@ namespace
       map.insert(keys[i], static_cast<i32>(i));
     }
 
-    run_batched_lookup(
-        state, map, keys, miss_keys, plan,
-        [](const HashMap<String, i32> &m, const String &k) -> i64 {
-          const auto *v = m.find(k);
-          return v ? static_cast<i64>(*v) : 0;
-        });
+    run_batched_lookup(state, map, keys, miss_keys, plan, [](const HashMap<String, i32> &m, const String &k) -> i64 {
+      const auto *v = m.find(k);
+      return v ? static_cast<i64>(*v) : 0;
+    });
   }
 
 #define DEFINE_LOOKUP_STRING_BENCH(NAME, HIT)                                                                          \
-  static auto BM_AuHashMap_Lookup_String_##NAME(benchmark::State &state) -> void                                     \
+  static auto BM_AuHashMap_Lookup_String_##NAME(benchmark::State &state) -> void                                       \
   {                                                                                                                    \
     run_lookup_string_au(state, HIT);                                                                                  \
   }                                                                                                                    \
-  AU_BENCH_HASH_RANGE(BM_AuHashMap_Lookup_String_##NAME);                                                            \
-  static auto BM_StdUnorderedMap_Lookup_String_StdStock_##NAME(benchmark::State &state) -> void                      \
+  AU_BENCH_HASH_RANGE(BM_AuHashMap_Lookup_String_##NAME);                                                              \
+  static auto BM_StdUnorderedMap_Lookup_String_StdStock_##NAME(benchmark::State &state) -> void                        \
   {                                                                                                                    \
     run_lookup_string<StdUnorderedMapStringStock<String, i32, AuStringStdHash, AuStringStdEq>>(state, HIT);            \
   }                                                                                                                    \
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Lookup_String_StdStock_##NAME);                                               \
-  static auto BM_StdUnorderedMap_Lookup_String_StdSameAlloc_##NAME(benchmark::State &state) -> void                  \
+  static auto BM_StdUnorderedMap_Lookup_String_StdSameAlloc_##NAME(benchmark::State &state) -> void                    \
   {                                                                                                                    \
-    run_lookup_string<StdUnorderedMapStringSameAlloc<String, i32, AuStringStdHash, AuStringStdEq>>(state, HIT);      \
+    run_lookup_string<StdUnorderedMapStringSameAlloc<String, i32, AuStringStdHash, AuStringStdEq>>(state, HIT);        \
   }                                                                                                                    \
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Lookup_String_StdSameAlloc_##NAME);                                           \
-  static auto BM_StdUnorderedMap_Lookup_String_StdSameHashAlloc_##NAME(benchmark::State &state) -> void              \
+  static auto BM_StdUnorderedMap_Lookup_String_StdSameHashAlloc_##NAME(benchmark::State &state) -> void                \
   {                                                                                                                    \
-    run_lookup_string<StdUnorderedMapSameHashAlloc<String, i32, AuStringStdHash, AuStringStdEq>>(state, HIT);       \
+    run_lookup_string<StdUnorderedMapSameHashAlloc<String, i32, AuStringStdHash, AuStringStdEq>>(state, HIT);          \
   }                                                                                                                    \
   AU_BENCH_HASH_RANGE(BM_StdUnorderedMap_Lookup_String_StdSameHashAlloc_##NAME)
 

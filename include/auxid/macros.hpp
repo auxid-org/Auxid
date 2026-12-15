@@ -40,6 +40,13 @@
 #  endif
 #endif
 
+// AUXID_FREESTANDING is 1 when building or using libauxid-core: no operating system,
+// no C++ runtime beyond the freestanding headers, and the environment supplies the hooks
+// in <auxid/freestanding.hpp>. docs/FREESTANDING.md is the contract.
+#if !defined(AUXID_FREESTANDING)
+#  define AUXID_FREESTANDING 0
+#endif
+
 #if defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || defined(__NT__)
 #  define AU_PLATFORM_WINDOWS 1
 #elif __APPLE__
@@ -51,6 +58,8 @@
 #  define AU_PLATFORM_UNIX 1
 #elif __wasm__
 #  define AU_PLATFORM_WASM 1
+#elif AUXID_FREESTANDING
+// A kernel or bare-metal target: no platform, and none is needed.
 #else
 #  if defined(_MSC_VER) && !defined(__clang__)
 #    pragma message("Auxid: Unknown Platform.")

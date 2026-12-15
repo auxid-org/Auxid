@@ -10,28 +10,41 @@
 module;
 
 #include <auxid/macros.hpp>
-#include <auxid_win32.hpp>
 
-#include <atomic>
-#include <cerrno>
-#include <random>
+#if AUXID_FREESTANDING
+#  include <auxid/freestanding.hpp>
+#else
+#  include <auxid_win32.hpp>
+
+#  include <atomic>
+#  include <cerrno>
+#  include <random>
+#endif
 
 module auxid.containers;
 
+#if !AUXID_FREESTANDING
 namespace au
 {
   auto Error::os_last() -> Error
   {
-#if AU_PLATFORM_WINDOWS
+#  if AU_PLATFORM_WINDOWS
     return Error(ErrorDomain::Os, static_cast<i32>(::GetLastError()));
-#else
+#  else
     return Error(ErrorDomain::Os, errno);
-#endif
+#  endif
   }
 } // namespace au
+#endif
 
 namespace au::containers::detail
 {
+#if AUXID_FREESTANDING
+  [[nodiscard]] auto random_seed_64() noexcept -> u64
+  {
+    return ::auxid_random_seed();
+  }
+#else
   [[nodiscard]] auto random_seed_64() noexcept -> u64
   {
     static std::atomic<u64> g_salt{0x9E3779B97F4A7C15ULL};
@@ -53,4 +66,5 @@ namespace au::containers::detail
     thread_local ThreadRng rng;
     return rng.engine();
   }
+#endif
 } // namespace au::containers::detail

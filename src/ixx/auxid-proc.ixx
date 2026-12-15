@@ -58,8 +58,7 @@ export namespace au::proc
 
   class Process;
   struct SpawnOptions;
-  [[nodiscard]] AUXID_API auto spawn(const filesystem::Path &exe, SpawnOptions opts)
-      -> Result<Process>;
+  [[nodiscard]] AUXID_API auto spawn(const filesystem::Path &exe, SpawnOptions opts) -> Result<Process>;
 
   class AUXID_API LifetimeGroup
   {
@@ -100,19 +99,19 @@ private:
     friend class Process;
     friend auto spawn(const filesystem::Path &exe, SpawnOptions opts) -> Result<Process>;
 
-    i64 m_native = -1;                   // Windows: job object handle; POSIX: unused
+    i64 m_native = -1;                  // Windows: job object handle; POSIX: unused
     Arc<detail::Children> m_children{}; // POSIX: killed on close; made by the first spawn
   };
 
   struct SpawnOptions
   {
-    Vec<String> args{};                            // argv[1..]
-    Option<Vec<Pair<String, String>>> env{};       // none = inherit parent env
-    Option<filesystem::Path> working_dir{};        // none = inherit
+    Vec<String> args{};                      // argv[1..]
+    Option<Vec<Pair<String, String>>> env{}; // none = inherit parent env
+    Option<filesystem::Path> working_dir{};  // none = inherit
     StdioMode stdin_mode = StdioMode::Inherit;
     StdioMode stdout_mode = StdioMode::Inherit;
     StdioMode stderr_mode = StdioMode::Inherit;
-    LifetimeGroup *lifetime = nullptr;             // enroll atomically at spawn
+    LifetimeGroup *lifetime = nullptr; // enroll atomically at spawn
   };
 
   class AUXID_API Process
@@ -123,8 +122,8 @@ public:
     auto operator=(const Process &) -> Process & = delete;
 
     Process(Process &&other) noexcept
-        : m_process(other.m_process), m_id(other.m_id), m_reaped(other.m_reaped),
-          m_last_status(other.m_last_status), m_children(static_cast<Arc<detail::Children> &&>(other.m_children)),
+        : m_process(other.m_process), m_id(other.m_id), m_reaped(other.m_reaped), m_last_status(other.m_last_status),
+          m_children(static_cast<Arc<detail::Children> &&>(other.m_children)),
           m_stdin(static_cast<ipc::PipeWriter &&>(other.m_stdin)),
           m_stdout(static_cast<ipc::PipeReader &&>(other.m_stdout)),
           m_stderr(static_cast<ipc::PipeReader &&>(other.m_stderr))

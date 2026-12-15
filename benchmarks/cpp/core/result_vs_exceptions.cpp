@@ -88,28 +88,33 @@ static auto BM_AuResult_HappyPath(benchmark::State &state) -> void
 {
   run_result(state, au_bench::THRESHOLD_0_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_AuResult_HappyPath);
 
 static auto BM_AuResult_ErrorRate_1pct(benchmark::State &state) -> void
 {
   run_result(state, au_bench::THRESHOLD_1_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_AuResult_ErrorRate_1pct);
 
 static auto BM_AuResult_ErrorRate_5pct(benchmark::State &state) -> void
 {
   run_result(state, au_bench::THRESHOLD_5_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_AuResult_ErrorRate_5pct);
 
 static auto BM_AuResult_ErrorRate_25pct(benchmark::State &state) -> void
 {
   run_result(state, au_bench::THRESHOLD_25_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_AuResult_ErrorRate_25pct);
 
 static auto BM_AuResult_ErrorRate_50pct(benchmark::State &state) -> void
 {
   run_result(state, au_bench::THRESHOLD_50_PCT);
 }
+
 AU_BENCH_RESULT_ARGS(BM_AuResult_ErrorRate_50pct);

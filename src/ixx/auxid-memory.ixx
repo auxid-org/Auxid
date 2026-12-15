@@ -13,13 +13,17 @@ module;
 
 #include <atomic>
 #include <concepts>
-#include <cstdlib>
-#include <cstring>
+#include <cstddef>
 #include <memory>
 #include <type_traits>
 #include <utility>
 
-#if defined(AUXID_USE_SYSTEM_MALLOC)
+// Three heap backends: the environment's hooks (libauxid-core), the C library's malloc
+// (AUXID_USE_SYSTEM_MALLOC, which WASM uses), or rpmalloc (the default).
+#if AUXID_FREESTANDING
+#  include <auxid/freestanding.hpp>
+#elif defined(AUXID_USE_SYSTEM_MALLOC)
+#  include <cstdlib>
 #  if defined(_WIN32)
 #    include <malloc.h>
 #  endif
@@ -145,7 +149,7 @@ private:
 
 export namespace au::memory
 {
-#if !defined(AUXID_USE_SYSTEM_MALLOC)
+#if !AUXID_FREESTANDING && !defined(AUXID_USE_SYSTEM_MALLOC)
   inline constexpr usize RPMALLOC_NATURAL_ALIGN = 16;
 #endif
 
@@ -162,15 +166,56 @@ export namespace au::memory
   // HeapAllocator has no state and every member is static, so call it directly:
   // HeapAllocator::alloc(n) and HeapAllocator::free(p). An instance (HeapAllocator{})
   // is only needed where code takes an allocator object, such as containers or make_box.
+  //
+  // In libauxid-core every call goes to the auxid_heap_* hooks the environment provides
+  // (<auxid/freestanding.hpp>), and the foreign-thread guarantee above is the hooks' to give.
   struct HeapAllocator
   {
-#if defined(AUXID_USE_SYSTEM_MALLOC)
+#if AUXID_FREESTANDING || defined(AUXID_USE_SYSTEM_MALLOC)
     static constexpr usize natural_align = alignof(std::max_align_t);
 #else
     static constexpr usize natural_align = RPMALLOC_NATURAL_ALIGN;
 #endif
 
-#if defined(AUXID_USE_SYSTEM_MALLOC)
+#if AUXID_FREESTANDING
+    [[nodiscard]] static inline auto try_alloc(usize size, usize align) -> void *
+    {
+      return ::auxid_heap_alloc(size, align < natural_align ? natural_align : align);
+    }
+
+    [[nodiscard]] static inline auto try_alloc(usize size) -> void *
+    {
+      return try_alloc(size, natural_align);
+    }
+
+    [[nodiscard]] static inline auto alloc(usize size, usize align) -> void *
+    {
+      void *p = try_alloc(size, align);
+      if (!p)
+        panic_at("HeapAllocator::alloc: out of memory", __FILE__, __LINE__);
+      return p;
+    }
+
+    [[nodiscard]] static inline auto alloc(usize size) -> void *
+    {
+      return alloc(size, natural_align);
+    }
+
+    [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
+    {
+      // SAFETY: ptr came from this allocator, or is null.
+      AU_UNSAFE void *p = ::auxid_heap_realloc(ptr, old_size, new_size, align < natural_align ? natural_align : align);
+      if (!p)
+        panic_at("HeapAllocator::realloc: out of memory", __FILE__, __LINE__);
+      return p;
+    }
+
+    static inline auto free(void *ptr, usize size, usize align) -> void
+    {
+      // SAFETY: ptr came from this allocator, or is null.
+      AU_UNSAFE ::auxid_heap_free(ptr, size, align < natural_align ? natural_align : align);
+    }
+#elif defined(AUXID_USE_SYSTEM_MALLOC)
 private:
     static constexpr usize SYSTEM_MALLOC_NATURAL_ALIGN = alignof(std::max_align_t);
 
@@ -226,8 +271,7 @@ public:
     [[nodiscard]] static inline auto try_alloc(usize size, usize align) -> void *
     {
       // SAFETY: released with std::free or std::realloc; the caller handles null.
-      AU_UNSAFE if (align <= SYSTEM_MALLOC_NATURAL_ALIGN)
-        return std::malloc(size);
+      AU_UNSAFE if (align <= SYSTEM_MALLOC_NATURAL_ALIGN) return std::malloc(size);
       return sys_aligned_alloc(size, align);
     }
 
@@ -245,7 +289,7 @@ public:
       if (ptr)
       {
         // SAFETY: both blocks hold at least that many bytes, and fresh is a new block.
-        AU_UNSAFE std::memcpy(fresh, ptr, old_size < new_size ? old_size : new_size);
+        AU_UNSAFE compiler::memcpy(fresh, ptr, old_size < new_size ? old_size : new_size);
         sys_aligned_free(ptr);
       }
       return fresh;
@@ -255,10 +299,8 @@ public:
     {
       AU_UNUSED(size);
       // SAFETY: the same alignment chose std::malloc in alloc, or ptr is null.
-      AU_UNSAFE if (align <= SYSTEM_MALLOC_NATURAL_ALIGN)
-        std::free(ptr);
-      else
-        sys_aligned_free(ptr);
+      AU_UNSAFE if (align <= SYSTEM_MALLOC_NATURAL_ALIGN) std::free(ptr);
+      else sys_aligned_free(ptr);
     }
 #else
     [[nodiscard]] static inline auto alloc(usize size) -> void *
@@ -457,7 +499,7 @@ export namespace au::memory
 
       void *fresh = alloc(new_size, align);
       // SAFETY: both blocks hold at least that many bytes, and fresh is a new block.
-      AU_UNSAFE std::memcpy(fresh, ptr, old_size < new_size ? old_size : new_size);
+      AU_UNSAFE compiler::memcpy(fresh, ptr, old_size < new_size ? old_size : new_size);
       return fresh;
     }
 
@@ -820,8 +862,7 @@ private:
     auto retain() const noexcept -> void
     {
       // SAFETY: m_block is null or a block this Arc, or the one it was copied from, holds a reference to.
-      AU_UNSAFE if (m_block)
-        m_block->refs.fetch_add(1, std::memory_order_relaxed);
+      AU_UNSAFE if (m_block) m_block->refs.fetch_add(1, std::memory_order_relaxed);
     }
 
     auto release() noexcept -> void
@@ -945,8 +986,7 @@ public:
     explicit IntrusiveArc(T *ptr, Allocator alloc) noexcept : m_ptr(ptr), m_alloc(alloc)
     {
       // SAFETY: checked, and the caller keeps the object alive until this reference is taken.
-      AU_UNSAFE if (m_ptr)
-        m_ptr->arc_retain();
+      AU_UNSAFE if (m_ptr) m_ptr->arc_retain();
     }
 
     ~IntrusiveArc()
@@ -957,8 +997,7 @@ public:
     IntrusiveArc(const IntrusiveArc &o) noexcept : m_ptr(o.m_ptr), m_alloc(o.m_alloc)
     {
       // SAFETY: checked, and the caller keeps the object alive until this reference is taken.
-      AU_UNSAFE if (m_ptr)
-        m_ptr->arc_retain();
+      AU_UNSAFE if (m_ptr) m_ptr->arc_retain();
     }
 
     IntrusiveArc(IntrusiveArc &&o) noexcept : m_ptr(o.m_ptr), m_alloc(o.m_alloc)

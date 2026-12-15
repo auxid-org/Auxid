@@ -2,7 +2,9 @@
 
 include(CMakeFindDependencyMacro)
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+# Only libauxid needs threads; a freestanding-only install has no libauxid.
+set(_Auxid_has_hosted @Auxid_BUILD_HOSTED@)
+if(_Auxid_has_hosted AND (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin"))
     find_dependency(Threads)
 endif()
 
@@ -21,6 +23,14 @@ set(_Auxid_public_modules
 if(TARGET Auxid::libauxid)
     set_target_properties(Auxid::libauxid PROPERTIES
         INTERFACE_CXX_MODULES "${_Auxid_public_modules}"
+    )
+endif()
+
+set(_Auxid_core_module_dir "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_DATADIR@/auxid/ixx-core")
+if(TARGET Auxid::libauxid-core)
+    set_target_properties(Auxid::libauxid-core PROPERTIES
+        INTERFACE_CXX_MODULES
+            "${_Auxid_core_module_dir}/auxid.cppm;${_Auxid_core_module_dir}/auxid-core.cppm;${_Auxid_core_module_dir}/auxid-memory.cppm;${_Auxid_core_module_dir}/auxid-containers.cppm"
     )
 endif()
 

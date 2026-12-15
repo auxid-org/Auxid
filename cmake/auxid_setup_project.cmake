@@ -91,7 +91,9 @@ macro(auxid_setup_project)
         endif()
     endif()
 
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    # A freestanding-only build (Auxid_BUILD_HOSTED=OFF) has no threads library.
+    if((NOT DEFINED Auxid_BUILD_HOSTED OR Auxid_BUILD_HOSTED)
+       AND (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin"))
         set(THREADS_PREFER_PTHREAD_FLAG ON)
         find_package(Threads REQUIRED)
         add_compile_options(-pthread)

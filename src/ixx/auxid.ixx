@@ -7,11 +7,17 @@
 // This source code is licensed under the Apache License, Version 2.0, or the MIT License, at your option.
 // Copies of both licenses are in the LICENSE-APACHE and LICENSE-MIT files at the root of this project.
 
+module;
+
+#include <auxid/macros.hpp>
+
 export module auxid;
 
+// libauxid-core's `import auxid;` is the three freestanding modules; libauxid adds the rest.
 export import auxid.core;
 export import auxid.memory;
 export import auxid.containers;
+#if !AUXID_FREESTANDING
 export import auxid.thread;
 export import auxid.fs;
 export import auxid.time;
@@ -19,3 +25,4 @@ export import auxid.env;
 export import auxid.ipc;
 export import auxid.proc;
 export import auxid.dl;
+#endif

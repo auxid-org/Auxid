@@ -50,8 +50,7 @@ namespace
     auto honest_absence() -> bool
     {
       proc::SpawnOptions opts;
-      return check(proc::spawn(filesystem::Path("/bin/true"), static_cast<proc::SpawnOptions &&>(opts))
-                       .is_err(),
+      return check(proc::spawn(filesystem::Path("/bin/true"), static_cast<proc::SpawnOptions &&>(opts)).is_err(),
                    "spawn is an honest Err on wasm") &&
              check(proc::LifetimeGroup::create().is_err(), "LifetimeGroup is an honest Err on wasm");
     }
