@@ -15,6 +15,11 @@
  * allocator, and a main that runs smoke.cpp and checks the heap is balanced.
  */
 
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+// posix_memalign is POSIX, not C11: glibc hides it under -std=c11 without this.
+#  define _POSIX_C_SOURCE 200112L
+#endif
+
 #include <auxid/freestanding.hpp>
 
 #include <stdio.h>

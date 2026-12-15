@@ -26,12 +26,16 @@ endforeach()
 
 string(REPLACE "|" ";" _flags "${AUXID_FLAGS}")
 
+# Preprocessor output is thrown away, but not into /dev/null, which Windows lacks.
+set(_scratch "${CMAKE_CURRENT_BINARY_DIR}/auxid_lint_freestanding_headers")
+file(MAKE_DIRECTORY "${_scratch}")
+file(WRITE "${_scratch}/empty.cpp" "")
+
 # Clang leaves a header out of -H once an earlier include has pulled it in, which would hide
 # a hosted header that an allowed one happens to include. -fshow-skipped-includes lists it
 # anyway. GCC has no such flag, so there the check covers first inclusions only.
 execute_process(
-    COMMAND "${AUXID_CXX}" -x c++ -fshow-skipped-includes -E -o /dev/null -
-    INPUT_FILE /dev/null
+    COMMAND "${AUXID_CXX}" -x c++ -fshow-skipped-includes -E -o "${_scratch}/probe.i" "${_scratch}/empty.cpp"
     RESULT_VARIABLE _rc
     OUTPUT_QUIET ERROR_QUIET
 )
@@ -71,7 +75,7 @@ foreach(_src IN LISTS _sources)
     execute_process(
         COMMAND "${AUXID_CXX}" -x c++ ${_flags}
                 "-I${AUXID_ROOT}/include" "-I${AUXID_ROOT}/src/h/vendor"
-                -E -H -o /dev/null "${_src}"
+                -E -H -o "${_scratch}/out.i" "${_src}"
         OUTPUT_VARIABLE _out
         ERROR_VARIABLE _err
         RESULT_VARIABLE _rc

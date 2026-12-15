@@ -15,10 +15,11 @@
 
 add_library(auxid_core_smoke_obj OBJECT smoke.cpp)
 target_link_libraries(auxid_core_smoke_obj PRIVATE libauxid-core)
-set_target_properties(auxid_core_smoke_obj PROPERTIES CXX_SCAN_FOR_MODULES ON)
+set_target_properties(auxid_core_smoke_obj PROPERTIES CXX_SCAN_FOR_MODULES ON CXX_MODULE_STD OFF)
 
 add_executable(FreestandingSmoke runner.c $<TARGET_OBJECTS:auxid_core_smoke_obj>)
 target_link_libraries(FreestandingSmoke PRIVATE libauxid-core)
+set_target_properties(FreestandingSmoke PROPERTIES CXX_MODULE_STD OFF)
 add_test(NAME FreestandingSmoke COMMAND FreestandingSmoke)
 
 if(MSVC)

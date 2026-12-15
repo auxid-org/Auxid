@@ -68,6 +68,10 @@ if(NOT WIN32)
     set_target_properties(libauxid-core PROPERTIES OUTPUT_NAME auxid-core)
 endif()
 
+# Auxid doesn't use import std, and CMake would build the std module with this target's
+# -ffreestanding, which GCC's std module rejects.
+set_target_properties(libauxid-core PROPERTIES CXX_MODULE_STD OFF)
+
 target_sources(libauxid-core
     PUBLIC FILE_SET auxid_core_interfaces TYPE CXX_MODULES
         BASE_DIRS "${AUXID_ROOT}/src/ixx"
