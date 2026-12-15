@@ -44,7 +44,10 @@ namespace
       const Error error(ErrorDomain::Parse, 22, String("not a digit"));
       return check_eq(String::format("[{:>4}]", s), "[  ab]", "String with a width") &&
              check_eq(String::format("[{:*<4}]", sv), "[cd**]", "StringView with fill") &&
-             check_eq(String::format("[{:.5}]", error), "[parse]", "Error with a precision");
+             check_eq(String::format("[{:.5}]", error), "[parse]", "Error with a precision") &&
+             check_eq(String::format("[{:-^6}]", s), "[--ab--]", "String centred") &&
+             check_eq(String::format("[{:>3.1}]", StringView("\xC3\xA9t\xC3\xA9")), "[  \xC3\xA9]",
+                      "UTF-8 width and precision count code points");
     }
 
     auto logger_format_string() -> bool
