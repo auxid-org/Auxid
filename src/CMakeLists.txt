@@ -87,6 +87,12 @@ _auxid_configure_library(libauxid-core)
 
 target_compile_definitions(libauxid-core PUBLIC AUXID_FREESTANDING=1)
 
+# _FORTIFY_SOURCE turns C library calls into __memcpy_chk and the like, which a kernel does
+# not provide (glibc toolchains, where libauxid-core is built without -ffreestanding).
+if(NOT MSVC)
+    target_compile_options(libauxid-core PRIVATE -U_FORTIFY_SOURCE)
+endif()
+
 # The vendored {fmt} requires UTF-8 string literals on MSVC (a static_assert in fmt/base.h).
 # PUBLIC because importers compile auxid.containers, which includes fmt, themselves.
 if(MSVC)

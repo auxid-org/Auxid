@@ -9,6 +9,16 @@
 
 module;
 
+// GCC: module interfaces are compiled without _FORTIFY_SOURCE (Ubuntu's GCC enables it by
+// default). With it, glibc defines memcpy, snprintf and others as inline wrappers; a call
+// in inline code here streams the wrapper's body into the module, and GCC 15 then crashes
+// compiling that body in every importer ("in nonnull_arg_p"). It must come before the first
+// C library header, so it is the first thing in each global module fragment. Importers'
+// own code keeps _FORTIFY_SOURCE.
+#if defined(__GNUC__) && !defined(__clang__)
+#  undef _FORTIFY_SOURCE
+#endif
+
 #include <auxid/macros.hpp>
 
 // Freestanding headers only, here and in auxid.memory and auxid.containers: these three
