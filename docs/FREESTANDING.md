@@ -27,7 +27,7 @@ using namespace au;
 
 - `Auxid_BUILD_HOSTED=OFF` builds `libauxid-core` and nothing else: no `libauxid`, no tests, no threads library. With it ON (the default), both libraries are built.
 - `libauxid-core` is always a static library.
-- It carries `AUXID_FREESTANDING=1`, `-ffreestanding` (GCC and Clang), `-fno-exceptions`, `-fno-rtti` and `cxx_std_20` to everything that links it. Module interfaces must be imported with the flags they were built with, so the kernel's own target flags (`-mno-red-zone`, `-mcmodel=kernel`, `/kernel`, ...) belong in its toolchain file, where they reach Auxid too.
+- It carries `AUXID_FREESTANDING=1`, `-ffreestanding` (GCC and Clang, unless the toolchain ships a hosted `std` module that CMake would build with it), `-fno-exceptions`, `-fno-rtti` and `cxx_std_20` to everything that links it. Module interfaces must be imported with the flags they were built with, so the kernel's own target flags (`-mno-red-zone`, `-mcmodel=kernel`, `/kernel`, ...) belong in its toolchain file, where they reach Auxid too.
 - A program links `libauxid-core` or `libauxid`, never both: they define the same module names.
 
 ## What's in it

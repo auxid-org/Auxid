@@ -68,10 +68,6 @@ if(NOT WIN32)
     set_target_properties(libauxid-core PROPERTIES OUTPUT_NAME auxid-core)
 endif()
 
-# Auxid doesn't use import std, and CMake would build the std module with this target's
-# -ffreestanding, which GCC's std module rejects.
-set_target_properties(libauxid-core PROPERTIES CXX_MODULE_STD OFF)
-
 target_sources(libauxid-core
     PUBLIC FILE_SET auxid_core_interfaces TYPE CXX_MODULES
         BASE_DIRS "${AUXID_ROOT}/src/ixx"
@@ -88,7 +84,13 @@ target_compile_definitions(libauxid-core PUBLIC AUXID_FREESTANDING=1)
 
 # -ffreestanding is PUBLIC because a module's importers must be compiled the way the module
 # was. A kernel adds its own target flags (-mno-red-zone, -mcmodel=kernel, /kernel, ...) on top.
-if(NOT MSVC)
+#
+# Not where the toolchain ships a std module (CMAKE_CXX_COMPILER_IMPORT_STD, e.g. GCC 15+
+# with a hosted libstdc++): CMake then builds that module with each module target's flags,
+# and a hosted std module fails under -ffreestanding. Such a toolchain is a hosted one; a
+# kernel toolchain passes -ffreestanding itself, and the FreestandingHeaders and
+# FreestandingSymbols tests hold libauxid-core to the freestanding subset either way.
+if(NOT MSVC AND NOT CMAKE_CXX_COMPILER_IMPORT_STD)
     target_compile_options(libauxid-core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-ffreestanding>)
 endif()
 

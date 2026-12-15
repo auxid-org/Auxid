@@ -42,6 +42,8 @@ set(_allowed_patterns
     "^_?_?chkstk(_darwin)?$"
     "^__bzero$|^bzero$"
     "^_GLOBAL_OFFSET_TABLE_$"
+    # Defined by the WebAssembly linker.
+    "^__(stack_pointer|indirect_function_table|memory_base|table_base|tls_base)$"
     "^__aarch64_(cas|swp|ldadd|ldclr|ldeor|ldset)[0-9]+_(relax|acq|rel|acq_rel)$"
 )
 
