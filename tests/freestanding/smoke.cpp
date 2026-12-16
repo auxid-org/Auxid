@@ -83,6 +83,29 @@ namespace
     check(maybe.has_value() && *maybe == StringView("set"));
   }
 
+  // Parsing a boot command line: splitting, trimming and ASCII case folding.
+  auto text_parsing() -> void
+  {
+    usize fields = 0;
+    bool found_root = false;
+    for (const StringView field : StringView("  console=ttyS0  ROOT=/dev/sda1 quiet ").split(" "))
+    {
+      ++fields;
+      const usize eq = field.find('=');
+      if (eq != StringView::npos && ascii::equal_ignore_case(field.substr(0, eq), "root"))
+        found_root = field.substr(eq + 1) == StringView("/dev/sda1");
+    }
+    check(fields == 3 && found_root);
+    check(StringView("\t value\r\n").trim() == StringView("value"));
+    check(ascii::digit_value('f').is_some() && *ascii::digit_value('f') == 15);
+
+    u8 key[16] = {1, 2, 3};
+    u8 copy[16] = {1, 2, 3};
+    check(memory::constant_time_equal(key, copy, sizeof(key)));
+    memory::secure_zero(key, sizeof(key));
+    check(!memory::constant_time_equal(key, copy, sizeof(key)) && key[0] == 0 && key[15] == 0);
+  }
+
   auto vectors() -> void
   {
     CompactVec<u64> values;
@@ -235,6 +258,7 @@ extern "C" auto auxid_core_smoke() -> u32
 {
   results_and_errors();
   strings();
+  text_parsing();
   vectors();
 #if AUXID_HAS_FP_REGISTERS
   formatting();

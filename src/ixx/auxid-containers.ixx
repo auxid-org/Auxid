@@ -154,31 +154,78 @@ export namespace au
 export namespace au
 {
   struct StringView;
+  class SplitView;
+
+  // How StringView::split treats empty tokens.
+  enum class SplitMode : u8
+  {
+    // Runs of delimiters count as one, and no token is empty: "a,,b," gives "a", "b".
+    SkipEmpty,
+    // Every delimiter ends a token: "a,,b," gives "a", "", "b", "".
+    KeepEmpty,
+  };
 } // namespace au
 
 namespace au
 {
   namespace internal
   {
-    inline auto compare(const char *s1, const char *s2, usize n) -> int
+    // Each helper has a plain loop for constant evaluation, where the C functions behind
+    // au::compiler cannot run, so StringView works in constant expressions.
+    constexpr auto compare(const char *s1, const char *s2, usize n) -> int
     {
       if (n == 0)
         return 0;
+      if (std::is_constant_evaluated())
+      {
+        for (usize i = 0; i < n; ++i)
+        {
+          // SAFETY: the caller passes n readable chars on both sides.
+          AU_UNSAFE const auto a = static_cast<unsigned char>(s1[i]);
+          // SAFETY: as above.
+          AU_UNSAFE const auto b = static_cast<unsigned char>(s2[i]);
+          if (a != b)
+            return a < b ? -1 : 1;
+        }
+        return 0;
+      }
       return compiler::memcmp(s1, s2, n);
     }
 
-    inline auto length(const char *s) -> usize
+    constexpr auto length(const char *s) -> usize
     {
+      if (std::is_constant_evaluated())
+      {
+        for (usize n = 0;; ++n)
+        {
+          // SAFETY: the caller passes a null-terminated string, and n stops at its terminator.
+          AU_UNSAFE const char c = s[n];
+          if (c == '\0')
+            return n;
+        }
+      }
       return compiler::strlen(s);
     }
 
-    inline auto find(const char *p, usize n, char c) -> const char *
+    constexpr auto find(const char *p, usize n, char c) -> const char *
     {
+      if (std::is_constant_evaluated())
+      {
+        for (usize i = 0; i < n; ++i)
+        {
+          // SAFETY: the caller passes n readable chars, and i < n.
+          AU_UNSAFE const char *at = p + i;
+          if (*at == c)
+            return at;
+        }
+        return nullptr;
+      }
       // SAFETY: memchr returns null or a pointer into p, which points at chars.
       AU_UNSAFE return static_cast<const char *>(compiler::memchr(p, c, n));
     }
 
-    inline auto search_substring(const char *haystack, usize h_len, const char *needle, usize n_len, usize pos) -> usize
+    constexpr auto search_substring(const char *haystack, usize h_len, const char *needle, usize n_len, usize pos)
+        -> usize
     {
       if (n_len == 0)
         return pos <= h_len ? pos : static_cast<usize>(-1);
@@ -205,6 +252,19 @@ namespace au
         }
       }
       return static_cast<usize>(-1);
+    }
+
+    // Whether c is one of the chars of set.
+    constexpr auto in_set(const char *set, usize n, char c) -> bool
+    {
+      for (usize i = 0; i < n; ++i)
+      {
+        // SAFETY: the caller passes n readable chars, and i < n.
+        AU_UNSAFE const char member = set[i];
+        if (member == c)
+          return true;
+      }
+      return false;
     }
   } // namespace internal
 } // namespace au
@@ -315,7 +375,7 @@ public:
       AU_UNSAFE return m_ptr[m_len - 1];
     }
 
-    [[nodiscard]] auto find(char c, usize pos = 0) const -> usize
+    [[nodiscard]] constexpr auto find(char c, usize pos = 0) const -> usize
     {
       if (pos >= m_len)
         return npos;
@@ -325,12 +385,12 @@ public:
       AU_UNSAFE return res ? static_cast<usize>(res - m_ptr) : npos;
     }
 
-    [[nodiscard]] auto find(StringView v, usize pos = 0) const -> usize
+    [[nodiscard]] constexpr auto find(StringView v, usize pos = 0) const -> usize
     {
       return internal::search_substring(m_ptr, m_len, v.data(), v.size(), pos);
     }
 
-    [[nodiscard]] auto find(const char *s, usize pos = 0) const -> usize
+    [[nodiscard]] constexpr auto find(const char *s, usize pos = 0) const -> usize
     {
       return find(StringView(s), pos);
     }
@@ -347,7 +407,7 @@ public:
       return containers::Span<const char>(m_ptr, m_len);
     }
 
-    [[nodiscard]] auto substr(usize pos, usize count = npos) const -> StringView
+    [[nodiscard]] constexpr auto substr(usize pos, usize count = npos) const -> StringView
     {
       if (pos >= m_len)
         return StringView();
@@ -356,21 +416,197 @@ public:
       AU_UNSAFE return StringView(m_ptr + pos, rcount);
     }
 
-    [[nodiscard]] auto starts_with(StringView prefix) const -> bool
+    [[nodiscard]] constexpr auto starts_with(StringView prefix) const -> bool
     {
       if (prefix.size() > m_len)
         return false;
       return internal::compare(m_ptr, prefix.data(), prefix.size()) == 0;
     }
 
-    [[nodiscard]] auto ends_with(StringView suffix) const -> bool
+    [[nodiscard]] constexpr auto ends_with(StringView suffix) const -> bool
     {
       if (suffix.size() > m_len)
         return false;
       // SAFETY: suffix.size() <= m_len was checked above.
       AU_UNSAFE return internal::compare(m_ptr + m_len - suffix.size(), suffix.data(), suffix.size()) == 0;
     }
+
+    [[nodiscard]] constexpr auto contains(char c) const -> bool
+    {
+      return find(c) != npos;
+    }
+
+    [[nodiscard]] constexpr auto contains(StringView v) const -> bool
+    {
+      return find(v) != npos;
+    }
+
+    // The first char at or after pos that is one of set's chars, or npos.
+    [[nodiscard]] constexpr auto find_first_of(StringView set, usize pos = 0) const -> usize
+    {
+      for (usize i = pos; i < m_len; ++i)
+        if (internal::in_set(set.data(), set.size(), (*this)[i]))
+          return i;
+      return npos;
+    }
+
+    // The first char at or after pos that is none of set's chars, or npos.
+    [[nodiscard]] constexpr auto find_first_not_of(StringView set, usize pos = 0) const -> usize
+    {
+      for (usize i = pos; i < m_len; ++i)
+        if (!internal::in_set(set.data(), set.size(), (*this)[i]))
+          return i;
+      return npos;
+    }
+
+    // The last char at or before pos that is one of set's chars, or npos.
+    [[nodiscard]] constexpr auto find_last_of(StringView set, usize pos = npos) const -> usize
+    {
+      for (usize i = (pos < m_len ? pos + 1 : m_len); i-- > 0;)
+        if (internal::in_set(set.data(), set.size(), (*this)[i]))
+          return i;
+      return npos;
+    }
+
+    // The last char at or before pos that is none of set's chars, or npos.
+    [[nodiscard]] constexpr auto find_last_not_of(StringView set, usize pos = npos) const -> usize
+    {
+      for (usize i = (pos < m_len ? pos + 1 : m_len); i-- > 0;)
+        if (!internal::in_set(set.data(), set.size(), (*this)[i]))
+          return i;
+      return npos;
+    }
+
+    // The view without leading and trailing chars from set (by default ASCII whitespace).
+    [[nodiscard]] constexpr auto trim(StringView set = StringView(" \t\n\v\f\r", 6)) const -> StringView
+    {
+      const usize first = find_first_not_of(set);
+      if (first == npos)
+        return StringView();
+      // SAFETY: first < m_len, and the last kept char is at or after it.
+      AU_UNSAFE return StringView(m_ptr + first, find_last_not_of(set) - first + 1);
+    }
+
+    // The tokens between chars of delimiters, as views into this one, produced lazily:
+    //   for (StringView field : line.split(" \t")) ...
+    [[nodiscard]] constexpr auto split(StringView delimiters, SplitMode mode = SplitMode::SkipEmpty) const -> SplitView;
   };
+} // namespace au
+
+// Declared before anything below asks whether StringView is a borrowed range.
+template<> inline constexpr bool std::ranges::enable_borrowed_range<au::StringView> = true;
+
+export namespace au
+{
+
+  // StringView::split's result: a forward range of StringView, ending at std::default_sentinel.
+  class SplitView
+  {
+public:
+    class Iterator
+    {
+  public:
+      using value_type = StringView;
+      using difference_type = isize;
+
+      constexpr Iterator() = default;
+
+      constexpr auto operator*() const -> StringView
+      {
+        return m_token;
+      }
+
+      constexpr auto operator++() -> Iterator &
+      {
+        advance();
+        return *this;
+      }
+
+      constexpr auto operator++(int) -> Iterator
+      {
+        Iterator before = *this;
+        advance();
+        return before;
+      }
+
+      constexpr auto operator==(const Iterator &other) const -> bool
+      {
+        return m_done == other.m_done && (m_done || m_next == other.m_next);
+      }
+
+      constexpr auto operator==(std::default_sentinel_t) const -> bool
+      {
+        return m_done;
+      }
+
+  private:
+      friend class SplitView;
+
+      constexpr Iterator(StringView text, StringView delimiters, SplitMode mode)
+          : m_text(text), m_delimiters(delimiters), m_mode(mode), m_done(false)
+      {
+        advance();
+      }
+
+      constexpr auto advance() -> void
+      {
+        if (m_mode == SplitMode::SkipEmpty)
+        {
+          m_next = m_text.find_first_not_of(m_delimiters, m_next);
+          if (m_next == StringView::npos)
+          {
+            m_done = true;
+            return;
+          }
+        }
+        // m_next past the end: the token that ended the text has been given.
+        else if (m_next > m_text.size())
+        {
+          m_done = true;
+          return;
+        }
+        usize end = m_text.find_first_of(m_delimiters, m_next);
+        if (end == StringView::npos)
+          end = m_text.size();
+        // SAFETY: m_next <= end <= m_text.size().
+        AU_UNSAFE m_token = StringView(m_text.data() + m_next, end - m_next);
+        m_next = end + 1;
+      }
+
+      StringView m_text;
+      StringView m_delimiters;
+      StringView m_token;
+      usize m_next = 0;
+      SplitMode m_mode = SplitMode::SkipEmpty;
+      // Default-constructed iterators are past the end.
+      bool m_done = true;
+    };
+
+    constexpr SplitView(StringView text, StringView delimiters, SplitMode mode)
+        : m_text(text), m_delimiters(delimiters), m_mode(mode)
+    {
+    }
+
+    [[nodiscard]] constexpr auto begin() const -> Iterator
+    {
+      return Iterator(m_text, m_delimiters, m_mode);
+    }
+
+    [[nodiscard]] constexpr auto end() const -> std::default_sentinel_t
+    {
+      return std::default_sentinel;
+    }
+
+private:
+    StringView m_text;
+    StringView m_delimiters;
+    SplitMode m_mode;
+  };
+
+  constexpr auto StringView::split(StringView delimiters, SplitMode mode) const -> SplitView
+  {
+    return SplitView(*this, delimiters, mode);
+  }
 
   auto hash_string_view(StringView sv) -> u64
   {
@@ -1183,8 +1419,6 @@ export namespace au::containers
   }
 } // namespace au::containers
 
-template<> inline constexpr bool std::ranges::enable_borrowed_range<au::StringView> = true;
-
 export namespace au
 {
   template<memory::AllocatorHandle A> using BasicString = containers::BasicString<A>;
@@ -1492,6 +1726,142 @@ export namespace au
 {
   template<typename T> using Option = containers::Option<T>;
 }
+
+// ASCII character classes and case folding, for parsing protocols, firmware tables, command
+// lines and config text. Bytes above 0x7f belong to no class and have no case, so UTF-8 text
+// passes through unchanged. Independent of any locale.
+export namespace au::ascii
+{
+  [[nodiscard]] constexpr auto is_digit(char c) -> bool
+  {
+    return c >= '0' && c <= '9';
+  }
+
+  [[nodiscard]] constexpr auto is_upper(char c) -> bool
+  {
+    return c >= 'A' && c <= 'Z';
+  }
+
+  [[nodiscard]] constexpr auto is_lower(char c) -> bool
+  {
+    return c >= 'a' && c <= 'z';
+  }
+
+  [[nodiscard]] constexpr auto is_alpha(char c) -> bool
+  {
+    return is_upper(c) || is_lower(c);
+  }
+
+  [[nodiscard]] constexpr auto is_alnum(char c) -> bool
+  {
+    return is_alpha(c) || is_digit(c);
+  }
+
+  [[nodiscard]] constexpr auto is_xdigit(char c) -> bool
+  {
+    return is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+  }
+
+  // Space, \t, \n, \v, \f and \r.
+  [[nodiscard]] constexpr auto is_space(char c) -> bool
+  {
+    return c == ' ' || (c >= '\t' && c <= '\r');
+  }
+
+  [[nodiscard]] constexpr auto is_cntrl(char c) -> bool
+  {
+    return (c >= 0 && c < 0x20) || c == 0x7f;
+  }
+
+  // Visible characters and space.
+  [[nodiscard]] constexpr auto is_print(char c) -> bool
+  {
+    return c >= 0x20 && c < 0x7f;
+  }
+
+  // Visible characters.
+  [[nodiscard]] constexpr auto is_graph(char c) -> bool
+  {
+    return c > 0x20 && c < 0x7f;
+  }
+
+  [[nodiscard]] constexpr auto is_punct(char c) -> bool
+  {
+    return is_graph(c) && !is_alnum(c);
+  }
+
+  [[nodiscard]] constexpr auto to_lower(char c) -> char
+  {
+    return is_upper(c) ? static_cast<char>(c + ('a' - 'A')) : c;
+  }
+
+  [[nodiscard]] constexpr auto to_upper(char c) -> char
+  {
+    return is_lower(c) ? static_cast<char>(c - ('a' - 'A')) : c;
+  }
+
+  // The value of c as a digit in bases up to 36 (0-9, then a-z in either case), or None.
+  [[nodiscard]] constexpr auto digit_value(char c) -> Option<u8>
+  {
+    if (is_digit(c))
+      return static_cast<u8>(c - '0');
+    if (is_alpha(c))
+      return static_cast<u8>(to_lower(c) - 'a' + 10);
+    return containers::nullopt;
+  }
+
+  // Orders a and b like a byte-wise compare of their lower-case forms: negative, zero or positive.
+  [[nodiscard]] constexpr auto compare_ignore_case(StringView a, StringView b) -> int
+  {
+    const usize n = a.size() < b.size() ? a.size() : b.size();
+    for (usize i = 0; i < n; ++i)
+    {
+      const auto x = static_cast<unsigned char>(to_lower(a[i]));
+      const auto y = static_cast<unsigned char>(to_lower(b[i]));
+      if (x != y)
+        return x < y ? -1 : 1;
+    }
+    if (a.size() == b.size())
+      return 0;
+    return a.size() < b.size() ? -1 : 1;
+  }
+
+  [[nodiscard]] constexpr auto equal_ignore_case(StringView a, StringView b) -> bool
+  {
+    return a.size() == b.size() && compare_ignore_case(a, b) == 0;
+  }
+
+  [[nodiscard]] constexpr auto starts_with_ignore_case(StringView text, StringView prefix) -> bool
+  {
+    return prefix.size() <= text.size() && compare_ignore_case(StringView(text.data(), prefix.size()), prefix) == 0;
+  }
+
+  [[nodiscard]] constexpr auto ends_with_ignore_case(StringView text, StringView suffix) -> bool
+  {
+    if (suffix.size() > text.size())
+      return false;
+    // SAFETY: suffix.size() <= text.size() was checked above.
+    AU_UNSAFE return compare_ignore_case(StringView(text.data() + text.size() - suffix.size(), suffix.size()),
+                                         suffix) == 0;
+  }
+
+  // Where needle first occurs in text at or after pos, ignoring case, or StringView::npos. An
+  // empty needle is found at pos.
+  [[nodiscard]] constexpr auto find_ignore_case(StringView text, StringView needle, usize pos = 0) -> usize
+  {
+    if (pos > text.size() || needle.size() > text.size() - pos)
+      return StringView::npos;
+    for (usize at = pos; at + needle.size() <= text.size(); ++at)
+    {
+      usize i = 0;
+      while (i < needle.size() && to_lower(text[at + i]) == to_lower(needle[i]))
+        ++i;
+      if (i == needle.size())
+        return at;
+    }
+    return StringView::npos;
+  }
+} // namespace au::ascii
 
 export namespace au
 {

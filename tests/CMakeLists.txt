@@ -5,6 +5,7 @@ set(SRC_FILES
     "cpp/memory/arc.cpp"
     "cpp/memory/heap.cpp"
     "cpp/memory/foreign_thread.cpp"
+    "cpp/memory/secure.cpp"
     "cpp/os/time.cpp"
     "cpp/os/env.cpp"
     "cpp/os/ipc.cpp"
@@ -15,6 +16,8 @@ set(SRC_FILES
 
     "cpp/containers/vec.cpp"
     "cpp/containers/string.cpp"
+    "cpp/containers/string_view.cpp"
+    "cpp/containers/ascii.cpp"
     "cpp/containers/format.cpp"
     "cpp/containers/option.cpp"
     "cpp/containers/hash_base.cpp"

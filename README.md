@@ -136,8 +136,8 @@ Debug builds panic if you clear or destroy an arena while a handle to it is stil
 | Module | Contents |
 | --- | --- |
 | [`auxid.core`](src/ixx/auxid-core.ixx) | `u8` to `u64`, `f32`, `f64`, `usize`, `Result`, `panic`, `Mutex` |
-| [`auxid.memory`](src/ixx/auxid-memory.ixx) | `HeapAllocator`, `ArenaAllocator`, `AllocatorRef`, `StdAllocatorAdapter`, `Box`, `Arc`, `IntrusiveArc` |
-| [`auxid.containers`](src/ixx/auxid-containers.ixx) | Strings, vectors, hash containers, `SlotMap`, `Option`, `Pair`, `Span`, `SpscQueue`, `Error`, `Guid` |
+| [`auxid.memory`](src/ixx/auxid-memory.ixx) | `HeapAllocator`, `ArenaAllocator`, `AllocatorRef`, `StdAllocatorAdapter`, `Box`, `Arc`, `IntrusiveArc`, `constant_time_equal`, `secure_zero` |
+| [`auxid.containers`](src/ixx/auxid-containers.ixx) | Strings, vectors, hash containers, `SlotMap`, `Option`, `Pair`, `Span`, `SpscQueue`, `Error`, `Guid`, `ascii` |
 | [`auxid.thread`](src/ixx/auxid-thread.ixx) | `Thread`, `JThread`, `LockGuard`, `ConditionVariable`, `Logger`, thread setup |
 | [`auxid.fs`](src/ixx/auxid-fs.ixx) | `std::filesystem` calls that return `Result` |
 | [`auxid.time`](src/ixx/auxid-time.ixx) | `monotonic_ns`, `wall_unix_ms`, `sleep_ms` |
