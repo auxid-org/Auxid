@@ -1111,6 +1111,41 @@ private:
   }
 } // namespace au::memory
 
+// Memory operations on secrets (keys, MACs, passwords) that the optimizer must not shortcut.
+export namespace au::memory
+{
+  // Whether two n-byte blocks hold the same bytes, taking the same time wherever they differ,
+  // so the comparison does not leak how much of a secret matched.
+  [[nodiscard]] inline auto constant_time_equal(const void *a, const void *b, usize n) noexcept -> bool
+  {
+    // SAFETY: the caller passes n readable bytes on both sides; volatile keeps every read.
+    AU_UNSAFE const auto *x = static_cast<const volatile u8 *>(a);
+    // SAFETY: as above.
+    AU_UNSAFE const auto *y = static_cast<const volatile u8 *>(b);
+    // Every byte is read and folded in; nothing branches on the data.
+    u8 diff = 0;
+    for (usize i = 0; i < n; ++i)
+    {
+      // SAFETY: i < n.
+      AU_UNSAFE diff = static_cast<u8>(diff | (x[i] ^ y[i]));
+    }
+    return diff == 0;
+  }
+
+  // Fills n bytes with zero even when nothing reads them again, where a plain memset may be
+  // removed as a dead store. Use it to wipe a secret before its memory is released.
+  inline auto secure_zero(void *dst, usize n) noexcept -> void
+  {
+    // SAFETY: the caller passes n writable bytes; volatile stores cannot be dropped.
+    AU_UNSAFE auto *p = static_cast<volatile u8 *>(dst);
+    for (usize i = 0; i < n; ++i)
+    {
+      // SAFETY: i < n.
+      AU_UNSAFE p[i] = 0;
+    }
+  }
+} // namespace au::memory
+
 export namespace au
 {
   using ::au::memory::Arc;
