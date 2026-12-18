@@ -83,7 +83,7 @@
 #  include <stdint.h>
 #  include <string.h>
 
-#  if defined(_MSC_VER) && !defined(__clang__)
+#  if defined(_MSC_VER)
 #    include <intrin.h> // fmt/format.h: _BitScanReverse, _umul128
 #  endif
 
