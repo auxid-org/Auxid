@@ -185,10 +185,6 @@ WebAssembly builds use pthreads by default, so pages that load them must be cros
 
 The library is static unless you pass `-DAuxid_BUILD_SHARED=ON`. CI tests the shared build on Windows only. On Linux the test suite doesn't link against it yet, and WebAssembly doesn't support it.
 
-## Who wrote what
-
-[AI-Human-Map.md](AI-Human-Map.md) records how much of the code in each area of Auxid was written by AI and how much by IASoft engineers. Run `python3 tools/authorship_map.py` when you change the code. CI checks it.
-
 ## Related
 
 [Auxid-Project-Template](https://github.com/IASoft-PVT-LTD/Auxid-Project-Template) is a starting point for new projects, with CMake presets included.
