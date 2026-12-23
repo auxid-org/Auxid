@@ -117,11 +117,12 @@
 
 // AU_UNSAFE marks a block, statement or declaration that does something Rigid C++ rejects: raw pointer
 // arithmetic, pointer casts, C calls, manual memory. A `// SAFETY:` comment right above says why it is sound.
-// Read by auxcc, the Auxid compiler; means nothing to other compilers. clang::suppress, because clang::annotate
-// on a local variable costs optimizations.
+// auxid-validator, which defines __auxid_validator__, treats the marked code as Trusted and takes that comment as
+// the reason, so a mark without one is an error. Means nothing to compilers. clang::suppress, because
+// clang::annotate on a local variable costs optimizations.
 //
 // AU_IMPLICIT marks a constructor or conversion that is implicit on purpose.
-#if defined(__auxcc__)
+#if defined(__auxid_validator__)
 #  define AU_UNSAFE [[clang::suppress("au::unsafe")]]
 #  define AU_IMPLICIT [[clang::suppress("au::implicit")]]
 #else
