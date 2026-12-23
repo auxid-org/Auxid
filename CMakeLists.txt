@@ -49,6 +49,11 @@ if(Auxid_BUILD_SHARED AND EMSCRIPTEN)
         "Auxid_BUILD_SHARED is not supported for Emscripten/WASM targets.")
 endif()
 
+# The C++ standard library's own checks stop the program at an index out of range, or at * on
+# an empty optional, instead of leaving it undefined. Not for libauxid-core, because a failed
+# check may call a function that a freestanding environment does not provide.
+option(AUXID_STDLIB_HARDENING "Build libauxid and its users with libc++ or libstdc++ checks turned on" ON)
+
 # WebAssembly builds use pthreads by default. Pages loading a threaded build must be
 # cross-origin isolated (COOP/COEP headers). Turn this off for single-threaded WASM:
 # Thread::spawn then returns an error instead of starting a thread.

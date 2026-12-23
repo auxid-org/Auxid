@@ -185,6 +185,8 @@ WebAssembly builds use pthreads by default, so pages that load them must be cros
 
 The library is static unless you pass `-DAuxid_BUILD_SHARED=ON`. CI tests the shared build on Windows only. On Linux the test suite doesn't link against it yet, and WebAssembly doesn't support it.
 
+The C++ standard library's own checks are on in `libauxid` and in every target that links it: with libc++ and libstdc++, an index out of range or `*` on an empty `std::optional` stops the program instead of being undefined behavior. Pass `-DAUXID_STDLIB_HARDENING=OFF` to turn them off. `libauxid-core` and Microsoft's library aren't covered.
+
 ## Related
 
 [Auxid-Project-Template](https://github.com/IASoft-PVT-LTD/Auxid-Project-Template) is a starting point for new projects, with CMake presets included.

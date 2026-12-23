@@ -218,6 +218,15 @@ target_sources(libauxid
 
 _auxid_configure_library(libauxid)
 
+# PUBLIC because a module's importers must be compiled the way the module was. Each library
+# ignores the other's macro.
+if(AUXID_STDLIB_HARDENING)
+    target_compile_definitions(libauxid PUBLIC
+        $<$<COMPILE_LANGUAGE:CXX>:_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST>
+        $<$<COMPILE_LANGUAGE:CXX>:_GLIBCXX_ASSERTIONS>
+    )
+endif()
+
 if(CMAKE_DL_LIBS)
     target_link_libraries(libauxid PRIVATE ${CMAKE_DL_LIBS})
 endif()
