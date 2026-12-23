@@ -90,7 +90,8 @@ export namespace au::memory
       return false;
   }
 
-  template<typename T, AllocatorHandle A = HeapAllocator> class StdAllocatorAdapter
+  template<typename T, AllocatorHandle A = HeapAllocator>
+  class AU_SEND("only has its allocator", send) AU_SYNC("const functions only read", sync) StdAllocatorAdapter
   {
 public:
     using value_type = T;
@@ -174,7 +175,7 @@ export namespace au::memory
   //
   // In libauxid-core every call goes to the auxid_heap_* hooks the environment provides
   // (<auxid/freestanding.hpp>), and the foreign-thread guarantee above is the hooks' to give.
-  struct HeapAllocator
+  struct AU_SEND("no members, and any thread may free") AU_SYNC("no members, and any thread may allocate") HeapAllocator
   {
 #if AUXID_FREESTANDING || defined(AUXID_USE_SYSTEM_MALLOC)
     static constexpr usize natural_align = alignof(std::max_align_t);
@@ -692,7 +693,8 @@ private:
 
 export namespace au::memory
 {
-  template<typename T, typename Allocator = HeapAllocator> struct AuxidDeleter
+  template<typename T, typename Allocator = HeapAllocator>
+  struct AU_SEND("only has its allocator", send) AU_SYNC("a shared unique_ptr never calls it", sync) AuxidDeleter
   {
     AUXID_NO_UNIQUE_ADDRESS Allocator m_alloc{};
 
@@ -770,7 +772,11 @@ export namespace au::memory
 
 export namespace au::memory
 {
-  template<typename T, AllocatorHandle Allocator = HeapAllocator> class Arc
+  // Shares one value between owners, also on several threads. The value is const while it is shared, because
+  // another owner could read it at the same time. To change it, put it in a Mutex: Arc<Mutex<T>>.
+  template<typename T, AllocatorHandle Allocator = HeapAllocator>
+  class AU_SEND("the count is atomic, and the value is const while it is shared")
+      AU_SYNC("the count is atomic, and the value is const while it is shared") Arc
   {
 public:
     struct ControlBlock
@@ -816,21 +822,42 @@ public:
       return *this;
     }
 
-    [[nodiscard]] auto get() const noexcept -> T *
+    [[nodiscard]] auto get() const noexcept -> const T *
     {
       // SAFETY: m_block is null or a block this Arc holds a reference to.
       AU_UNSAFE return m_block ? &m_block->storage : nullptr;
     }
 
-    [[nodiscard]] auto operator->() const noexcept -> T *
+    [[nodiscard]] auto operator->() const noexcept -> const T *
     {
-      // SAFETY: the caller must not dereference an empty Arc.
+      if (!m_block)
+        panic_at("Arc: used while empty", __FILE__, __LINE__);
+      // SAFETY: checked, and this Arc holds a reference.
       AU_UNSAFE return &m_block->storage;
     }
 
-    [[nodiscard]] auto operator*() const noexcept -> T &
+    [[nodiscard]] auto operator*() const noexcept -> const T &
     {
-      // SAFETY: the caller must not dereference an empty Arc.
+      if (!m_block)
+        panic_at("Arc: used while empty", __FILE__, __LINE__);
+      // SAFETY: checked, and this Arc holds a reference.
+      AU_UNSAFE return m_block->storage;
+    }
+
+    // True if this is the only owner, so get_mut can be called.
+    [[nodiscard]] auto is_unique() const noexcept -> bool
+    {
+      // SAFETY: m_block is null or a block this Arc holds a reference to. Acquire, to see what the last other
+      // owner did before it let go.
+      AU_UNSAFE return m_block && m_block->refs.load(std::memory_order_acquire) == 1;
+    }
+
+    // The value, to change it. Stops the program if there is another owner.
+    [[nodiscard]] auto get_mut() noexcept -> T &
+    {
+      if (!is_unique())
+        panic_at("Arc::get_mut: empty, or shared with another owner", __FILE__, __LINE__);
+      // SAFETY: nobody else has a reference, and only this Arc could give out a new one.
       AU_UNSAFE return m_block->storage;
     }
 
@@ -947,7 +974,7 @@ private:
     return make_arc_protected<T, HeapAllocator>(HeapAllocator{}, std::forward<Args>(args)...);
   }
 
-  class RefCounted
+  class AU_SEND("the count is atomic") AU_SYNC("the count is atomic") RefCounted
   {
 public:
     constexpr RefCounted() noexcept = default;
@@ -978,6 +1005,13 @@ public:
       return false;
     }
 
+    // Acquire, to see what the last other owner did before it let go.
+    [[nodiscard]] auto arc_is_unique() const noexcept -> bool
+    {
+      // SAFETY: the count is atomic.
+      AU_UNSAFE return m_refs.load(std::memory_order_acquire) == 1;
+    }
+
     [[nodiscard]] auto arc_count() const noexcept -> u32
     {
       // SAFETY: the count is atomic.
@@ -985,10 +1019,14 @@ public:
     }
 
 private:
-    mutable std::atomic<u32> m_refs{0};
+    // SAFETY: made to be changed by threads that share it.
+    AU_UNSAFE mutable std::atomic<u32> m_refs{0};
   };
 
-  template<typename T, AllocatorHandle Allocator = HeapAllocator> class IntrusiveArc
+  // An Arc whose value counts its own owners. Its value is const while it is shared, too.
+  template<typename T, AllocatorHandle Allocator = HeapAllocator>
+  class AU_SEND("the count is atomic, and the value is const while it is shared")
+      AU_SYNC("the count is atomic, and the value is const while it is shared") IntrusiveArc
   {
     static_assert(std::is_base_of_v<RefCounted, T>, "IntrusiveArc<T> requires T : RefCounted");
 
@@ -1039,19 +1077,40 @@ public:
       return *this;
     }
 
-    [[nodiscard]] auto get() const noexcept -> T *
+    [[nodiscard]] auto get() const noexcept -> const T *
     {
       return m_ptr;
     }
 
-    [[nodiscard]] auto operator->() const noexcept -> T *
+    [[nodiscard]] auto operator->() const noexcept -> const T *
     {
-      return m_ptr;
+      if (!m_ptr)
+        panic_at("IntrusiveArc: used while empty", __FILE__, __LINE__);
+      // SAFETY: checked, and this IntrusiveArc holds a reference.
+      AU_UNSAFE return m_ptr;
     }
 
-    [[nodiscard]] auto operator*() const noexcept -> T &
+    [[nodiscard]] auto operator*() const noexcept -> const T &
     {
-      // SAFETY: the caller must not dereference an empty IntrusiveArc.
+      if (!m_ptr)
+        panic_at("IntrusiveArc: used while empty", __FILE__, __LINE__);
+      // SAFETY: checked, and this IntrusiveArc holds a reference.
+      AU_UNSAFE return *m_ptr;
+    }
+
+    // True if this is the only owner, so get_mut can be called.
+    [[nodiscard]] auto is_unique() const noexcept -> bool
+    {
+      // SAFETY: m_ptr is null or an object this IntrusiveArc holds a reference to.
+      AU_UNSAFE return m_ptr && m_ptr->arc_is_unique();
+    }
+
+    // The value, to change it. Stops the program if there is another owner.
+    [[nodiscard]] auto get_mut() noexcept -> T &
+    {
+      if (!is_unique())
+        panic_at("IntrusiveArc::get_mut: empty, or shared with another owner", __FILE__, __LINE__);
+      // SAFETY: nobody else has a reference, and only this IntrusiveArc could give out a new one.
       AU_UNSAFE return *m_ptr;
     }
 

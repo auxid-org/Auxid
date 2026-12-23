@@ -16,7 +16,6 @@ module;
 
 #include <auxid/macros.hpp>
 
-#include <condition_variable>
 #include <auxid/format.hpp>
 #include <mutex>
 #include <tuple>
@@ -50,42 +49,6 @@ public:
 
 private:
     MutexType &m_mutex;
-  };
-
-  class ConditionVariable
-  {
-public:
-    ConditionVariable() noexcept = default;
-    ~ConditionVariable() = default;
-    ConditionVariable(const ConditionVariable &) = delete;
-    auto operator=(const ConditionVariable &) -> ConditionVariable & = delete;
-
-    auto notify_one() noexcept -> void
-    {
-      // SAFETY: safe from any thread.
-      AU_UNSAFE m_cv.notify_one();
-    }
-
-    auto notify_all() noexcept -> void
-    {
-      // SAFETY: safe from any thread.
-      AU_UNSAFE m_cv.notify_all();
-    }
-
-    auto wait(Mutex &mutex) -> void
-    {
-      // SAFETY: the calling thread holds the mutex.
-      AU_UNSAFE m_cv.wait(mutex);
-    }
-
-    template<typename Predicate> auto wait(Mutex &mutex, Predicate stop_waiting) -> void
-    {
-      // SAFETY: the calling thread holds the mutex, also whenever stop_waiting runs.
-      AU_UNSAFE m_cv.wait(mutex, std::move(stop_waiting));
-    }
-
-private:
-    std::condition_variable_any m_cv{};
   };
 
   class AUXID_API Logger
@@ -134,7 +97,7 @@ public:
     }
 
 public:
-    explicit Logger(Mutex &logger_mutex);
+    explicit Logger(RawMutex &logger_mutex);
 
     // Null turns this thread's logging off.
     auto set_log_handler(LogHandler_FuncT handler) -> void
@@ -156,7 +119,7 @@ private:
     auto log_impl(ELevel level, StringView fmt, fmt::format_args args) -> void;
     static auto default_handler(const char *msg, ELevel level) -> void;
 
-    Mutex &m_logger_mutex_ref;
+    RawMutex &m_logger_mutex_ref;
     LogHandler_FuncT m_handler{default_handler};
   };
 } // namespace au
@@ -221,12 +184,17 @@ export namespace au::detail
 
 export namespace au
 {
-  template<bool JoinOnDestroy> class ThreadT
+  template<bool JoinOnDestroy>
+  class AU_SEND("any thread may join another") AU_SYNC("const functions only read the handle") ThreadT
   {
 public:
     using ThreadID = u64;
 
-    template<typename F, typename... Args> static auto create(F &&f, Args &&...args) -> Result<ThreadT>
+    template<typename F, typename... Args>
+    // SAFETY: the thread owns its copies of f and args. Every call is checked: they may go to another thread, and
+    // borrow nothing that could end before it does. Only the thread frees them, or this function if none starts.
+    AU_UNSAFE static auto create(AU_NEEDS_SEND F AU_IN(static) && f, AU_NEEDS_SEND Args AU_IN(static) && ...args)
+        -> Result<ThreadT>
     {
       struct Invoker
       {
@@ -236,16 +204,13 @@ public:
 
       memory::HeapAllocator heap{};
       void *mem = heap.alloc(sizeof(Invoker), alignof(Invoker));
-      // SAFETY: mem is fresh and has the size and alignment of Invoker.
-      AU_UNSAFE Invoker *invoker = au::construct_at(
-          static_cast<Invoker *>(mem), Invoker{std::forward<F>(f), std::make_tuple(std::forward<Args>(args)...)});
+      Invoker *invoker = au::construct_at(static_cast<Invoker *>(mem),
+                                          Invoker{std::forward<F>(f), std::make_tuple(std::forward<Args>(args)...)});
 
       const auto entry = +[](void *raw) {
         auxid::WorkerThreadGuard _guard;
-        // SAFETY: raw is the Invoker create() made; spawning handed it to this thread alone.
-        AU_UNSAFE auto *inv = static_cast<Invoker *>(raw);
-        // SAFETY: inv stays alive until destroy_at below.
-        AU_UNSAFE std::apply(std::move(inv->func), std::move(inv->tup));
+        auto *inv = static_cast<Invoker *>(raw);
+        std::apply(std::move(inv->func), std::move(inv->tup));
         au::destroy_at(inv);
         memory::HeapAllocator::free(inv, sizeof(Invoker), alignof(Invoker));
       };

@@ -37,11 +37,7 @@ namespace au::proc::detail
 {
   // POSIX: the children of a LifetimeGroup that were not reaped yet. Reaping and killing both hold the lock, so
   // a pid is never signalled after the OS could have given it to another process.
-  struct Children
-  {
-    Mutex mutex{};
-    Vec<u64> pids{};
-  };
+  using Children = Mutex<Vec<u64>>;
 } // namespace au::proc::detail
 
 export namespace au::proc
@@ -65,7 +61,7 @@ export namespace au::proc
   struct SpawnOptions;
   [[nodiscard]] AUXID_API auto spawn(const filesystem::Path &exe, SpawnOptions opts) -> Result<Process>;
 
-  class AUXID_API LifetimeGroup
+  class AUXID_API AU_SEND("the handle works on any thread") LifetimeGroup
   {
 public:
     LifetimeGroup() noexcept = default;
@@ -119,7 +115,7 @@ private:
     LifetimeGroup *lifetime = nullptr; // enroll atomically at spawn
   };
 
-  class AUXID_API Process
+  class AUXID_API AU_SEND("the handle works on any thread") Process
   {
 public:
     Process() noexcept = default;

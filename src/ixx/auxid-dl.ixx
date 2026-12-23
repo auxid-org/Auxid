@@ -32,7 +32,7 @@ import auxid.containers;
 
 export namespace au::dl
 {
-  class AUXID_API Library
+  class AUXID_API AU_SEND("the handle works on any thread") Library
   {
 public:
     Library() noexcept = default;

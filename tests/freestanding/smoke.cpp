@@ -231,7 +231,7 @@ namespace
     check(*copy == 7);
 
     auto node = make_intrusive_arc<Node>();
-    node->value = 3;
+    node.get_mut().value = 3;
     auto other = node;
     check(other->value == 3);
 

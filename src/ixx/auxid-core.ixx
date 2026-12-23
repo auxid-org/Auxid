@@ -38,9 +38,12 @@ module;
 #  include <auxid/freestanding.hpp>
 #  include <string.h>
 #else
+#  include <atomic>
+#  include <condition_variable>
 #  include <cstdlib>
 #  include <cstring>
 #  include <mutex>
+#  include <thread>
 #endif
 
 #if defined(__cpp_lib_expected)
@@ -270,7 +273,8 @@ export namespace au::detail
 
 export namespace au
 {
-  template<typename T, typename E> class [[nodiscard]] ResultT
+  template<typename T, typename E>
+  class [[nodiscard]] AU_SEND("owns its value", send) AU_SYNC("const functions only read", sync) ResultT
   {
     union {
       T m_val;
@@ -527,7 +531,8 @@ public:
     }
   };
 
-  template<typename E> class [[nodiscard]] ResultT<void, E>
+  template<typename E>
+  class [[nodiscard]] AU_SEND("owns its value", send) AU_SYNC("const functions only read", sync) ResultT<void, E>
   {
     union {
       E m_err;
@@ -750,40 +755,188 @@ export namespace au
 #if !AUXID_FREESTANDING
 export namespace au
 {
-  class Mutex
+  // A lock on its own. Prefer Mutex<T>, which only gives out what it protects while it is locked. Locking it twice
+  // on one thread, or unlocking it on a thread that does not hold it, stops the program.
+  class AU_SEND("made to be used by several threads") AU_SYNC("made to be used by several threads") RawMutex
   {
 public:
-    Mutex() noexcept = default;
-    ~Mutex() = default;
-    Mutex(const Mutex &) = delete;
-    auto operator=(const Mutex &) -> Mutex & = delete;
+    RawMutex() noexcept = default;
+    ~RawMutex() = default;
+    RawMutex(const RawMutex &) = delete;
+    auto operator=(const RawMutex &) -> RawMutex & = delete;
 
     auto lock() -> void
     {
-      // SAFETY: as for std::mutex, the calling thread does not hold it yet.
+      if (is_mine())
+        panic("RawMutex::lock: this thread already holds it");
+      // SAFETY: the calling thread does not hold it.
       AU_UNSAFE m_handle.lock();
+      m_owner.store(std::this_thread::get_id(), std::memory_order_relaxed);
     }
 
     auto unlock() -> void
     {
-      // SAFETY: as for std::mutex, the calling thread holds it.
+      if (!is_mine())
+        panic("RawMutex::unlock: this thread does not hold it");
+      m_owner.store(std::thread::id{}, std::memory_order_relaxed);
+      // SAFETY: the calling thread holds it.
       AU_UNSAFE m_handle.unlock();
     }
 
     [[nodiscard]] auto try_lock() -> bool
     {
-      // SAFETY: as for std::mutex, the calling thread does not hold it yet.
-      AU_UNSAFE return m_handle.try_lock();
-    }
-
-    // SAFETY: only lends the mutex; the caller keeps to std::mutex's rules.
-    AU_UNSAFE auto native_handle() noexcept -> std::mutex &
-    {
-      return m_handle;
+      // SAFETY: the calling thread does not hold it.
+      AU_UNSAFE if (is_mine() || !m_handle.try_lock()) return false;
+      m_owner.store(std::this_thread::get_id(), std::memory_order_relaxed);
+      return true;
     }
 
 private:
+    // Relaxed is enough: only the calling thread ever stores its own id, so it always sees whether it did.
+    [[nodiscard]] auto is_mine() const -> bool
+    {
+      return m_owner.load(std::memory_order_relaxed) == std::this_thread::get_id();
+    }
+
     std::mutex m_handle{};
+    std::atomic<std::thread::id> m_owner{};
+  };
+
+  template<typename T> class Mutex;
+
+  // The value of a locked Mutex. Unlocks it at the end of its scope, on the thread that locked it.
+  template<typename T> class [[nodiscard]] AU_LIFETIME(mutex) MutexGuard
+  {
+public:
+    MutexGuard(const MutexGuard &) = delete;
+    auto operator=(const MutexGuard &) -> MutexGuard & = delete;
+
+    ~MutexGuard()
+    {
+      // SAFETY: locked by Mutex::lock, and the mutex outlives its guard.
+      AU_UNSAFE m_mutex.m_lock.unlock();
+    }
+
+    [[nodiscard]] auto operator*() -> T &
+    {
+      // SAFETY: while this guard exists, no other thread reaches the value.
+      AU_UNSAFE return m_mutex.m_value;
+    }
+
+    [[nodiscard]] auto operator*() const -> const T &
+    {
+      return m_mutex.m_value;
+    }
+
+    [[nodiscard]] auto operator->() -> T *
+    {
+      // SAFETY: as for operator*.
+      AU_UNSAFE return &m_mutex.m_value;
+    }
+
+    [[nodiscard]] auto operator->() const -> const T *
+    {
+      // SAFETY: as for operator*.
+      AU_UNSAFE return &m_mutex.m_value;
+    }
+
+private:
+    friend class Mutex<T>;
+    friend class ConditionVariable;
+
+    explicit MutexGuard(const Mutex<T> &AU_IN(mutex) mutex) : m_mutex(mutex)
+    {
+    }
+
+    const Mutex<T> &AU_IN(mutex) m_mutex;
+  };
+
+  // A value that only one thread at a time can use:
+  //   Mutex<Vec<int>> numbers;
+  //   numbers.lock()->push_back(1);
+  // lock() is const, so threads can share one through an Arc<Mutex<T>>.
+  template<typename T>
+  class AU_SEND("owns its value", send) AU_SYNC("the lock gives the value to one thread at a time", send) Mutex
+  {
+public:
+    Mutex()
+      requires std::is_default_constructible_v<T>
+    = default;
+
+    explicit Mutex(T value) : m_value(std::move(value))
+    {
+    }
+
+    ~Mutex() = default;
+    Mutex(const Mutex &) = delete;
+    auto operator=(const Mutex &) -> Mutex & = delete;
+
+    [[nodiscard]] auto lock() const -> MutexGuard<T>
+    {
+      // SAFETY: the lock is made to be changed by threads that share it.
+      AU_UNSAFE m_lock.lock();
+      return MutexGuard<T>(*this);
+    }
+
+private:
+    friend class MutexGuard<T>;
+    friend class ConditionVariable;
+
+    // SAFETY: made to be changed by threads that share it.
+    AU_UNSAFE mutable RawMutex m_lock{};
+    // SAFETY: only reached through a MutexGuard, so by the thread that holds m_lock.
+    AU_UNSAFE mutable T m_value{};
+  };
+
+  class AU_SEND("made to be used by several threads") AU_SYNC("made to be used by several threads") ConditionVariable
+  {
+public:
+    ConditionVariable() noexcept = default;
+    ~ConditionVariable() = default;
+    ConditionVariable(const ConditionVariable &) = delete;
+    auto operator=(const ConditionVariable &) -> ConditionVariable & = delete;
+
+    auto notify_one() const noexcept -> void
+    {
+      // SAFETY: safe from any thread.
+      AU_UNSAFE m_cv.notify_one();
+    }
+
+    auto notify_all() const noexcept -> void
+    {
+      // SAFETY: safe from any thread.
+      AU_UNSAFE m_cv.notify_all();
+    }
+
+    auto wait(RawMutex &mutex) const -> void
+    {
+      // SAFETY: stops the program if the calling thread does not hold the mutex.
+      AU_UNSAFE m_cv.wait(mutex);
+    }
+
+    template<typename Predicate> auto wait(RawMutex &mutex, Predicate stop_waiting) const -> void
+    {
+      while (!stop_waiting())
+        wait(mutex);
+    }
+
+    // Lets other threads have the value until one of them notifies. May also return early.
+    template<typename T> auto wait(MutexGuard<T> &guard) const -> void
+    {
+      // SAFETY: the guard shows that the calling thread holds the mutex, and it does again when this returns.
+      AU_UNSAFE m_cv.wait(guard.m_mutex.m_lock);
+    }
+
+    // The same, until stop_waiting says so about the value.
+    template<typename T, typename Predicate> auto wait(MutexGuard<T> &guard, Predicate stop_waiting) const -> void
+    {
+      while (!stop_waiting(std::as_const(*guard)))
+        wait(guard);
+    }
+
+private:
+    // SAFETY: made to be changed by threads that share it.
+    AU_UNSAFE mutable std::condition_variable_any m_cv{};
   };
 } // namespace au
 #endif

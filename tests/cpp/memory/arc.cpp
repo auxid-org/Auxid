@@ -68,8 +68,25 @@ namespace
 
     auto declare_tests() -> void override
     {
+      add_test("get_mut_needs_one_owner", [this] { return get_mut_needs_one_owner(); });
       add_test("assign_from_owned_block", [this] { return assign_from_owned_block(); });
       add_test("intrusive_assign_from_owned_block", [this] { return intrusive_assign_from_owned_block(); });
+    }
+
+    auto get_mut_needs_one_owner() -> bool
+    {
+      auto value = make_arc<i32>(1);
+      value.get_mut() = 2;
+      if (!check_eq(*value, 2, "the only owner can change the value"))
+        return false;
+      {
+        const auto other = value;
+        static_assert(std::is_same_v<decltype(*value), const i32 &>);
+        static_assert(std::is_same_v<decltype(value.get()), const i32 *>);
+        if (!check_not(value.is_unique(), "not alone") || !check_eq(*other, 2, "both see the change"))
+          return false;
+      }
+      return check(value.is_unique(), "alone again") && check_not(Arc<i32>{}.is_unique(), "an empty Arc owns nothing");
     }
 
     auto assign_from_owned_block() -> bool
@@ -82,7 +99,7 @@ namespace
           !check_eq(head.use_count(), 1u, "single owner after copy assignment"))
         return false;
 
-      head = std::move(head->next);
+      head = std::move(head.get_mut().next);
       if (!check_eq(head->value, 3, "move assignment advances") || !check_eq(g_destroyed, 2, "two nodes released") ||
           !check_eq(head.use_count(), 1u, "single owner after move assignment"))
         return false;

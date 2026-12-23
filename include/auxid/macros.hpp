@@ -104,14 +104,30 @@
 //
 // AU_IN(a) names what a reference, pointer or view borrows from: `const T &AU_IN(v) v` with the result
 // `const T &AU_IN(v)` says that the result borrows from v. AU_IN(static) is valid for the whole program.
+// AU_LIFETIME(a) on a class says that it holds borrows with lifetime a.
+//
+// AU_SEND("reason") on a class says that a value may go to another thread, and AU_SYNC("reason") that several
+// threads may use one const value at the same time. Only classes with trusted code inside need them. For a class
+// template, the type arguments must be both, or only what comes after the reason: send, sync or any.
+// AU_NEEDS_SEND and AU_NEEDS_SYNC mark the parameter of a function that hands it to other threads.
 #if defined(__auxid_validator__)
 #  define AU_UNSAFE [[clang::suppress("au::unsafe")]]
 #  define AU_IMPLICIT [[clang::suppress("au::implicit")]]
 #  define AU_IN(a) [[clang::annotate_type("au::in", #a)]]
+#  define AU_LIFETIME(a) [[clang::annotate("au::lifetime:" #a)]]
+#  define AU_SEND(reason, ...) [[clang::annotate("au::send", reason, #__VA_ARGS__)]]
+#  define AU_SYNC(reason, ...) [[clang::annotate("au::sync", reason, #__VA_ARGS__)]]
+#  define AU_NEEDS_SEND [[clang::annotate("au::needs_send")]]
+#  define AU_NEEDS_SYNC [[clang::annotate("au::needs_sync")]]
 #else
 #  define AU_UNSAFE
 #  define AU_IMPLICIT
 #  define AU_IN(a)
+#  define AU_LIFETIME(a)
+#  define AU_SEND(...)
+#  define AU_SYNC(...)
+#  define AU_NEEDS_SEND
+#  define AU_NEEDS_SYNC
 #endif
 
 #if defined(_MSC_VER)

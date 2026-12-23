@@ -264,7 +264,7 @@ namespace au
 
 export namespace au
 {
-  struct StringView
+  struct AU_SEND("reads characters that nobody changes") AU_SYNC("reads characters that nobody changes") StringView
   {
     static constexpr usize npos = static_cast<usize>(-1);
 
@@ -498,7 +498,7 @@ export namespace au
 {
 
   // StringView::split's result: a forward range of StringView, ending at std::default_sentinel.
-  class SplitView
+  class AU_SEND("reads characters that nobody changes") AU_SYNC("reads characters that nobody changes") SplitView
   {
 public:
     class Iterator
@@ -646,7 +646,8 @@ namespace au::detail
 
 export namespace au::containers
 {
-  template<memory::AllocatorHandle A = memory::HeapAllocator> struct BasicString
+  template<memory::AllocatorHandle A = memory::HeapAllocator>
+  struct AU_SEND("owns its characters", send) AU_SYNC("const functions only read", sync) BasicString
   {
     static constexpr usize npos = StringView::npos;
 
@@ -1432,7 +1433,8 @@ export namespace au::containers
 
   inline constexpr NullOptType nullopt{0};
 
-  template<typename T> class [[nodiscard]] Option
+  template<typename T>
+  class [[nodiscard]] AU_SEND("owns its value", send) AU_SYNC("const functions only read", sync) Option
   {
     static_assert(!std::is_reference_v<T>, "Option<T&> is not allowed. Use Option<T*>.");
 
@@ -1869,7 +1871,7 @@ export namespace au
     App, // product-defined codes
   };
 
-  class AUXID_API Error
+  class AUXID_API AU_SEND("owns its text") AU_SYNC("const functions only read") Error
   {
 public:
     ErrorDomain domain = ErrorDomain::Generic;
@@ -2006,7 +2008,7 @@ export namespace au::containers
 {
   template<typename T, typename IndexT, typename AllocatorT = memory::HeapAllocator>
     requires memory::AllocatorHandle<AllocatorT>
-  class CompactVecBase
+  class AU_SEND("owns its elements", send) AU_SYNC("const functions only read", sync) CompactVecBase
   {
 public:
     using value_type = T;
@@ -3154,7 +3156,7 @@ export namespace au::containers
   template<class Entry, class Key, class KeyOf, class Hasher = Hash<Key>, class KeyEq = EqualTo<Key>,
            class AllocatorT = memory::HeapAllocator>
     requires memory::AllocatorHandle<AllocatorT>
-  class HashTable
+  class AU_SEND("owns its elements", send) AU_SYNC("const functions only read", sync) HashTable
   {
 public:
     using entry_type = Entry;
@@ -3787,7 +3789,7 @@ export namespace au::containers
   template<typename K, typename V, typename Hasher = Hash<K>, typename KeyEq = EqualTo<K>,
            typename AllocatorT = memory::HeapAllocator>
     requires memory::AllocatorHandle<AllocatorT>
-  class HashMap
+  class AU_SEND("owns its elements", send) AU_SYNC("const functions only read", sync) HashMap
   {
 public:
     using value_type = Pair<K, V>;
@@ -4008,7 +4010,7 @@ public:
   template<typename K, typename Hasher = Hash<K>, typename KeyEq = EqualTo<K>,
            typename AllocatorT = memory::HeapAllocator>
     requires memory::AllocatorHandle<AllocatorT>
-  class HashSet
+  class AU_SEND("owns its elements", send) AU_SYNC("const functions only read", sync) HashSet
   {
 public:
     using value_type = K;
@@ -4199,7 +4201,7 @@ export namespace au::containers
 {
   template<typename T, memory::AllocatorHandle AllocatorT = memory::HeapAllocator>
     requires memory::AllocatorHandle<AllocatorT>
-  class SlotMap
+  class AU_SEND("owns its elements", send) AU_SYNC("const functions only read", sync) SlotMap
   {
 public:
     struct Key
@@ -4427,7 +4429,7 @@ export namespace au::containers
 {
   template<typename T, usize Capacity>
     requires((Capacity != 0) && ((Capacity & (Capacity - 1)) == 0))
-  class SpscQueue
+  class AU_SEND("owns its elements", send) SpscQueue
   {
 public:
     SpscQueue() = default;

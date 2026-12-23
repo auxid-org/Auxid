@@ -25,8 +25,11 @@ namespace
 
     auto declare_tests() -> void override
     {
+      add_test("lock_guard_and_try_lock", [this] { return lock_guard_and_try_lock(); });
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
       add_test("thread_execution", [this] { return thread_execution(); });
+      add_test("mutex_keeps_threads_apart", [this] { return mutex_keeps_threads_apart(); });
+      add_test("condition_variable_waits_for_value", [this] { return condition_variable_waits_for_value(); });
 #else
       // Single-threaded WASM (AUXID_WASM_THREADS=OFF).
       add_test("thread_create_fails_without_threads", [this] { return thread_create_fails_without_threads(); });
@@ -43,13 +46,9 @@ namespace
 
     auto thread_execution() -> bool
     {
-      Mutex mtx;
-      i32 shared_counter = 0;
+      const auto shared = make_arc<Mutex<i32>>(0);
 
-      auto thread_res = Thread::create([&mtx, &shared_counter]() {
-        LockGuard<Mutex> lock(mtx);
-        shared_counter = 42;
-      });
+      auto thread_res = Thread::create([shared]() -> void { *shared->lock() = 42; });
       if (!check(thread_res.is_ok(), "Thread::create returns Ok"))
         return false;
 
@@ -61,8 +60,58 @@ namespace
       if (!check_not(t.joinable(), "thread is not joinable after join"))
         return false;
 
-      LockGuard<Mutex> lock(mtx);
-      return check_eq(shared_counter, 42, "shared_counter == 42");
+      return check_eq(*shared->lock(), 42, "the thread changed the shared value");
+    }
+
+    auto mutex_keeps_threads_apart() -> bool
+    {
+      const auto numbers = make_arc<Mutex<Vec<i32>>>();
+      {
+        const auto work = [numbers]() -> void {
+          for (i32 i = 0; i < 1000; ++i)
+            numbers->lock()->push_back(i);
+        };
+        auto a = JThread::create(work);
+        auto b = JThread::create(work);
+        if (!check(a.is_ok() && b.is_ok(), "threads start"))
+          return false;
+      }
+      return check_eq(numbers->lock()->size(), 2000u, "no element was lost") &&
+             check(numbers.is_unique(), "the threads let go of the value");
+    }
+
+    auto condition_variable_waits_for_value() -> bool
+    {
+      struct Shared
+      {
+        Mutex<i32> value{0};
+        ConditionVariable changed{};
+      };
+
+      const auto shared = make_arc<Shared>();
+      auto thread = JThread::create([shared]() -> void {
+        *shared->value.lock() = 7;
+        shared->changed.notify_all();
+      });
+      if (!check(thread.is_ok(), "thread starts"))
+        return false;
+      auto value = shared->value.lock();
+      shared->changed.wait(value, [](const i32 &v) -> bool { return v == 7; });
+      return check_eq(*value, 7, "the value is there after waiting");
+    }
+
+    auto lock_guard_and_try_lock() -> bool
+    {
+      RawMutex mutex;
+      {
+        const LockGuard<RawMutex> lock(mutex);
+        if (!check_not(mutex.try_lock(), "a thread cannot lock it twice"))
+          return false;
+      }
+      if (!check(mutex.try_lock(), "free after the guard"))
+        return false;
+      mutex.unlock();
+      return true;
     }
   };
 

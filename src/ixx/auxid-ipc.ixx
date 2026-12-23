@@ -36,7 +36,7 @@ export namespace au::ipc
 {
   inline constexpr i64 K_INVALID_IPC_HANDLE = -1;
 
-  class AUXID_API PipeReader
+  class AUXID_API AU_SEND("the handle works on any thread") PipeReader
   {
 public:
     PipeReader() noexcept = default;
@@ -92,7 +92,7 @@ private:
     i64 m_native = K_INVALID_IPC_HANDLE;
   };
 
-  class AUXID_API PipeWriter
+  class AUXID_API AU_SEND("the handle works on any thread") PipeWriter
   {
 public:
     PipeWriter() noexcept = default;
@@ -162,7 +162,7 @@ private:
 
   // Bidirectional local byte-stream channel: named pipe (Windows) / unix
   // domain socket (POSIX). Owner-only permissions per the contract.
-  class AUXID_API Channel
+  class AUXID_API AU_SEND("the handle works on any thread") Channel
   {
 public:
     Channel() noexcept = default;
@@ -219,7 +219,7 @@ private:
     i64 m_native = K_INVALID_IPC_HANDLE;
   };
 
-  class AUXID_API ChannelListener
+  class AUXID_API AU_SEND("the handle works on any thread") ChannelListener
   {
 public:
     ChannelListener() noexcept = default;

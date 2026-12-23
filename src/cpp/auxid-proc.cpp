@@ -573,19 +573,17 @@ namespace au::proc
           return -1;
       }
 
-      // SAFETY: not empty, and only used under its mutex.
-      AU_UNSAFE detail::Children &children = *group.get();
-      LockGuard<Mutex> lock(children.mutex);
+      auto pids = group->lock();
       // SAFETY: writes one int into status.
       AU_UNSAFE const pid_t reaped = ::waitpid(pid, &status, WNOHANG);
       if (reaped == pid)
       {
-        for (usize i = 0; i < children.pids.size(); i++)
+        for (usize i = 0; i < pids->size(); i++)
         {
-          if (children.pids[i] != static_cast<u64>(pid))
+          if ((*pids)[i] != static_cast<u64>(pid))
             continue;
-          children.pids[i] = children.pids.back();
-          children.pids.pop_back();
+          (*pids)[i] = pids->back();
+          pids->pop_back();
           break;
         }
       }
@@ -602,15 +600,13 @@ namespace au::proc
   {
     if (m_children)
     {
-      // SAFETY: not empty, and only used under its mutex.
-      AU_UNSAFE detail::Children &children = *m_children.get();
-      LockGuard<Mutex> lock(children.mutex);
-      for (const u64 pid : children.pids)
+      auto pids = m_children->lock();
+      for (const u64 pid : *pids)
       {
         // SAFETY: reap() takes a pid out before it can be reused, so each one is still a child of this process.
         AU_UNSAFE ::kill(static_cast<pid_t>(pid), SIGKILL); // best effort
       }
-      children.pids.clear();
+      pids->clear();
     }
     m_native = -1;
   }
@@ -712,12 +708,7 @@ namespace au::proc
     }
 
     if (group)
-    {
-      // SAFETY: not empty, and only used under its mutex.
-      AU_UNSAFE detail::Children &children = *group.get();
-      LockGuard<Mutex> lock(children.mutex);
-      children.pids.push_back(static_cast<u64>(pid));
-    }
+      group->lock()->push_back(static_cast<u64>(pid));
 
     Process process;
     process.m_process = static_cast<i64>(pid);

@@ -208,10 +208,10 @@ namespace au::auxid
 #if !defined(AUXID_USE_SYSTEM_MALLOC)
     RpmallocLifetime rpmalloc_lifetime{};
 #endif
-    Mutex logger_mutex{};
+    RawMutex logger_mutex{};
     // Guards main_thread_id and thread_data: worker guards run on their own
     // threads, so the registry is touched concurrently.
-    Mutex registry_mutex{};
+    RawMutex registry_mutex{};
     Thread::ThreadID main_thread_id{};
     HashMap<Thread::ThreadID, ThreadData> thread_data{};
   };
@@ -224,7 +224,7 @@ namespace au::auxid
   }
 
   // Keeps the logger an earlier guard with this thread ID left behind, because references to it may still exist.
-  static auto start_logger(ThreadData &data, Mutex &logger_mutex) -> void
+  static auto start_logger(ThreadData &data, RawMutex &logger_mutex) -> void
   {
     if (data.logger)
       data.logger->reset_log_handler();
@@ -237,7 +237,7 @@ namespace au::auxid
     auto &state = get_state();
     const auto thread_id = Thread::get_calling_thread_id();
 
-    LockGuard<Mutex> lock(state.registry_mutex);
+    LockGuard<RawMutex> lock(state.registry_mutex);
     auto &data = state.thread_data[thread_id];
     data.init_counter++;
     if (data.init_counter > 1)
@@ -252,7 +252,7 @@ namespace au::auxid
     auto &state = get_state();
     const auto thread_id = Thread::get_calling_thread_id();
 
-    LockGuard<Mutex> lock(state.registry_mutex);
+    LockGuard<RawMutex> lock(state.registry_mutex);
     auto &data = state.thread_data[thread_id];
     data.init_counter--;
   }
@@ -269,7 +269,7 @@ namespace au::auxid
     auto &state = get_state();
     const auto thread_id = Thread::get_calling_thread_id();
 
-    LockGuard<Mutex> lock(state.registry_mutex);
+    LockGuard<RawMutex> lock(state.registry_mutex);
     auto &data = state.thread_data[thread_id];
     data.init_counter++;
     if (data.init_counter > 1)
@@ -284,7 +284,7 @@ namespace au::auxid
     const auto thread_id = Thread::get_calling_thread_id();
 
     {
-      LockGuard<Mutex> lock(state.registry_mutex);
+      LockGuard<RawMutex> lock(state.registry_mutex);
       auto &data = state.thread_data[thread_id];
       data.init_counter--;
       if (data.init_counter > 0)
@@ -300,14 +300,14 @@ namespace au::auxid
   AUXID_API auto is_main_thread() -> bool
   {
     auto &state = get_state();
-    LockGuard<Mutex> lock(state.registry_mutex);
+    LockGuard<RawMutex> lock(state.registry_mutex);
     return state.main_thread_id == Thread::get_calling_thread_id();
   }
 
   AUXID_API auto is_thread_initialized() -> bool
   {
     auto &state = get_state();
-    LockGuard<Mutex> lock(state.registry_mutex);
+    LockGuard<RawMutex> lock(state.registry_mutex);
     const auto *data = state.thread_data.find(Thread::get_calling_thread_id());
     // SAFETY: find returns null or an entry that stays put while the registry is locked.
     AU_UNSAFE return data != nullptr && data->init_counter > 0;
@@ -318,7 +318,7 @@ namespace au::auxid
   AU_UNSAFE AUXID_API auto get_thread_logger() -> Logger &AU_IN(static)
   {
     auto &state = get_state();
-    LockGuard<Mutex> lock(state.registry_mutex);
+    LockGuard<RawMutex> lock(state.registry_mutex);
     auto *data = state.thread_data.find(Thread::get_calling_thread_id());
     if (data == nullptr || data->init_counter <= 0 || !data->logger)
       panic("get_thread_logger() on a thread with no guard (foreign threads have no logger)");
@@ -336,7 +336,7 @@ namespace au
 #define CC_MAGENTA "\033[35m"
 #define CC_CYAN "\033[36m"
 
-  AUXID_API Logger::Logger(Mutex &logger_mutex) : m_logger_mutex_ref(logger_mutex)
+  AUXID_API Logger::Logger(RawMutex &logger_mutex) : m_logger_mutex_ref(logger_mutex)
   {
   }
 
@@ -347,7 +347,7 @@ namespace au
     if (handler == nullptr)
       return;
     // SAFETY: the mutex is part of the program-wide state. Holding it keeps lines of other threads apart.
-    AU_UNSAFE LockGuard<Mutex> lock(m_logger_mutex_ref);
+    AU_UNSAFE LockGuard<RawMutex> lock(m_logger_mutex_ref);
     handler(msg.c_str(), level);
   }
 

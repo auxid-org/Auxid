@@ -101,6 +101,15 @@ The `<new>` and `<vector>` includes are for GCC, which needs them next to the im
 
 **Errors.** Functions that can fail return `Result<T>`. Bugs call `panic()`, which prints the location and aborts. `Result` converts to and from `std::expected` when your standard library has it (C++23).
 
+**Threads.** An `Arc<T>` only gives `const` access, because another owner could be reading at the same time. To share something that changes, put it in a `Mutex<T>`, which gives out its value only while it is locked:
+
+```cpp
+const auto names = make_arc<Mutex<Vec<String>>>();
+auto thread = AU_TRY(Thread::create([names]() -> void { names->lock()->push_back(String("Ada")); }));
+```
+
+`get_mut()` changes the value of an `Arc` that has no other owner. `RawMutex` is a lock without a value, for `LockGuard`.
+
 **Memory.** The default heap is [rpmalloc](https://github.com/mjansson/rpmalloc), and it works from any thread, including ones Auxid didn't create. Call it directly as `HeapAllocator::alloc(n)` and `HeapAllocator::free(p)`. A block allocated with a larger alignment goes back through `free(p, size, align)`. `ArenaAllocator` hands out memory from a buffer you own. `Box`, `Arc` and `IntrusiveArc` are the smart pointers.
 
 **Containers.** `HashMap` and `HashSet` use SwissTable-style probing, with SSE2, NEON and WASM SIMD paths. `String` keeps short text inline. `CompactVec` and `TinyVec` use 32-bit and 16-bit sizes. There are also `SlotMap`, `Option` and a lock-free single-producer queue, `SpscQueue`. The iterators work with standard algorithms, so `std::ranges::sort` on a `Vec<i32>` or a `String` does what you'd expect.
@@ -135,10 +144,10 @@ Debug builds panic if you clear or destroy an arena while a handle to it is stil
 
 | Module | Contents |
 | --- | --- |
-| [`auxid.core`](src/ixx/auxid-core.ixx) | `u8` to `u64`, `f32`, `f64`, `usize`, `Result`, `panic`, `Mutex` |
+| [`auxid.core`](src/ixx/auxid-core.ixx) | `u8` to `u64`, `f32`, `f64`, `usize`, `Result`, `panic`, `Mutex`, `RawMutex`, `ConditionVariable` |
 | [`auxid.memory`](src/ixx/auxid-memory.ixx) | `HeapAllocator`, `ArenaAllocator`, `AllocatorRef`, `StdAllocatorAdapter`, `Box`, `Arc`, `IntrusiveArc`, `constant_time_equal`, `secure_zero` |
 | [`auxid.containers`](src/ixx/auxid-containers.ixx) | Strings, vectors, hash containers, `SlotMap`, `Option`, `Pair`, `Span`, `SpscQueue`, `Error`, `Guid`, `ascii` |
-| [`auxid.thread`](src/ixx/auxid-thread.ixx) | `Thread`, `JThread`, `LockGuard`, `ConditionVariable`, `Logger`, thread setup |
+| [`auxid.thread`](src/ixx/auxid-thread.ixx) | `Thread`, `JThread`, `LockGuard`, `Logger`, thread setup |
 | [`auxid.fs`](src/ixx/auxid-fs.ixx) | `std::filesystem` calls that return `Result` |
 | [`auxid.time`](src/ixx/auxid-time.ixx) | `monotonic_ns`, `wall_unix_ms`, `sleep_ms` |
 | [`auxid.env`](src/ixx/auxid-env.ixx) | Environment variables, `executable_path`, standard directories |

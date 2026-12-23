@@ -34,7 +34,7 @@ using namespace au;
 
 | | In `libauxid-core` | Only in `libauxid` |
 | --- | --- | --- |
-| `auxid.core` | `Result`, `fail`, `panic`, integer types, `construct_at`, `Version`, `build::*` | `Mutex`, `detail::write_stdout`/`write_stderr` |
+| `auxid.core` | `Result`, `fail`, `panic`, integer types, `construct_at`, `Version`, `build::*` | `Mutex`, `RawMutex`, `ConditionVariable`, `detail::write_stdout`/`write_stderr` |
 | `auxid.memory` | `HeapAllocator` (on the hooks below), `ArenaAllocator`, `AllocatorRef`, `StdAllocatorAdapter`, `Box`, `Arc`, `IntrusiveArc` | rpmalloc |
 | `auxid.containers` | `String`/`BasicString`, `String::format`, `fail(fmt, args...)`, `StringView`, `Option`, `Vec` (a `CompactVec`, see below), `CompactVec`, `TinyVec`, `HashMap`, `HashSet`, `SlotMap`, `SpscQueue`, `Span`, `Pair`, `Error` | `Error::os_last` |
 | Other modules | | `auxid.thread`, `fs`, `time`, `env`, `ipc`, `proc`, `dl`, `test` |
