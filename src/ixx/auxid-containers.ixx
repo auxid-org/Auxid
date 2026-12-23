@@ -1604,41 +1604,33 @@ public:
 
     constexpr auto operator*() & -> T &
     {
-#if !defined(NDEBUG)
       if (!m_has_value)
         panic("Option::operator* on None");
-#endif
-      // SAFETY: the caller checks first; debug builds panic.
+      // SAFETY: checked above.
       AU_UNSAFE return m_val;
     }
 
     constexpr auto operator*() const & -> const T &
     {
-#if !defined(NDEBUG)
       if (!m_has_value)
         panic("Option::operator* on None");
-#endif
-      // SAFETY: the caller checks first; debug builds panic.
+      // SAFETY: checked above.
       AU_UNSAFE return m_val;
     }
 
     constexpr auto operator->() -> T *
     {
-#if !defined(NDEBUG)
       if (!m_has_value)
         panic("Option::operator-> on None");
-#endif
-      // SAFETY: the caller checks first; debug builds panic.
+      // SAFETY: checked above.
       AU_UNSAFE return &m_val;
     }
 
     constexpr auto operator->() const -> const T *
     {
-#if !defined(NDEBUG)
       if (!m_has_value)
         panic("Option::operator-> on None");
-#endif
-      // SAFETY: the caller checks first; debug builds panic.
+      // SAFETY: checked above.
       AU_UNSAFE return &m_val;
     }
 

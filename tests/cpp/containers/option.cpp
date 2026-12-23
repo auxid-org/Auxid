@@ -10,6 +10,11 @@
 #include <optional>
 #include <utility>
 
+#if defined(__linux__) || defined(__APPLE__)
+#  include <sys/wait.h>
+#  include <unistd.h>
+#endif
+
 import auxid;
 import auxid.test;
 
@@ -31,6 +36,9 @@ namespace
       add_test("std_interop_some", [this] { return std_interop_some(); });
       add_test("std_interop_none", [this] { return std_interop_none(); });
       add_test("std_interop_move", [this] { return std_interop_move(); });
+#if defined(__linux__) || defined(__APPLE__)
+      add_test("empty_stops_the_program", [this] { return empty_stops_the_program(); });
+#endif
     }
 
     auto some_and_none() -> bool
@@ -91,6 +99,39 @@ namespace
       Option<String> ours = std::move(from_std);
       return check(ours.is_some(), "ours.is_some()") && check_eq(ours.unwrap(), "hello", "ours.unwrap() == \"hello\"");
     }
+
+#if defined(__linux__) || defined(__APPLE__)
+    // Whether `use` ends the program, in a child process.
+    template<typename F> [[nodiscard]] static auto stops(F use) -> bool
+    {
+      const pid_t child = ::fork();
+      if (child == 0)
+      {
+        ::close(STDERR_FILENO);
+        use();
+        ::_exit(0);
+      }
+      int status = 0;
+      if (child < 0 || ::waitpid(child, &status, 0) != child)
+        return false;
+      return !WIFEXITED(status) || WEXITSTATUS(status) != 0;
+    }
+
+    // In release builds too.
+    auto empty_stops_the_program() -> bool
+    {
+      Option<i32> number = containers::nullopt;
+      const Option<i32> fixed = containers::nullopt;
+      Option<String> text = containers::nullopt;
+      const Option<String> fixed_text = containers::nullopt;
+      volatile usize sink = 0;
+      return check(stops([&] { sink = static_cast<usize>(*number); }), "* stops") &&
+             check(stops([&] { sink = static_cast<usize>(*fixed); }), "const * stops") &&
+             check(stops([&] { sink = text->size(); }), "-> stops") &&
+             check(stops([&] { sink = fixed_text->size(); }), "const -> stops") &&
+             check_not(stops([&] { sink = number.is_none() ? 1 : 0; }), "is_none() does not stop");
+    }
+#endif
   };
 
   const test::AutoRegister<OptionBlock> _registered;
