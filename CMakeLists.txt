@@ -54,6 +54,11 @@ endif()
 # check may call a function that a freestanding environment does not provide.
 option(AUXID_STDLIB_HARDENING "Build libauxid and its users with libc++ or libstdc++ checks turned on" ON)
 
+# C++ leaves signed overflow, division by zero, shifts that are too far and conversions from
+# floating point that do not fit undefined. This stops the program there with a trap instruction
+# instead, which needs no library. MSVC has no such option.
+option(AUXID_CHECKED_ARITHMETIC "Build Auxid and its users so that undefined arithmetic stops the program" ON)
+
 # WebAssembly builds use pthreads by default. Pages loading a threaded build must be
 # cross-origin isolated (COOP/COEP headers). Turn this off for single-threaded WASM:
 # Thread::spawn then returns an error instead of starting a thread.

@@ -31,6 +31,17 @@ endif()
 
 include(GNUInstallDirs)
 
+# PUBLIC because a module's importers must be compiled the way the module was.
+function(_auxid_check_arithmetic target)
+    if(AUXID_CHECKED_ARITHMETIC AND NOT MSVC)
+        set(kinds "signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow")
+        target_compile_options(${target} PUBLIC
+            "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize=${kinds}>"
+            "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize-trap=${kinds}>"
+        )
+    endif()
+endfunction()
+
 # Settings both libraries share.
 function(_auxid_configure_library target)
     set_target_properties(${target} PROPERTIES CXX_SCAN_FOR_MODULES ON)
@@ -93,6 +104,7 @@ target_sources(libauxid-core
 _auxid_configure_library(libauxid-core)
 
 target_compile_definitions(libauxid-core PUBLIC AUXID_FREESTANDING=1)
+_auxid_check_arithmetic(libauxid-core)
 
 # libc++'s checks stop with a trap instruction and need no library. libstdc++'s call a function
 # that a freestanding program does not have, so they stay off here.
@@ -225,6 +237,7 @@ target_sources(libauxid
 
 
 _auxid_configure_library(libauxid)
+_auxid_check_arithmetic(libauxid)
 
 # PUBLIC because a module's importers must be compiled the way the module was. Each library
 # ignores the other's macro.
