@@ -418,7 +418,7 @@ namespace au::ipc
 
   AUXID_API auto ChannelListener::bind(StringView name) -> Result<ChannelListener>
   {
-    AU_TRY_VAR(instance, create_listener_instance(name));
+    auto instance = AU_TRY(create_listener_instance(name));
     ChannelListener listener;
     listener.m_native = from_handle(instance);
     listener.m_name = String(name);
@@ -698,7 +698,7 @@ namespace au::ipc
     usize done = 0;
     while (done < data.size())
     {
-      AU_TRY_VAR(put, write(data.subspan(done)));
+      auto put = AU_TRY(write(data.subspan(done)));
       if (put == 0)
         return fail("ipc::PipeWriter::write_all: zero-byte write");
       done += put;
@@ -711,7 +711,7 @@ namespace au::ipc
     usize done = 0;
     while (done < data.size())
     {
-      AU_TRY_VAR(put, write(data.subspan(done)));
+      auto put = AU_TRY(write(data.subspan(done)));
       if (put == 0)
         return fail("ipc::Channel::write_all: zero-byte write");
       done += put;

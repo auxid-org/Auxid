@@ -131,25 +131,6 @@
       }
     },
     {
-      "name": "x64-windows-msvc",
-      "displayName": "Auxid Windows x64 (MSVC)",
-      "generator": "Ninja Multi-Config",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "cl",
-        "CMAKE_CXX_COMPILER": "cl",
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/x64-windows-msvc.cmake"
-      }
-    },
-    {
-      "name": "x64-windows-msvc-shared",
-      "displayName": "Auxid Windows x64 (MSVC, Shared lib)",
-      "inherits": "x64-windows-msvc",
-      "cacheVariables": {
-        "Auxid_BUILD_SHARED": "ON"
-      }
-    },
-    {
       "name": "x64-windows-clang",
       "displayName": "Auxid Windows x64 (Clang)",
       "inherits": "auxid-base",
@@ -178,50 +159,11 @@
       }
     },
     {
-      "name": "arm64-windows-msvc",
-      "displayName": "Auxid Windows ARM64 (MSVC)",
-      "generator": "Ninja Multi-Config",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "cl",
-        "CMAKE_CXX_COMPILER": "cl",
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/arm64-windows-msvc.cmake"
-      }
-    },
-    {
-      "name": "arm64-windows-msvc-shared",
-      "displayName": "Auxid Windows ARM64 (MSVC, Shared lib)",
-      "inherits": "arm64-windows-msvc",
-      "cacheVariables": {
-        "Auxid_BUILD_SHARED": "ON"
-      }
-    },
-    {
       "name": "arm64-windows-clang-shared",
       "displayName": "Auxid Windows ARM64 (Clang Cross, Shared lib)",
       "inherits": "arm64-windows-clang",
       "cacheVariables": {
         "Auxid_BUILD_SHARED": "ON"
-      }
-    },
-    {
-      "name": "x64-windows",
-      "displayName": "Auxid Windows x64 (Visual Studio 2026)",
-      "generator": "Visual Studio 18 2026",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "architecture": "x64",
-      "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/x64-windows-msvc.cmake"
-      }
-    },
-    {
-      "name": "arm64-windows",
-      "displayName": "Auxid Windows ARM64 (Visual Studio 2026)",
-      "generator": "Visual Studio 18 2026",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "architecture": "ARM64",
-      "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/arm64-windows-msvc.cmake"
       }
     },
     {
@@ -232,36 +174,6 @@
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/wasm32-emscripten-clang.cmake",
         "AUXID_USE_SYSTEM_MALLOC": "TRUE"
-      }
-    },
-    {
-      "name": "x64-windows-msvc-bench",
-      "displayName": "Auxid Windows x64 (MSVC, Benchmarks)",
-      "inherits": "x64-windows-msvc",
-      "cacheVariables": {
-        "Auxid_BUILD_BENCHMARKS": "ON"
-      }
-    },
-    {
-      "name": "x64-windows-msvc-bench-pgo-base",
-      "hidden": true,
-      "inherits": "x64-windows-msvc-bench",
-      "binaryDir": "${sourceDir}/out/build/x64-windows-msvc-bench-pgo"
-    },
-    {
-      "name": "x64-windows-msvc-bench-pgo-gen",
-      "displayName": "Auxid Windows x64 (MSVC, Benchmarks, PGO instrument)",
-      "inherits": "x64-windows-msvc-bench-pgo-base",
-      "cacheVariables": {
-        "AUXID_MSVC_PGO_PHASE": "INSTRUMENT"
-      }
-    },
-    {
-      "name": "x64-windows-msvc-bench-pgo",
-      "displayName": "Auxid Windows x64 (MSVC, Benchmarks, PGO optimized)",
-      "inherits": "x64-windows-msvc-bench-pgo-base",
-      "cacheVariables": {
-        "AUXID_MSVC_PGO_PHASE": "USE"
       }
     },
     {
@@ -361,14 +273,6 @@
       "configurePreset": "x64-windows-mingw-gcc"
     },
     {
-      "name": "x64-windows-msvc",
-      "configurePreset": "x64-windows-msvc"
-    },
-    {
-      "name": "x64-windows-msvc-shared",
-      "configurePreset": "x64-windows-msvc-shared"
-    },
-    {
       "name": "x64-windows-clang",
       "configurePreset": "x64-windows-clang"
     },
@@ -385,56 +289,8 @@
       "configurePreset": "arm64-windows-clang-shared"
     },
     {
-      "name": "arm64-windows-msvc",
-      "configurePreset": "arm64-windows-msvc"
-    },
-    {
-      "name": "arm64-windows-msvc-shared",
-      "configurePreset": "arm64-windows-msvc-shared"
-    },
-    {
-      "name": "x64-windows",
-      "configurePreset": "x64-windows"
-    },
-    {
-      "name": "arm64-windows",
-      "configurePreset": "arm64-windows"
-    },
-    {
       "name": "wasm32-emscripten",
       "configurePreset": "wasm32-emscripten"
-    },
-    {
-      "name": "x64-windows-msvc-bench",
-      "configurePreset": "x64-windows-msvc-bench",
-      "configuration": "Release",
-      "targets": [
-        "AuxidBench"
-      ]
-    },
-    {
-      "name": "x64-windows-msvc-bench-pgo-gen",
-      "configurePreset": "x64-windows-msvc-bench-pgo-gen",
-      "configuration": "Release",
-      "targets": [
-        "AuxidBench"
-      ]
-    },
-    {
-      "name": "x64-windows-msvc-bench-pgo-train",
-      "configurePreset": "x64-windows-msvc-bench-pgo-gen",
-      "configuration": "Release",
-      "targets": [
-        "auxid_bench_pgo_train"
-      ]
-    },
-    {
-      "name": "x64-windows-msvc-bench-pgo",
-      "configurePreset": "x64-windows-msvc-bench-pgo",
-      "configuration": "Release",
-      "targets": [
-        "AuxidBench"
-      ]
     },
     {
       "name": "x64-windows-clang-bench",
@@ -496,22 +352,6 @@
     {
       "name": "x64-windows-mingw-gcc",
       "configurePreset": "x64-windows-mingw-gcc",
-      "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
-      "name": "x64-windows",
-      "configurePreset": "x64-windows",
-      "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
-      "name": "x64-windows-msvc",
-      "configurePreset": "x64-windows-msvc",
       "configuration": "Release",
       "output": {
         "outputOnFailure": true

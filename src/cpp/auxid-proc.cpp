@@ -230,7 +230,7 @@ namespace au::proc
         return out;
       }
       case StdioMode::Piped: {
-        AU_TRY_VAR(pair, ipc::pipe());
+        auto pair = AU_TRY(ipc::pipe());
         out.child_end = OwnedNative(child_reads ? pair.reader.release_native() : pair.writer.release_native());
         out.parent_end = OwnedNative(child_reads ? pair.writer.release_native() : pair.reader.release_native());
         out.child_handle = to_handle(out.child_end.get());
@@ -271,7 +271,7 @@ namespace au::proc
         return out;
       }
       case StdioMode::Piped: {
-        AU_TRY_VAR(pair, ipc::pipe());
+        auto pair = AU_TRY(ipc::pipe());
         out.child_end = OwnedNative(child_reads ? pair.reader.release_native() : pair.writer.release_native());
         out.parent_end = OwnedNative(child_reads ? pair.writer.release_native() : pair.reader.release_native());
         return out;
@@ -378,9 +378,9 @@ namespace au::proc
     }
     Vec<wchar_t> wcmdline = widen_z(StringView(cmdline.data(), cmdline.size()));
 
-    AU_TRY_VAR(io_in, prepare_stdio(opts.stdin_mode, win32::STD_INPUT_HANDLE_, true));
-    AU_TRY_VAR(io_out, prepare_stdio(opts.stdout_mode, win32::STD_OUTPUT_HANDLE_, false));
-    AU_TRY_VAR(io_err, prepare_stdio(opts.stderr_mode, win32::STD_ERROR_HANDLE_, false));
+    auto io_in = AU_TRY(prepare_stdio(opts.stdin_mode, win32::STD_INPUT_HANDLE_, true));
+    auto io_out = AU_TRY(prepare_stdio(opts.stdout_mode, win32::STD_OUTPUT_HANDLE_, false));
+    auto io_err = AU_TRY(prepare_stdio(opts.stderr_mode, win32::STD_ERROR_HANDLE_, false));
 
     // Optional replacement environment: UTF-16 double-null-terminated block.
     Vec<wchar_t> env_block;
@@ -502,7 +502,7 @@ namespace au::proc
     if (waited != win32::WAIT_OBJECT_0_)
       return fail(Error::os_last().ctx("proc::Process::try_status"));
 
-    AU_TRY_VAR(status, wait());
+    auto status = AU_TRY(wait());
     return Option<ExitStatus>(status);
   }
 
@@ -653,9 +653,9 @@ namespace au::proc
 
     const char *chdir_to = opts.working_dir.has_value() ? (*opts.working_dir).c_str() : nullptr;
 
-    AU_TRY_VAR(io_in, prepare_stdio(opts.stdin_mode, true));
-    AU_TRY_VAR(io_out, prepare_stdio(opts.stdout_mode, false));
-    AU_TRY_VAR(io_err, prepare_stdio(opts.stderr_mode, false));
+    auto io_in = AU_TRY(prepare_stdio(opts.stdin_mode, true));
+    auto io_out = AU_TRY(prepare_stdio(opts.stdout_mode, false));
+    auto io_err = AU_TRY(prepare_stdio(opts.stderr_mode, false));
 
     Arc<detail::Children> group;
     if (opts.lifetime != nullptr)

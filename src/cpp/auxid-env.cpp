@@ -286,7 +286,7 @@ namespace au::env
       auto explicit_dir = find(var);
       if (explicit_dir.has_value())
         return std::move(*explicit_dir);
-      AU_TRY_VAR(home, required_var("HOME"));
+      auto home = AU_TRY(required_var("HOME"));
       return joined(std::move(home), home_suffix);
     }
   } // namespace
@@ -295,7 +295,7 @@ namespace au::env
   AUXID_API auto standard_dir(StandardDir dir, StringView app_name) -> Result<filesystem::Path>
   {
     auto build_dir = [&](Result<String> base_res) -> Result<String> {
-      AU_TRY_VAR(base, std::move(base_res));
+      auto base = AU_TRY(std::move(base_res));
       return joined(std::move(base), app_name);
     };
 
@@ -392,7 +392,7 @@ namespace au::env
     }
 #endif
 
-    AU_TRY_VAR(final_path, std::move(resolved));
+    auto final_path = AU_TRY(std::move(resolved));
     return path_from_utf8(final_path);
   }
 } // namespace au::env

@@ -9,14 +9,18 @@
 
 macro(auxid_setup_project)
 
-    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|MSVC|GNU)$")
-        message(FATAL_ERROR "Auxid requires Clang, Clang-CL, native MSVC, or GCC 15.2+. Current compiler detected: ${CMAKE_CXX_COMPILER_ID}")
-    endif()
-
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
-        message(FATAL_ERROR
-            "Auxid does not support AppleClang (insufficient C++ module support). "
-            "On macOS, install LLVM Clang via Homebrew (brew install llvm) and use the arm64-darwin preset.")
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|GNU)$")
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
+            message(FATAL_ERROR
+                "Auxid does not support AppleClang (insufficient C++ module support). "
+                "On macOS, install LLVM Clang via Homebrew (brew install llvm) and use the arm64-darwin preset.")
+        elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+            message(FATAL_ERROR
+                "Auxid does not support Microsoft's compiler (cl). Use Clang, which builds for the same ABI and "
+                "libraries: the x64-windows-clang preset, or -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl "
+                "with the Ninja generator.")
+        endif()
+        message(FATAL_ERROR "Auxid requires Clang, Clang-CL or GCC 15.2+. Current compiler detected: ${CMAKE_CXX_COMPILER_ID}")
     endif()
 
     # C++20 is the minimum; a project that sets a newer standard keeps it. Module

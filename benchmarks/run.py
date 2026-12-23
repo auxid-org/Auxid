@@ -14,13 +14,11 @@ from pathlib import Path
 
 import build
 
-COMPILER_RESULT_DIRS = ("clang", "gcc", "msvc", "msvc-pgo")
+COMPILER_RESULT_DIRS = ("clang", "gcc")
 
 BENCHMARK_RUNS = (
   ("clang", "x64-windows-clang-bench"),
   ("gcc", "x64-windows-mingw-gcc-bench"),
-  ("msvc", "x64-windows-msvc-bench"),
-  ("msvc-pgo", "x64-windows-msvc-bench-pgo"),
 )
 
 # Hash-map N sweep uses RANGE_MIN=512 in benchmarks/cpp/containers/hash_map_shared.hpp.
@@ -102,25 +100,16 @@ def _logical_cores() -> int:
   return count if count is not None else 0
 
 
-def _compiler_versions(root_dir: Path, vcvars64: Path | None) -> dict[str, str]:
-  versions = {
+def _compiler_versions() -> dict[str, str]:
+  return {
     "clang": _run_capture(["clang", "--version"]),
     "gcc": _run_capture(["g++-15", "--version"]),
-    "msvc": "",
   }
-  if vcvars64 is not None:
-    versions["msvc"] = _run_capture(
-      ["cmd", "/c", "call", str(vcvars64), "&&", "cl"],
-      cwd=root_dir,
-    )
-  return versions
 
 
 def write_meta_json(
   commit_dir: Path,
   commit_id: str,
-  root_dir: Path,
-  vcvars64: Path | None,
   powerplan_before: str,
   powerplan_during: str,
 ) -> None:
@@ -134,7 +123,7 @@ def write_meta_json(
     "python_version": platform.python_version(),
     "powerplan_before": powerplan_before,
     "powerplan_during": powerplan_during,
-    "compilers": _compiler_versions(root_dir, vcvars64),
+    "compilers": _compiler_versions(),
     "benchmark_args": BENCHMARK_ARGS,
     "bench_affinity_core": DEFAULT_BENCH_AFFINITY_CORE,
     "bench_cooldown_seconds": BENCH_COOLDOWN_SECONDS,
@@ -225,19 +214,11 @@ def main(args: list[str]):
 
   commit_dir, commit_id = setup_results_tree(benchmark_dir, root_dir)
 
-  vcvars64: Path | None = None
-  try:
-    vcvars64 = build.find_vcvars64()
-  except FileNotFoundError:
-    vcvars64 = None
-
   powerplan_before = _get_active_power_plan_guid()
   powerplan_during = HIGH_PERFORMANCE_POWER_PLAN
   write_meta_json(
     commit_dir,
     commit_id,
-    root_dir,
-    vcvars64,
     powerplan_before,
     powerplan_during,
   )

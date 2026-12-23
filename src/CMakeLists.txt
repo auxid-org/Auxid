@@ -8,9 +8,9 @@
 #
 # The two define the same module names, so a program links one or the other, never both.
 
+# CMake sets MSVC for clang-cl, which takes the same options as cl. cl itself is not supported.
 if(MSVC)
     set(AUXID_CXX_FLAGS_NO_EXCEPTIONS "/EHs-c-")
-    set(AUXID_CXX_FLAGS_NO_EXCEPTIONS "${AUXID_CXX_FLAGS_NO_EXCEPTIONS};/wd4530")
     set(AUXID_CXX_FLAGS_NO_RTTI "/GR-")
 else()
     set(AUXID_CXX_FLAGS_NO_EXCEPTIONS "-fno-exceptions")
@@ -33,7 +33,7 @@ include(GNUInstallDirs)
 
 # PUBLIC because a module's importers must be compiled the way the module was.
 function(_auxid_check_arithmetic target)
-    if(AUXID_CHECKED_ARITHMETIC AND NOT MSVC)
+    if(AUXID_CHECKED_ARITHMETIC)
         set(kinds "signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow")
         target_compile_options(${target} PUBLIC
             "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize=${kinds}>"
@@ -63,7 +63,7 @@ function(_auxid_configure_library target)
 
     target_compile_options(${target} PUBLIC ${AUXID_CXX_FLAGS_NO_EXCEPTIONS} $<$<COMPILE_LANGUAGE:CXX>:${AUXID_CXX_FLAGS_NO_RTTI}>)
 
-    # The vendored {fmt} requires UTF-8 string literals on MSVC (a static_assert in fmt/base.h).
+    # The vendored {fmt} requires UTF-8 string literals with clang-cl (a static_assert in fmt/base.h).
     # PUBLIC because importers compile auxid.containers, which includes fmt, themselves, and
     # code that includes <auxid/format.hpp> includes it too.
     if(MSVC)
@@ -282,11 +282,7 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     )
 endif()
 
-if(MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
-    set_source_files_properties(c/vendor/rpmalloc/rpmalloc.c PROPERTIES
-            COMPILE_OPTIONS "/experimental:c11atomics"
-    )
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_source_files_properties(c/vendor/rpmalloc/rpmalloc.c PROPERTIES
             COMPILE_DEFINITIONS "_DEFAULT_SOURCE;_GNU_SOURCE"
     )
@@ -298,7 +294,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR MINGW)
     # then crosses between the two allocators (strdup, class_copyMethodList,
     # CF and Cocoa objects) and free() crashes. Auxid's own allocations go
     # through rpmalloc directly (HeapAllocator), so they are unaffected.
-    # Linux (ELF interposition) and MSVC (static CRT) keep the override.
+    # Linux (ELF interposition) and the static Microsoft CRT keep the override.
     set_source_files_properties(c/vendor/rpmalloc/rpmalloc.c PROPERTIES
             COMPILE_DEFINITIONS "ENABLE_OVERRIDE=0"
     )

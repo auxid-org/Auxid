@@ -44,7 +44,7 @@ namespace
     i32 sum = 0;
     for (const char c : text)
     {
-      AU_TRY_VAR(digit, parse_digit(c));
+      auto digit = AU_TRY(parse_digit(c));
       sum += digit;
     }
     return sum;

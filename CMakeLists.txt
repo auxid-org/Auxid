@@ -56,7 +56,7 @@ option(AUXID_STDLIB_HARDENING "Build libauxid and its users with libc++ or libst
 
 # C++ leaves signed overflow, division by zero, shifts that are too far and conversions from
 # floating point that do not fit undefined. This stops the program there with a trap instruction
-# instead, which needs no library. MSVC has no such option.
+# instead, which needs no library.
 option(AUXID_CHECKED_ARITHMETIC "Build Auxid and its users so that undefined arithmetic stops the program" ON)
 
 # WebAssembly builds use pthreads by default. Pages loading a threaded build must be

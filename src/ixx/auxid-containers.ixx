@@ -58,11 +58,10 @@ module;
 // The SwissTable probe uses SIMD when the architecture has it and the compiler may use it.
 // Kernels often build without vector registers (-mno-sse2, -mgeneral-regs-only); the
 // compiler then leaves __SSE2__ / __ARM_NEON undefined and the scalar probe is used.
-// Native MSVC defines neither macro and always allows SSE2 on x64.
 #if !defined(AUXID_DISABLE_HASHMAP_SIMD)
-#  if defined(AUXID_HAS_SSE2) && (defined(__SSE2__) || (defined(_MSC_VER) && !defined(__clang__)))
+#  if defined(AUXID_HAS_SSE2) && defined(__SSE2__)
 #    define AUXID_HASHMAP_SSE2 1
-#  elif defined(AUXID_HAS_NEON) && (defined(__ARM_NEON) || (defined(_MSC_VER) && !defined(__clang__)))
+#  elif defined(AUXID_HAS_NEON) && defined(__ARM_NEON)
 #    define AUXID_HASHMAP_NEON 1
 #  elif defined(AUXID_HAS_WASM_SIMD128) && defined(__wasm_simd128__)
 #    define AUXID_HASHMAP_WASM_SIMD128 1
@@ -104,8 +103,6 @@ export namespace au
 //
 // - libstdc++ < 16 defines __gnu_cxx::__normal_iterator operators as non-friend free functions
 //   in namespace __gnu_cxx (libstdc++ 16+ made them hidden friends, removing them from __gnu_cxx).
-// - Native MSVC cl.exe hits an ICE (symbols.c) when re-exporting namespace std operators, and
-//   MSVC STL iterators define their operators as members/hidden friends so it is not needed there.
 #if !AUXID_FREESTANDING && defined(__GLIBCXX__) && (!defined(_GLIBCXX_RELEASE) || _GLIBCXX_RELEASE < 16)
 export namespace __gnu_cxx
 {
@@ -124,23 +121,21 @@ export namespace __gnu_cxx
 } // namespace __gnu_cxx
 #endif
 
-#if !defined(_MSC_VER) || defined(__clang__)
 export namespace std
 {
   using std::operator==;
-#  if defined(__cpp_lib_three_way_comparison)
+#if defined(__cpp_lib_three_way_comparison)
   using std::operator<=>;
-#  else
+#else
   using std::operator!=;
   using std::operator<;
   using std::operator>;
   using std::operator<=;
   using std::operator>=;
-#  endif
+#endif
   using std::operator+;
   using std::operator-;
 } // namespace std
-#endif
 
 export namespace au
 {

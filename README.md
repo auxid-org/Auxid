@@ -4,7 +4,7 @@
 
   <img src="https://img.shields.io/badge/license-Apache_2.0_OR_MIT-darkblue.svg" alt="License"/>
   <img src="https://img.shields.io/badge/standard-C%2B%2B20-darkred.svg" alt="C++ Standard"/>
-  <img src="https://img.shields.io/badge/compiler-MSVC | Clang | GCC-darkgreen.svg" alt="Compiler"/>
+  <img src="https://img.shields.io/badge/compiler-Clang | GCC-darkgreen.svg" alt="Compiler"/>
   <img src="https://img.shields.io/badge/platforms-Linux | Windows | macOS | WASM-darkslateblue.svg" alt="Platforms"/>
 
   <p style="padding-top: 0.2rem;">
@@ -18,7 +18,7 @@ It keeps the parts of the standard library that already fit those rules and repl
 
 ## Quick start
 
-You need CMake 3.28 or newer and one of these compilers: Clang, Clang-CL, MSVC, or GCC 15.2+.
+You need CMake 3.28 or newer and one of these compilers: Clang, Clang-CL, or GCC 15.2+. Microsoft's `cl` isn't supported, but code built with Clang links with the same Windows libraries. With Clang-CL, use Ninja and CMake 4.4 or newer, because CMake can't build modules for it from Visual Studio projects.
 
 ```cmake
 cmake_minimum_required(VERSION 3.28)
@@ -55,13 +55,13 @@ using namespace au;
 auto largest_file(const filesystem::Path &dir) -> Result<u64>
 {
   u64 largest = 0;
-  AU_TRY_VAR(it, filesystem::make_directory_iterator(dir));
+  auto it = AU_TRY(filesystem::make_directory_iterator(dir));
   while (it != filesystem::DirectoryIterator{})
   {
-    AU_TRY_VAR(is_file, filesystem::is_regular_file(it->path()));
+    auto is_file = AU_TRY(filesystem::is_regular_file(it->path()));
     if (is_file)
     {
-      AU_TRY_VAR(size, filesystem::file_size(it->path()));
+      auto size = AU_TRY(filesystem::file_size(it->path()));
       largest = size > largest ? size : largest;
     }
     AU_TRY_DISCARD(filesystem::advance(it));
@@ -85,13 +85,13 @@ auto main() -> int
 }
 ```
 
-Nothing here throws. Each filesystem call returns a `Result`, and `AU_TRY_VAR` either gives you the value or returns the error to the caller. `MainThreadGuard` sets up the heap and the logger for the main thread. Threads made with `Thread::create` set themselves up.
+Nothing here throws. Each filesystem call returns a `Result`, and `AU_TRY` either gives you the value or returns the error to the caller. It is an expression, so it also works as an argument or in a condition. `MainThreadGuard` sets up the heap and the logger for the main thread. Threads made with `Thread::create` set themselves up.
 
 The `<new>` and `<vector>` includes are for GCC, which needs them next to the import.
 
 ### Things to know before you link it
 
-- `libauxid` passes `-fno-exceptions` and `-fno-rtti` (`/EHs-c-` and `/GR-` on MSVC) to every target that links it.
+- `libauxid` passes `-fno-exceptions` and `-fno-rtti` (`/EHs-c-` and `/GR-` with Clang-CL) to every target that links it.
 - Auxid builds as C++20 unless you ask for something newer. Auxid and your code must use the same standard, so set `CMAKE_CXX_STANDARD` before `FetchContent_MakeAvailable`.
 - `auxid_setup_project()` turns CMake's module scanning off by default, which is why the target above turns it back on.
 - AppleClang doesn't work. Use Homebrew LLVM on macOS.
@@ -175,11 +175,11 @@ These are the main presets. [CMakePresets.json](CMakePresets.json) also has shar
 | Linux x64 | `x64-linux` (Clang), `x64-linux-gcc` |
 | Linux ARM64 | `arm64-linux` (Clang cross), `arm64-linux-gcc` (GCC cross), `arm64-linux-native` |
 | macOS | `arm64-darwin`, `x64-darwin` (Homebrew LLVM: `brew install llvm ninja`) |
-| Windows x64 | `x64-windows-msvc`, `x64-windows-clang`, `x64-windows-mingw-gcc`, `x64-windows` (Visual Studio) |
-| Windows ARM64 | `arm64-windows-msvc`, `arm64-windows-clang`, `arm64-windows` (Visual Studio) |
+| Windows x64 | `x64-windows-clang`, `x64-windows-mingw-gcc` |
+| Windows ARM64 | `arm64-windows-clang` (cross) |
 | WebAssembly | `wasm32-emscripten` (uses the system malloc instead of rpmalloc) |
 
-[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It covers Linux x64, macOS ARM64, MSVC, Windows Clang (shared library), MinGW and WebAssembly, plus ASan, UBSan and TSan on Linux. The Linux, macOS and MSVC builds run at C++20 and C++23.
+[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It covers Linux x64, macOS ARM64, Windows Clang (static and shared), MinGW and WebAssembly, plus ASan, UBSan and TSan on Linux. The Linux, macOS and static Windows Clang builds run at C++20 and C++23.
 
 WebAssembly builds use pthreads by default, so pages that load them must be cross-origin isolated (send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). Pass `-DAUXID_WASM_THREADS=OFF` for a single-threaded build that any page can load; `Thread::create` then returns an error. The `-pthread` flag is attached to the `libauxid` target, so libraries that link it get the matching setting and shouldn't add `-pthread` themselves. CI builds and tests both modes.
 

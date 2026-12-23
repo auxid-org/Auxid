@@ -14,15 +14,13 @@
 // std::move in the AU_TRY macros.
 #include <utility>
 
-#if !defined(__clang__) && !defined(_MSC_VER) && !defined(__GNUC__)
-#  error "Auxid requires Clang/Clang-CL, native MSVC, or GCC."
+// Microsoft's own compiler (cl) is not supported: it has neither the statement expressions that
+// AU_TRY needs nor checked arithmetic. Clang targets the same ABI, libraries and linker.
+#if !defined(__clang__) && !defined(__GNUC__)
+#  error "Auxid requires Clang, Clang-CL or GCC. On Windows, use clang-cl or clang++ instead of cl."
 #endif
 
-#if defined(_MSC_VER) && !defined(__clang__)
-#  if !defined(_MSVC_LANG) || _MSVC_LANG < 202002L
-#    error "Auxid requires C++20 or newer."
-#  endif
-#elif __cplusplus < 202002L
+#if __cplusplus < 202002L
 #  error "Auxid requires C++20 or newer."
 #endif
 
@@ -33,11 +31,7 @@
 #elif defined(__wasm__) || defined(__wasm32__) || defined(__wasm64__)
 #  define AU_ARCH_WASM 1
 #else
-#  if defined(_MSC_VER) && !defined(__clang__)
-#    pragma message("Auxid: Unknown Architecture.")
-#  else
-#    warning "Auxid: Unknown Architecture."
-#  endif
+#  warning "Auxid: Unknown Architecture."
 #endif
 
 // AUXID_FREESTANDING is 1 when building or using libauxid-core: no operating system,
@@ -72,24 +66,15 @@
 #elif AUXID_FREESTANDING
 // A kernel or bare-metal target: no platform, and none is needed.
 #else
-#  if defined(_MSC_VER) && !defined(__clang__)
-#    pragma message("Auxid: Unknown Platform.")
-#  else
-#    warning "Auxid: Unknown Platform."
-#  endif
+#  warning "Auxid: Unknown Platform."
 #endif
 
 #if !defined(AU_PLATFORM_WINDOWS)
 #  define AU_PLATFORM_WINDOWS 0
 #endif
 
-#if defined(__clang__) || defined(__GNUC__)
-#  define AUXID_ATTR_CONST __attribute__((const))
-#  define AUXID_ATTR_PURE __attribute__((pure))
-#else
-#  define AUXID_ATTR_CONST
-#  define AUXID_ATTR_PURE
-#endif
+#define AUXID_ATTR_CONST __attribute__((const))
+#define AUXID_ATTR_PURE __attribute__((pure))
 
 #undef stateless_fn
 #undef readonly_fn
@@ -104,14 +89,8 @@
 #define stateless_fn AUXID_ATTR_CONST [[nodiscard]]
 #define readonly_fn AUXID_ATTR_PURE [[nodiscard]]
 
-#if defined(__clang__) || defined(__GNUC__)
-#  define AU_LIKELY(v) (__builtin_expect(!!(v), 1)) [[likely]]
-#  define AU_UNLIKELY(v) (__builtin_expect(!!(v), 0)) [[unlikely]]
-#else
-// IANOTE: MSVC does not respect these attributes.
-#  define AU_LIKELY(v) (v) [[likely]]
-#  define AU_UNLIKELY(v) (v) [[unlikely]]
-#endif
+#define AU_LIKELY(v) (__builtin_expect(!!(v), 1)) [[likely]]
+#define AU_UNLIKELY(v) (__builtin_expect(!!(v), 0)) [[unlikely]]
 
 #define AU_UNUSED(v) (void) (v)
 
@@ -148,25 +127,27 @@
 #define AU_ENSURE_CLASS_HAS_CONCEPT(cls, cpt)                                                                          \
   static_assert(cpt<cls>, "Class '" #cls "' must satisfy concept '" #cpt "'.")
 
-#define AU_TRY_VAR_IMPL(name, expr, res_name)                                                                          \
-  auto res_name = (expr);                                                                                              \
-  if (res_name.is_err())                                                                                               \
-  {                                                                                                                    \
-    return au::fail(std::move(res_name.unwrap_err()));                                                                 \
-  }                                                                                                                    \
-  auto name = std::move(res_name.unwrap())
+// AU_TRY(expr) is the value of a Result, or returns its error from the function around it:
+//
+//   const u64 size = AU_TRY(filesystem::file_size(path));
+//
+// It can stand inside a larger expression, but which other parts of that expression have run when
+// it returns is not defined. Give a value that owns something a variable of its own first.
+// A Result<void> has no value: use AU_TRY_DISCARD.
+#define AU_TRY_IMPL(expr, res_name)                                                                                    \
+  __extension__({                                                                                                      \
+    auto res_name = (expr);                                                                                            \
+    if (res_name.is_err())                                                                                             \
+    {                                                                                                                  \
+      return au::fail(std::move(res_name.unwrap_err()));                                                               \
+    }                                                                                                                  \
+    std::move(res_name.unwrap());                                                                                      \
+  })
 
-#define AU_TRY_VAR(name, expr) AU_TRY_VAR_IMPL(name, expr, AU_UNIQUE_NAME(_au_try_res_))
+#define AU_TRY(expr) AU_TRY_IMPL(expr, AU_UNIQUE_NAME(_au_try_res_))
 
-#define AU_TRY_IMPL(name, expr, res_name)                                                                              \
-  auto res_name = (expr);                                                                                              \
-  if (res_name.is_err())                                                                                               \
-  {                                                                                                                    \
-    return au::fail(std::move(res_name.unwrap_err()));                                                                 \
-  }                                                                                                                    \
-  name = std::move(res_name.unwrap())
-
-#define AU_TRY(name, expr) AU_TRY_IMPL(name, expr, AU_UNIQUE_NAME(_au_try_res_))
+// The older spelling of `auto name = AU_TRY(expr)`.
+#define AU_TRY_VAR(name, expr) auto name = AU_TRY(expr)
 
 #define AU_TRY_DISCARD_IMPL(expr, res_name)                                                                            \
   {                                                                                                                    \

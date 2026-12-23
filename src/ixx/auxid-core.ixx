@@ -47,10 +47,6 @@ module;
 #  include <expected>
 #endif
 
-#if defined(_MSC_VER) && !defined(__clang__)
-#  include <intrin.h>
-#endif
-
 export module auxid.core;
 
 export namespace au
@@ -89,14 +85,7 @@ export namespace au::compiler
 
   [[noreturn]] inline auto trap() noexcept -> void
   {
-#if defined(_MSC_VER) && !defined(__clang__)
-    __debugbreak();
-#  if AUXID_FREESTANDING
-    __fastfail(7); // FAST_FAIL_FATAL_APP_EXIT; never returns
-#  else
-    std::abort();
-#  endif
-#elif AUXID_FREESTANDING
+#if AUXID_FREESTANDING
     __builtin_trap();
 #elif defined(__has_builtin)
 #  if __has_builtin(__builtin_trap)

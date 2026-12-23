@@ -17,11 +17,7 @@
 
 namespace au_bench
 {
-#if defined(_MSC_VER)
-  __declspec(noinline)
-#else
   [[gnu::noinline]]
-#endif
   inline auto compute_throw_leaf(std::int32_t in, bool fail_this_call) -> std::int32_t
   {
     if (fail_this_call)
@@ -31,11 +27,7 @@ namespace au_bench
     return in * 3 + 7;
   }
 
-#if defined(_MSC_VER)
-  __declspec(noinline)
-#else
   [[gnu::noinline]]
-#endif
   inline auto chain_compute_throw(std::uint32_t depth, std::int32_t in, bool fail_this_call) -> std::int32_t
   {
     if (depth <= 1)

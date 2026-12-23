@@ -20,20 +20,12 @@
 
 #if defined(__cplusplus)
 #  define AUXID_HOOK_NOEXCEPT noexcept
-#  if defined(_MSC_VER) && !defined(__clang__)
-#    define AUXID_HOOK_NORETURN __declspec(noreturn)
-#  else
-#    define AUXID_HOOK_NORETURN [[noreturn]]
-#  endif
+#  define AUXID_HOOK_NORETURN [[noreturn]]
 extern "C"
 {
 #else
 #  define AUXID_HOOK_NOEXCEPT
-#  if defined(_MSC_VER) && !defined(__clang__)
-#    define AUXID_HOOK_NORETURN __declspec(noreturn)
-#  else
-#    define AUXID_HOOK_NORETURN _Noreturn
-#  endif
+#  define AUXID_HOOK_NORETURN _Noreturn
 #endif
 
   // Returns a block of at least `size` bytes aligned to `align` (a power of two), or null.

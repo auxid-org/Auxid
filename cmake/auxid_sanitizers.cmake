@@ -22,7 +22,7 @@ function(auxid_apply_sanitizers)
     endif()
 
     if(MSVC)
-        message(FATAL_ERROR "AUXID_SANITIZER is not supported with MSVC")
+        message(FATAL_ERROR "AUXID_SANITIZER is not supported with clang-cl. Use clang++")
     endif()
 
     if(EMSCRIPTEN)

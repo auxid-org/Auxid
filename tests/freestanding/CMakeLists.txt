@@ -31,7 +31,7 @@ endif()
 add_test(NAME FreestandingSmoke COMMAND FreestandingSmoke)
 
 if(MSVC)
-    # The symbol and header checks read nm and -H output. MSVC builds still compile
+    # The symbol and header checks read nm and -H output. clang-cl builds still compile
     # libauxid-core and run the smoke test.
     return()
 endif()

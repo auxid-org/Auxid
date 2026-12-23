@@ -62,22 +62,15 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install LLVM and Ninja
-        run: choco install llvm ninja -y
+        # upgrade, not install: the image preinstalls Clang 20, and the VS 2026
+        # STL needs Clang 22 or newer.
+        run: choco upgrade llvm ninja -y
 
       - name: Ensure Chocolatey LLVM on PATH
         run: |
           echo "PATH=C:\Program Files\LLVM\bin;$env:PATH" >> $env:GITHUB_ENV
           & "C:\Program Files\LLVM\bin\clang.exe" --version
           & "C:\Program Files\LLVM\bin\clang++.exe" --version
-
-      - name: Configure MSVC shared
-        run: cmake --preset x64-windows-msvc-shared -DAuxid_BUILD_TESTS=OFF
-
-      - name: Build MSVC shared
-        run: cmake --build --preset x64-windows-msvc-shared --config Release
-
-      - name: Install MSVC shared
-        run: cmake --install out/build/x64-windows-msvc-shared --config Release --prefix "${{ github.workspace }}/staging/win/MSVC"
 
       - name: Configure Clang shared
         run: cmake --preset x64-windows-clang-shared -DAuxid_BUILD_TESTS=OFF
@@ -90,8 +83,6 @@ jobs:
 
       - name: Verify install tree
         run: |
-          if (-not (Test-Path "staging/win/MSVC/bin/libauxid.dll")) { throw "Missing MSVC DLL" }
-          if (-not (Test-Path "staging/win/MSVC/lib/libauxid.lib")) { throw "Missing MSVC import lib" }
           if (-not (Test-Path "staging/win/Clang/bin/libauxid.dll")) { throw "Missing Clang DLL" }
           if (-not (Test-Path "staging/win/Clang/lib/libauxid.lib")) { throw "Missing Clang import lib" }
 
@@ -185,22 +176,15 @@ jobs:
           arch: arm64
 
       - name: Install LLVM and Ninja
-        run: choco install llvm ninja -y
+        # upgrade, not install: the image preinstalls Clang 20, and the VS 2026
+        # STL needs Clang 22 or newer.
+        run: choco upgrade llvm ninja -y
 
       - name: Ensure Chocolatey LLVM on PATH
         run: |
           echo "PATH=C:\Program Files\LLVM\bin;$env:PATH" >> $env:GITHUB_ENV
           & "C:\Program Files\LLVM\bin\clang.exe" --version
           & "C:\Program Files\LLVM\bin\clang++.exe" --version
-
-      - name: Configure MSVC shared
-        run: cmake --preset arm64-windows-msvc-shared -DAuxid_BUILD_TESTS=OFF
-
-      - name: Build MSVC shared
-        run: cmake --build --preset arm64-windows-msvc-shared --config Release
-
-      - name: Install MSVC shared
-        run: cmake --install out/build/arm64-windows-msvc-shared --config Release --prefix "${{ github.workspace }}/staging/win/MSVC"
 
       - name: Configure Clang shared
         run: cmake --preset arm64-windows-clang-shared -DAuxid_BUILD_TESTS=OFF
@@ -213,8 +197,6 @@ jobs:
 
       - name: Verify install tree
         run: |
-          if (-not (Test-Path "staging/win/MSVC/bin/libauxid.dll")) { throw "Missing MSVC DLL" }
-          if (-not (Test-Path "staging/win/MSVC/lib/libauxid.lib")) { throw "Missing MSVC import lib" }
           if (-not (Test-Path "staging/win/Clang/bin/libauxid.dll")) { throw "Missing Clang DLL" }
           if (-not (Test-Path "staging/win/Clang/lib/libauxid.lib")) { throw "Missing Clang import lib" }
 
@@ -243,7 +225,6 @@ jobs:
       - name: Verify bundle layout
         run: |
           test -d bundle/linux
-          test -d bundle/win/MSVC
           test -d bundle/win/Clang
           find bundle/linux bundle/win -type f | head -20
 
@@ -281,7 +262,6 @@ jobs:
         run: |
           test -d bundle/darwin
           test -d bundle/linux
-          test -d bundle/win/MSVC
           test -d bundle/win/Clang
           find bundle/darwin bundle/linux bundle/win -type f | head -20
 

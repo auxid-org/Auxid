@@ -8,7 +8,8 @@ import csv
 import json
 from pathlib import Path
 
-# Must match directory names under benchmarks/results/<commit>/ in run.py.
+# Directory names under benchmarks/results/<commit>/. New runs only have those in run.py; the MSVC ones are in
+# results from before Auxid dropped cl.
 COMPILERS: tuple[tuple[str, str], ...] = (
     ("msvc", "MSVC"),
     ("msvc-pgo", "MSVC-PGO"),

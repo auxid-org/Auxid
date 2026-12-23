@@ -69,7 +69,7 @@ public:
     template<typename T> [[nodiscard]] auto symbol_as(StringView name) -> Result<T>
     {
       static_assert(std::is_pointer_v<T>, "symbol_as<T>: T must be a pointer type");
-      AU_TRY_VAR(raw, symbol(name));
+      auto raw = AU_TRY(symbol(name));
       // SAFETY: the caller vouches that the symbol has type T; the loader has no type to check.
       AU_UNSAFE return reinterpret_cast<T>(raw);
     }

@@ -110,7 +110,7 @@ None from the C++ runtime: no `operator new` or `delete`, no `__cxa_*` functions
 
 ## Checks
 
-Three CTest tests run in every hosted build with GCC or Clang:
+Three CTest tests run in every hosted build with GCC or Clang (not Clang-CL):
 
 | Test | Checks |
 | --- | --- |
@@ -118,6 +118,6 @@ Three CTest tests run in every hosted build with GCC or Clang:
 | `FreestandingSymbols` | The smoke object and `libauxid-core` together reference no symbol beyond the hooks, the C functions above and compiler support routines. Skipped under sanitizers, which add their own runtime. |
 | `FreestandingHeaders` | Each `libauxid-core` source, preprocessed as `libauxid-core` builds it, includes only the headers listed above, and so do the Auxid and {fmt} headers it includes, at any depth. On Clang this includes headers an earlier include already pulled in; GCC reports first inclusions only. |
 
-MSVC builds compile `libauxid-core` and run `FreestandingSmoke`, but not the other two.
+Clang-CL builds compile `libauxid-core` and run `FreestandingSmoke`, but not the other two.
 
 `libauxid-core` and the smoke test were also cross-compiled with Clang 23 for `x86_64-unknown-none-elf` (`-mcmodel=kernel -mno-red-zone -fno-pic`) and `aarch64-unknown-none-elf`, each with and without floating-point registers, against libc++ headers configured as above, and passed the symbol check. That build isn't in CI: it needs a configured libc++ for the target.

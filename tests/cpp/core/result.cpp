@@ -60,8 +60,32 @@ namespace
 
   auto tracked_outer_propagates() -> ResultT<f32, CopyTracker>
   {
-    AU_TRY_VAR(v, tracked_inner_fail());
+    auto v = AU_TRY(tracked_inner_fail());
     return static_cast<f32>(v);
+  }
+
+  auto half(i32 x) -> Result<i32>
+  {
+    if (x % 2 != 0)
+      return fail("odd");
+    return x / 2;
+  }
+
+  auto label(i32 x) -> Result<String>
+  {
+    if (x < 0)
+      return fail("negative");
+    return String("a label that is too long for the inline buffer");
+  }
+
+  // AU_TRY as an initial value, an argument, a condition, inside itself and with a member call.
+  auto try_everywhere(i32 x) -> Result<i32>
+  {
+    const i32 first = AU_TRY(half(x));
+    if (AU_TRY(half(first)) > 100)
+      return fail("too big");
+    const i32 length = static_cast<i32>(AU_TRY(label(x)).size());
+    return first + AU_TRY(half(AU_TRY(half(x)))) + length;
   }
 
   struct ResultBlock final : test::Block
@@ -85,6 +109,7 @@ namespace
 #endif
       add_test("error_propagation_moves", [this] { return error_propagation_moves(); });
       add_test("void_result_copies", [this] { return void_result_copies(); });
+      add_test("try_is_an_expression", [this] { return try_is_an_expression(); });
     }
 
     auto error_propagation_moves() -> bool
@@ -96,6 +121,19 @@ namespace
         return false;
       return check_eq(res.unwrap_err().copies, 0, "error was never copied during propagation") &&
              check(res.unwrap_err().moves >= 1, "error was moved");
+    }
+
+    auto try_is_an_expression() -> bool
+    {
+      const auto good = try_everywhere(8);
+      if (!check(good.is_ok(), "every step succeeds"))
+        return false;
+      const auto second_step = try_everywhere(6); // 6 / 2 is odd.
+      const auto first_step = try_everywhere(7);
+      const auto big = try_everywhere(1000);
+      return check_eq(good.unwrap(), 4 + 2 + 46, "value") && check(first_step.is_err(), "first step fails") &&
+             check(second_step.is_err(), "nested step fails") &&
+             check_eq(big.unwrap_err().describe(), "too big", "its own error");
     }
 
     auto void_result_copies() -> bool

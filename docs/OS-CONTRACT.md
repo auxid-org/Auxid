@@ -29,7 +29,7 @@ Conventions (all modules):
   emutls/pthread_once allocates through the overridden `calloc` — infinite
   recursion (SIGSEGV) or a pthread_once spin livelock. Ship the toolchain's
   runtime DLLs beside the executable for hermeticity (see the mingw
-  toolchain file). MSVC/Clang-CL are unaffected (native TLS).
+  toolchain file). Clang on Windows is unaffected (native TLS).
 
 Module status: `auxid.time` · `auxid.env` · `auxid.ipc` · `auxid.proc` ·
 `auxid.dl` — **ALL SHIPPED** (the D-010 family is complete).

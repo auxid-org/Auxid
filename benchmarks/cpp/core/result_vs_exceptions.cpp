@@ -18,11 +18,7 @@ using namespace au;
 
 namespace
 {
-#if defined(_MSC_VER)
-  __declspec(noinline)
-#else
   [[gnu::noinline]]
-#endif
   static auto compute_result(i32 in, bool fail_this_call) -> Result<i32>
   {
     if AU_UNLIKELY (fail_this_call)
@@ -32,11 +28,7 @@ namespace
     return in * 3 + 7;
   }
 
-#if defined(_MSC_VER)
-  __declspec(noinline)
-#else
   [[gnu::noinline]]
-#endif
   static auto chain_compute_result(u32 depth, i32 in, bool fail_this_call) -> Result<i32>
   {
     if (depth <= 1)
