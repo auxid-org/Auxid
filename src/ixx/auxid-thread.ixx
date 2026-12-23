@@ -66,32 +66,37 @@ public:
     typedef void (*LogHandler_FuncT)(const char *msg, ELevel level);
 
 public:
+    template<typename... Args>
     // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
-    template<typename... Args> AU_UNSAFE auto trace(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    AU_UNSAFE auto trace(fmt::format_string<Args...> fmt, AU_NULL_TERMINATED Args &&...args) -> void
     {
       log_impl(LEVEL_TRACE, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
+    template<typename... Args>
     // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
-    template<typename... Args> AU_UNSAFE auto debug(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    AU_UNSAFE auto debug(fmt::format_string<Args...> fmt, AU_NULL_TERMINATED Args &&...args) -> void
     {
       log_impl(LEVEL_DEBUG, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
+    template<typename... Args>
     // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
-    template<typename... Args> AU_UNSAFE auto info(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    AU_UNSAFE auto info(fmt::format_string<Args...> fmt, AU_NULL_TERMINATED Args &&...args) -> void
     {
       log_impl(LEVEL_INFO, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
+    template<typename... Args>
     // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
-    template<typename... Args> AU_UNSAFE auto warn(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    AU_UNSAFE auto warn(fmt::format_string<Args...> fmt, AU_NULL_TERMINATED Args &&...args) -> void
     {
       log_impl(LEVEL_WARN, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
+    template<typename... Args>
     // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
-    template<typename... Args> AU_UNSAFE auto error(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    AU_UNSAFE auto error(fmt::format_string<Args...> fmt, AU_NULL_TERMINATED Args &&...args) -> void
     {
       log_impl(LEVEL_ERROR, format_view(fmt.get()), fmt::make_format_args(args...));
     }
@@ -113,7 +118,8 @@ public:
 private:
     static auto format_view(fmt::string_view fmt) -> StringView
     {
-      return StringView(fmt.data(), fmt.size());
+      // SAFETY: a fmt::string_view points at that many chars.
+      AU_UNSAFE return StringView(fmt.data(), fmt.size());
     }
 
     auto log_impl(ELevel level, StringView fmt, fmt::format_args args) -> void;

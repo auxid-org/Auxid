@@ -66,7 +66,9 @@ public:
     // The name must be null-terminated-safe (copied internally).
     [[nodiscard]] auto symbol(StringView name) -> Result<void *>;
 
-    template<typename T> [[nodiscard]] auto symbol_as(StringView name) -> Result<T>
+    template<typename T>
+    AU_NEEDS_TRUSTED("the symbol has type T")
+    [[nodiscard]] auto symbol_as(StringView name) -> Result<T>
     {
       static_assert(std::is_pointer_v<T>, "symbol_as<T>: T must be a pointer type");
       auto raw = AU_TRY(symbol(name));

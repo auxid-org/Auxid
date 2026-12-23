@@ -110,6 +110,9 @@
 // threads may use one const value at the same time. Only classes with trusted code inside need them. For a class
 // template, the type arguments must be both, or only what comes after the reason: send, sync or any.
 // AU_NEEDS_SEND and AU_NEEDS_SYNC mark the parameter of a function that hands it to other threads.
+// AU_NEEDS_TRUSTED("i is below size()") marks a function that relies on a promise nothing checks, so Strict code may
+// only call it from AU_UNSAFE code. AU_NULL_TERMINATED marks a parameter that must be a string literal, or something
+// else known to end in a null character, and a function that returns such text.
 #if defined(__auxid_validator__)
 #  define AU_UNSAFE [[clang::suppress("au::unsafe")]]
 #  define AU_IMPLICIT [[clang::suppress("au::implicit")]]
@@ -119,6 +122,8 @@
 #  define AU_SYNC(reason, ...) [[clang::annotate("au::sync", reason, #__VA_ARGS__)]]
 #  define AU_NEEDS_SEND [[clang::annotate("au::needs_send")]]
 #  define AU_NEEDS_SYNC [[clang::annotate("au::needs_sync")]]
+#  define AU_NEEDS_TRUSTED(promise) [[clang::annotate("au::needs_trusted", promise)]]
+#  define AU_NULL_TERMINATED [[clang::annotate("au::null_terminated")]]
 #else
 #  define AU_UNSAFE
 #  define AU_IMPLICIT
@@ -128,6 +133,8 @@
 #  define AU_SYNC(...)
 #  define AU_NEEDS_SEND
 #  define AU_NEEDS_SYNC
+#  define AU_NEEDS_TRUSTED(promise)
+#  define AU_NULL_TERMINATED
 #endif
 
 #if defined(_MSC_VER)

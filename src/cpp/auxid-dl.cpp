@@ -98,7 +98,8 @@ namespace au::dl
     {
       // SAFETY: null or a string that is valid until this thread's next dl call.
       AU_UNSAFE const char *reason = ::dlerror();
-      return fail("dl::Library::open: {}", reason != nullptr ? reason : "unknown dlopen failure");
+      // SAFETY: dlerror returned null-terminated text, which is copied here.
+      AU_UNSAFE return fail("dl::Library::open: {}", reason != nullptr ? reason : "unknown dlopen failure");
     }
     Library lib;
     lib.m_native = handle;
@@ -117,7 +118,8 @@ namespace au::dl
     // SAFETY: null or a string that is valid until this thread's next dl call.
     AU_UNSAFE const char *reason = ::dlerror();
     if (reason != nullptr)
-      return fail("dl::Library::symbol: {}", reason);
+      // SAFETY: dlerror returned null-terminated text, which is copied here.
+      AU_UNSAFE return fail("dl::Library::symbol: {}", reason);
     // SAFETY: points into the library, not into zname.
     AU_UNSAFE return address;
   }
@@ -134,7 +136,8 @@ namespace au::dl
     {
       // SAFETY: null or a string that is valid until this thread's next dl call.
       AU_UNSAFE const char *reason = ::dlerror();
-      return fail("dl::Library::close: {}", reason != nullptr ? reason : "unknown dlclose failure");
+      // SAFETY: dlerror returned null-terminated text, which is copied here.
+      AU_UNSAFE return fail("dl::Library::close: {}", reason != nullptr ? reason : "unknown dlclose failure");
     }
     return {};
   }

@@ -20,6 +20,7 @@ set(SRC_FILES
     "cpp/containers/ascii.cpp"
     "cpp/containers/format.cpp"
     "cpp/containers/option.cpp"
+    "cpp/containers/bounds.cpp"
     "cpp/containers/hash_base.cpp"
     "cpp/containers/hash_map.cpp"
     "cpp/containers/hash_set.cpp"

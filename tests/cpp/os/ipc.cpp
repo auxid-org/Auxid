@@ -119,14 +119,14 @@ namespace
     {
       const String name = String::format("test-chan-{}", time::monotonic_ns());
 
-      auto listener_res = ipc::ChannelListener::bind(StringView(name.data(), name.size()));
+      auto listener_res = ipc::ChannelListener::bind(StringView(name));
       if (!check(listener_res.is_ok(), "listener bound"))
         return false;
       auto listener = std::move(listener_res.unwrap());
 
       bool client_ok = false;
       auto client_res = Thread::create([&name, &client_ok] {
-        auto chan_res = ipc::Channel::connect(StringView(name.data(), name.size()));
+        auto chan_res = ipc::Channel::connect(StringView(name));
         if (chan_res.is_err())
           return;
         auto chan = std::move(chan_res.unwrap());
@@ -162,7 +162,7 @@ namespace
     auto instance_lock() -> bool
     {
       const String key = String::format("test-lock-{}", time::monotonic_ns());
-      const StringView key_view(key.data(), key.size());
+      const StringView key_view(key);
 
       auto first = ipc::InstanceLock::acquire(key_view);
       if (!check(first.is_ok(), "first acquire ok"))

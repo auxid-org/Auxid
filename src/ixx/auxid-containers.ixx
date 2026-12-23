@@ -167,6 +167,8 @@ namespace au
   {
     // Each helper has a plain loop for constant evaluation, where the C functions behind
     // au::compiler cannot run, so StringView works in constant expressions.
+    AU_NEEDS_TRUSTED("both have n readable chars")
+
     constexpr auto compare(const char *s1, const char *s2, usize n) -> int
     {
       if (n == 0)
@@ -184,10 +186,11 @@ namespace au
         }
         return 0;
       }
-      return compiler::memcmp(s1, s2, n);
+      // SAFETY: the caller passes n readable chars on both sides.
+      AU_UNSAFE return compiler::memcmp(s1, s2, n);
     }
 
-    constexpr auto length(const char *s) -> usize
+    constexpr auto length(AU_NULL_TERMINATED const char *s) -> usize
     {
       if (std::is_constant_evaluated())
       {
@@ -202,7 +205,7 @@ namespace au
       return compiler::strlen(s);
     }
 
-    constexpr auto find(const char *p, usize n, char c) -> const char *
+    AU_NEEDS_TRUSTED("p has n readable chars") constexpr auto find(const char *p, usize n, char c) -> const char *
     {
       if (std::is_constant_evaluated())
       {
@@ -216,6 +219,8 @@ namespace au
       // SAFETY: memchr returns null or a pointer into p, which points at chars.
       AU_UNSAFE return static_cast<const char *>(compiler::memchr(p, c, n));
     }
+
+    AU_NEEDS_TRUSTED("both have as many readable chars as given")
 
     constexpr auto search_substring(const char *haystack, usize h_len, const char *needle, usize n_len, usize pos)
         -> usize
@@ -248,7 +253,7 @@ namespace au
     }
 
     // Whether c is one of the chars of set.
-    constexpr auto in_set(const char *set, usize n, char c) -> bool
+    AU_NEEDS_TRUSTED("set has n readable chars") constexpr auto in_set(const char *set, usize n, char c) -> bool
     {
       for (usize i = 0; i < n; ++i)
       {
@@ -268,17 +273,15 @@ export namespace au
   {
     static constexpr usize npos = static_cast<usize>(-1);
 
-    const char *m_ptr = nullptr;
-    usize m_len = 0;
-
-public:
     constexpr StringView() = default;
+
+    AU_NEEDS_TRUSTED("s points at l readable chars")
 
     constexpr StringView(const char *s, usize l) : m_ptr(s), m_len(l)
     {
     }
 
-    AU_IMPLICIT constexpr StringView(const char *s) : m_ptr(s), m_len(s ? internal::length(s) : 0)
+    AU_IMPLICIT constexpr StringView(AU_NULL_TERMINATED const char *s) : m_ptr(s), m_len(s ? internal::length(s) : 0)
     {
     }
 
@@ -300,8 +303,16 @@ public:
 
     constexpr auto operator[](usize i) const -> char
     {
-      // SAFETY: m_ptr points at m_len readable chars (the caller's promise at construction); the caller keeps
-      // i below it.
+      if AU_UNLIKELY (i >= m_len)
+        panic("StringView index out of bounds");
+      // SAFETY: m_ptr points at m_len readable chars (the caller's promise at construction), and i is below it.
+      AU_UNSAFE return m_ptr[i];
+    }
+
+    // Like v[i], without the bounds check.
+    AU_NEEDS_TRUSTED("i is below size()") [[nodiscard]] constexpr auto get_unchecked(usize i) const -> char
+    {
+      // SAFETY: the caller keeps i below size().
       AU_UNSAFE return m_ptr[i];
     }
 
@@ -367,8 +378,9 @@ public:
 
     [[nodiscard]] constexpr auto back() const -> char
     {
-      // SAFETY: m_ptr points at m_len readable chars (the caller's promise at construction); the caller checks that
-      // the view is not empty.
+      if AU_UNLIKELY (m_len == 0)
+        panic("Called back() on empty StringView");
+      // SAFETY: m_ptr points at m_len readable chars (the caller's promise at construction), and m_len is not 0.
       AU_UNSAFE return m_ptr[m_len - 1];
     }
 
@@ -384,10 +396,11 @@ public:
 
     [[nodiscard]] constexpr auto find(StringView v, usize pos = 0) const -> usize
     {
-      return internal::search_substring(m_ptr, m_len, v.data(), v.size(), pos);
+      // SAFETY: both views point at that many readable chars.
+      AU_UNSAFE return internal::search_substring(m_ptr, m_len, v.data(), v.size(), pos);
     }
 
-    [[nodiscard]] constexpr auto find(const char *s, usize pos = 0) const -> usize
+    [[nodiscard]] constexpr auto find(AU_NULL_TERMINATED const char *s, usize pos = 0) const -> usize
     {
       return find(StringView(s), pos);
     }
@@ -396,7 +409,8 @@ public:
     {
       if (m_len != other.m_len)
         return false;
-      return internal::compare(m_ptr, other.m_ptr, m_len) == 0;
+      // SAFETY: both views have m_len chars.
+      AU_UNSAFE return internal::compare(m_ptr, other.m_ptr, m_len) == 0;
     }
 
     AU_IMPLICIT constexpr operator containers::Span<const char>() const
@@ -418,7 +432,8 @@ public:
     {
       if (prefix.size() > m_len)
         return false;
-      return internal::compare(m_ptr, prefix.data(), prefix.size()) == 0;
+      // SAFETY: both views have at least prefix.size() chars.
+      AU_UNSAFE return internal::compare(m_ptr, prefix.data(), prefix.size()) == 0;
     }
 
     [[nodiscard]] constexpr auto ends_with(StringView suffix) const -> bool
@@ -443,8 +458,8 @@ public:
     [[nodiscard]] constexpr auto find_first_of(StringView set, usize pos = 0) const -> usize
     {
       for (usize i = pos; i < m_len; ++i)
-        if (internal::in_set(set.data(), set.size(), (*this)[i]))
-          return i;
+        // SAFETY: set points at set.size() readable chars.
+        AU_UNSAFE if (internal::in_set(set.data(), set.size(), (*this)[i])) return i;
       return npos;
     }
 
@@ -452,8 +467,8 @@ public:
     [[nodiscard]] constexpr auto find_first_not_of(StringView set, usize pos = 0) const -> usize
     {
       for (usize i = pos; i < m_len; ++i)
-        if (!internal::in_set(set.data(), set.size(), (*this)[i]))
-          return i;
+        // SAFETY: set points at set.size() readable chars.
+        AU_UNSAFE if (!internal::in_set(set.data(), set.size(), (*this)[i])) return i;
       return npos;
     }
 
@@ -461,8 +476,8 @@ public:
     [[nodiscard]] constexpr auto find_last_of(StringView set, usize pos = npos) const -> usize
     {
       for (usize i = (pos < m_len ? pos + 1 : m_len); i-- > 0;)
-        if (internal::in_set(set.data(), set.size(), (*this)[i]))
-          return i;
+        // SAFETY: set points at set.size() readable chars.
+        AU_UNSAFE if (internal::in_set(set.data(), set.size(), (*this)[i])) return i;
       return npos;
     }
 
@@ -470,13 +485,13 @@ public:
     [[nodiscard]] constexpr auto find_last_not_of(StringView set, usize pos = npos) const -> usize
     {
       for (usize i = (pos < m_len ? pos + 1 : m_len); i-- > 0;)
-        if (!internal::in_set(set.data(), set.size(), (*this)[i]))
-          return i;
+        // SAFETY: set points at set.size() readable chars.
+        AU_UNSAFE if (!internal::in_set(set.data(), set.size(), (*this)[i])) return i;
       return npos;
     }
 
     // The view without leading and trailing chars from set (by default ASCII whitespace).
-    [[nodiscard]] constexpr auto trim(StringView set = StringView(" \t\n\v\f\r", 6)) const -> StringView
+    [[nodiscard]] constexpr auto trim(StringView set = " \t\n\v\f\r") const -> StringView
     {
       const usize first = find_first_not_of(set);
       if (first == npos)
@@ -488,6 +503,10 @@ public:
     // The tokens between chars of delimiters, as views into this one, produced lazily:
     //   for (StringView field : line.split(" \t")) ...
     [[nodiscard]] constexpr auto split(StringView delimiters, SplitMode mode = SplitMode::SkipEmpty) const -> SplitView;
+
+private:
+    const char *m_ptr = nullptr;
+    usize m_len = 0;
   };
 } // namespace au
 
@@ -712,7 +731,7 @@ private:
       AU_UNSAFE return is_short() ? m_storage.s.data : m_storage.l.ptr;
     }
 
-    [[nodiscard]] auto get_data() const -> const char *
+    AU_NULL_TERMINATED [[nodiscard]] auto get_data() const -> const char *
     {
       // SAFETY: is_short() says which layout is alive.
       AU_UNSAFE return is_short() ? m_storage.s.data : m_storage.l.ptr;
@@ -772,7 +791,7 @@ public:
     }
 
     // SAFETY: starts the short layout, empty, before anything reads it.
-    AU_UNSAFE AU_IMPLICIT BasicString(const char *str)
+    AU_UNSAFE AU_IMPLICIT BasicString(AU_NULL_TERMINATED const char *str)
       requires std::default_initializable<A>
     {
       m_storage.s.size_shifted = 0;
@@ -783,7 +802,7 @@ public:
     }
 
     // SAFETY: starts the short layout, empty, before anything reads it.
-    AU_UNSAFE BasicString(const char *str, usize len)
+    AU_UNSAFE AU_NEEDS_TRUSTED("str points at len readable chars") BasicString(const char *str, usize len)
       requires std::default_initializable<A>
     {
       m_storage.s.size_shifted = 0;
@@ -845,7 +864,7 @@ public:
     AU_UNSAFE BasicString(const BasicString &other) : m_allocator(other.m_allocator)
     {
       m_storage.s.size_shifted = 0;
-      assign(StringView(other.data(), other.size()));
+      assign(StringView(other));
     }
 
     // Copies keep the source's allocator, as moves do: the copy constructor
@@ -861,7 +880,7 @@ public:
           destroy();
           m_allocator = other.m_allocator;
         }
-        assign(StringView(other.data(), other.size()));
+        assign(StringView(other));
       }
       return *this;
     }
@@ -874,7 +893,7 @@ public:
     [[nodiscard]] auto clone() const -> BasicString
     {
       BasicString new_str(m_allocator);
-      new_str.assign(StringView(get_data(), get_size()));
+      new_str.assign(StringView(*this));
       return new_str;
     }
 
@@ -1014,12 +1033,12 @@ public:
     }
 
 public:
-    [[nodiscard]] auto c_str() const -> const char *
+    AU_NULL_TERMINATED [[nodiscard]] auto c_str() const -> const char *
     {
       return get_data();
     }
 
-    [[nodiscard]] auto data() const -> const char *
+    AU_NULL_TERMINATED [[nodiscard]] auto data() const -> const char *
     {
       return get_data();
     }
@@ -1048,7 +1067,8 @@ public:
     auto push(char c) -> void
     {
       char tmp = c;
-      append(StringView(&tmp, 1));
+      // SAFETY: one char.
+      AU_UNSAFE append(StringView(&tmp, 1));
     }
 
     auto pop() -> void
@@ -1166,21 +1186,17 @@ public:
 
     [[nodiscard]] auto back() -> char &
     {
-#if !defined(NDEBUG)
-      if (get_size() == 0)
+      if AU_UNLIKELY (get_size() == 0)
         panic("Called back() on empty String");
-#endif
-      // SAFETY: the caller checks that the string is not empty; debug builds panic.
+      // SAFETY: not empty, as checked above.
       AU_UNSAFE return get_data()[get_size() - 1];
     }
 
     [[nodiscard]] auto back() const -> const char &
     {
-#if !defined(NDEBUG)
-      if (get_size() == 0)
+      if AU_UNLIKELY (get_size() == 0)
         panic("Called back() on empty String");
-#endif
-      // SAFETY: the caller checks that the string is not empty; debug builds panic.
+      // SAFETY: not empty, as checked above.
       AU_UNSAFE return get_data()[get_size() - 1];
     }
 
@@ -1196,7 +1212,8 @@ public:
 
     AU_IMPLICIT operator StringView() const
     {
-      return StringView(get_data(), get_size());
+      // SAFETY: the buffer holds get_size() chars.
+      AU_UNSAFE return StringView(get_data(), get_size());
     }
 
     [[nodiscard]] auto as_bytes() const -> Span<const u8>
@@ -1208,17 +1225,17 @@ public:
 
     [[nodiscard]] auto find(char c, usize pos = 0) const -> usize
     {
-      return StringView(get_data(), get_size()).find(c, pos);
+      return StringView(*this).find(c, pos);
     }
 
     [[nodiscard]] auto find(StringView v, usize pos = 0) const -> usize
     {
-      return StringView(get_data(), get_size()).find(v, pos);
+      return StringView(*this).find(v, pos);
     }
 
-    [[nodiscard]] auto find(const char *s, usize pos = 0) const -> usize
+    [[nodiscard]] auto find(AU_NULL_TERMINATED const char *s, usize pos = 0) const -> usize
     {
-      return StringView(get_data(), get_size()).find(StringView(s), pos);
+      return StringView(*this).find(StringView(s), pos);
     }
 
     auto operator+=(StringView other) -> void
@@ -1239,7 +1256,7 @@ public:
 
     [[nodiscard]] auto substr(usize pos, usize count = npos) const -> StringView
     {
-      return StringView(get_data(), get_size()).substr(pos, count);
+      return StringView(*this).substr(pos, count);
     }
 
     // Formatting uses the vendored {fmt}, in both libraries: fmt's format syntax, and a type of
@@ -1307,7 +1324,7 @@ public:
     }
 
     template<typename... Args>
-    static auto format(StringView fmt, Args &&...args) -> BasicString
+    static auto format(StringView fmt, AU_NULL_TERMINATED Args &&...args) -> BasicString
       requires std::default_initializable<A>
     {
       // SAFETY: converted holds copies or views of args, which outlive this call.
@@ -1324,12 +1341,12 @@ public:
 
 export namespace au
 {
-  constexpr auto operator==(StringView lhs, const char *rhs) -> bool
+  constexpr auto operator==(StringView lhs, AU_NULL_TERMINATED const char *rhs) -> bool
   {
     return lhs == StringView(rhs);
   }
 
-  constexpr auto operator==(const char *lhs, StringView rhs) -> bool
+  constexpr auto operator==(AU_NULL_TERMINATED const char *lhs, StringView rhs) -> bool
   {
     return StringView(lhs) == rhs;
   }
@@ -1346,27 +1363,27 @@ export namespace au::containers
     }
     if (lhs.size() != rhs.size())
       return false;
-    return StringView(lhs.data(), lhs.size()) == StringView(rhs.data(), rhs.size());
+    return StringView(lhs) == StringView(rhs);
   }
 
   template<class A> inline auto operator==(const BasicString<A> &lhs, StringView rhs) -> bool
   {
-    return StringView(lhs.data(), lhs.size()) == rhs;
+    return StringView(lhs) == rhs;
   }
 
   template<class A> inline auto operator==(StringView lhs, const BasicString<A> &rhs) -> bool
   {
-    return lhs == StringView(rhs.data(), rhs.size());
+    return lhs == StringView(rhs);
   }
 
-  template<class A> inline auto operator==(const BasicString<A> &lhs, const char *rhs) -> bool
+  template<class A> inline auto operator==(const BasicString<A> &lhs, AU_NULL_TERMINATED const char *rhs) -> bool
   {
-    return StringView(lhs.data(), lhs.size()) == StringView(rhs);
+    return StringView(lhs) == StringView(rhs);
   }
 
-  template<class A> inline auto operator==(const char *lhs, const BasicString<A> &rhs) -> bool
+  template<class A> inline auto operator==(AU_NULL_TERMINATED const char *lhs, const BasicString<A> &rhs) -> bool
   {
-    return StringView(lhs) == StringView(rhs.data(), rhs.size());
+    return StringView(lhs) == StringView(rhs);
   }
 
   template<class A> inline auto operator+(const BasicString<A> &lhs, StringView rhs) -> BasicString<A>
@@ -1396,12 +1413,14 @@ export namespace au::containers
     return result;
   }
 
-  template<class A> inline auto operator+(const char *lhs, const BasicString<A> &rhs) -> BasicString<A>
+  template<class A>
+  inline auto operator+(AU_NULL_TERMINATED const char *lhs, const BasicString<A> &rhs) -> BasicString<A>
   {
     return StringView(lhs) + rhs;
   }
 
-  template<class A> inline auto operator+(const BasicString<A> &lhs, const char *rhs) -> BasicString<A>
+  template<class A>
+  inline auto operator+(const BasicString<A> &lhs, AU_NULL_TERMINATED const char *rhs) -> BasicString<A>
   {
     return lhs + StringView(rhs);
   }
@@ -1658,7 +1677,8 @@ public:
       AU_UNSAFE return std::move(m_val);
     }
 
-    constexpr auto expect(const char *msg, std::source_location loc = std::source_location::current()) & -> T &
+    constexpr auto expect(AU_NULL_TERMINATED const char *msg,
+                          std::source_location loc = std::source_location::current()) & -> T &
     {
       if (!m_has_value)
         panic(msg, loc);
@@ -1815,7 +1835,7 @@ export namespace au::ascii
 
   [[nodiscard]] constexpr auto starts_with_ignore_case(StringView text, StringView prefix) -> bool
   {
-    return prefix.size() <= text.size() && compare_ignore_case(StringView(text.data(), prefix.size()), prefix) == 0;
+    return prefix.size() <= text.size() && compare_ignore_case(text.substr(0, prefix.size()), prefix) == 0;
   }
 
   [[nodiscard]] constexpr auto ends_with_ignore_case(StringView text, StringView suffix) -> bool
@@ -1891,7 +1911,7 @@ public:
     {
     }
 
-    AU_IMPLICIT Error(const char *msg) : message(String(msg))
+    AU_IMPLICIT Error(AU_NULL_TERMINATED const char *msg) : message(String(msg))
     {
     }
 
@@ -1932,7 +1952,7 @@ public:
       return std::move(*this);
     }
 
-    [[nodiscard]] auto domain_name() const -> const char *
+    AU_NULL_TERMINATED [[nodiscard]] auto domain_name() const -> const char *
     {
       switch (domain)
       {
@@ -2062,8 +2082,8 @@ public:
       if (this != &other)
       {
         clear();
-        if (m_data)
-          m_allocator.free(m_data, m_capacity * sizeof(T), alignof(T));
+        // SAFETY: m_data came from m_allocator with this size, and nothing uses it any more.
+        AU_UNSAFE if (m_data) m_allocator.free(m_data, m_capacity * sizeof(T), alignof(T));
         m_allocator = std::move(other.m_allocator);
         m_data = other.m_data;
         m_size = other.m_size;
@@ -2103,8 +2123,8 @@ public:
         clear();
         if (!memory::same_allocator(m_allocator, other.m_allocator))
         {
-          if (m_data)
-            m_allocator.free(m_data, m_capacity * sizeof(T), alignof(T));
+          // SAFETY: m_data came from m_allocator with this size, and nothing uses it any more.
+          AU_UNSAFE if (m_data) m_allocator.free(m_data, m_capacity * sizeof(T), alignof(T));
           m_data = nullptr;
           m_capacity = 0;
           m_allocator = other.m_allocator;
@@ -2134,8 +2154,8 @@ public:
     ~CompactVecBase()
     {
       clear();
-      if (m_data)
-        m_allocator.free(m_data, m_capacity * sizeof(T), alignof(T));
+      // SAFETY: m_data came from m_allocator with this size, and nothing uses it any more.
+      AU_UNSAFE if (m_data) m_allocator.free(m_data, m_capacity * sizeof(T), alignof(T));
     }
 
     template<typename... Args> auto emplace_back(Args &&...args) -> T &
@@ -2143,7 +2163,8 @@ public:
       if (m_size >= m_capacity)
       {
         // The arguments may refer to an element of this vector, so use them before the buffer moves.
-        T value(std::forward<Args>(args)...);
+        // SAFETY: runs a constructor that the caller chose. What that one needs is checked at the call.
+        AU_UNSAFE T value(std::forward<Args>(args)...);
         grow();
         // SAFETY: m_size < m_capacity after grow().
         AU_UNSAFE au::construct_at(&m_data[m_size], std::move(value));
@@ -2293,21 +2314,30 @@ public:
 
     auto operator[](size_type idx) -> T &
     {
-#if !defined(NDEBUG)
-      if (idx >= m_size)
+      if AU_UNLIKELY (idx >= m_size)
         panic("CompactVecBase index out of bounds");
-#endif
-      // SAFETY: the caller keeps idx below size(); debug builds panic.
+      // SAFETY: idx is below size(), as checked above.
       AU_UNSAFE return m_data[idx];
     }
 
     auto operator[](size_type idx) const -> const T &
     {
-#if !defined(NDEBUG)
-      if (idx >= m_size)
+      if AU_UNLIKELY (idx >= m_size)
         panic("CompactVecBase index out of bounds");
-#endif
-      // SAFETY: the caller keeps idx below size(); debug builds panic.
+      // SAFETY: idx is below size(), as checked above.
+      AU_UNSAFE return m_data[idx];
+    }
+
+    // Like v[idx], without the bounds check.
+    AU_NEEDS_TRUSTED("idx is below size()") [[nodiscard]] auto get_unchecked(size_type idx) -> T &
+    {
+      // SAFETY: the caller keeps idx below size().
+      AU_UNSAFE return m_data[idx];
+    }
+
+    AU_NEEDS_TRUSTED("idx is below size()") [[nodiscard]] auto get_unchecked(size_type idx) const -> const T &
+    {
+      // SAFETY: the caller keeps idx below size().
       AU_UNSAFE return m_data[idx];
     }
 
@@ -2345,13 +2375,17 @@ public:
 
     auto back() -> T &
     {
-      // SAFETY: the caller checks that the vector is not empty.
+      if AU_UNLIKELY (m_size == 0)
+        panic("CompactVecBase: called back() on an empty vector");
+      // SAFETY: not empty, as checked above.
       AU_UNSAFE return m_data[m_size - 1];
     }
 
     auto back() const -> const T &
     {
-      // SAFETY: the caller checks that the vector is not empty.
+      if AU_UNLIKELY (m_size == 0)
+        panic("CompactVecBase: called back() on an empty vector");
+      // SAFETY: not empty, as checked above.
       AU_UNSAFE return m_data[m_size - 1];
     }
 
@@ -2405,7 +2439,8 @@ private:
             au::destroy_at(&m_data[i]);
           }
         }
-        m_allocator.free(m_data, m_capacity * sizeof(T), alignof(T));
+        // SAFETY: m_data came from m_allocator with this size, and nothing uses it any more.
+        AU_UNSAFE m_allocator.free(m_data, m_capacity * sizeof(T), alignof(T));
       }
       m_data = new_data;
       m_capacity = new_cap;
@@ -2652,7 +2687,7 @@ export namespace au::containers
       return hash_string_view(sv);
     }
 
-    [[nodiscard]] auto operator()(const char *s) const noexcept -> u64
+    [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s) const noexcept -> u64
     {
       return hash_string_view(StringView(s));
     }
@@ -2662,7 +2697,7 @@ export namespace au::containers
       return hash_bytes(sv.data(), sv.size(), seed);
     }
 
-    [[nodiscard]] auto operator()(const char *s, u64 seed) const noexcept -> u64
+    [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s, u64 seed) const noexcept -> u64
     {
       const StringView sv(s);
       return hash_bytes(sv.data(), sv.size(), seed);
@@ -2678,7 +2713,7 @@ export namespace au::containers
       return hash_string_view(sv);
     }
 
-    [[nodiscard]] auto operator()(const char *s) const noexcept -> u64
+    [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s) const noexcept -> u64
     {
       return hash_string_view(StringView(s));
     }
@@ -2688,7 +2723,7 @@ export namespace au::containers
       return hash_bytes(sv.data(), sv.size(), seed);
     }
 
-    [[nodiscard]] auto operator()(const char *s, u64 seed) const noexcept -> u64
+    [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s, u64 seed) const noexcept -> u64
     {
       const StringView sv(s);
       return hash_bytes(sv.data(), sv.size(), seed);
@@ -2697,12 +2732,12 @@ export namespace au::containers
 
   template<> struct Hash<const char *>
   {
-    [[nodiscard]] auto operator()(const char *s) const noexcept -> u64
+    [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s) const noexcept -> u64
     {
       return hash_string_view(StringView(s));
     }
 
-    [[nodiscard]] auto operator()(const char *s, u64 seed) const noexcept -> u64
+    [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s, u64 seed) const noexcept -> u64
     {
       const StringView sv(s);
       return hash_bytes(sv.data(), sv.size(), seed);
@@ -2742,7 +2777,9 @@ export namespace au::containers
     return seed ^ (detail::int_mix(value) + 0x9E3779B97F4A7C15ULL + (seed << 6) + (seed >> 2));
   }
 
-  template<typename It> [[nodiscard]] inline auto hash_combine_range(u64 seed, It first, It last) noexcept -> u64
+  template<typename It>
+  AU_NEEDS_TRUSTED("first and last are a valid range")
+  [[nodiscard]] inline auto hash_combine_range(u64 seed, It first, It last) noexcept -> u64
   {
     using value_type = std::remove_cvref_t<decltype(*first)>;
     Hash<value_type> hasher{};
@@ -3373,14 +3410,14 @@ public:
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, Key, K2>
-    [[nodiscard]] auto find_entry(const K2 &key) -> Entry *
+    [[nodiscard]] auto find_entry(AU_NULL_TERMINATED const K2 &key) -> Entry *
     {
       return find_entry_impl(key);
     }
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, Key, K2>
-    [[nodiscard]] auto find_entry(const K2 &key) const -> const Entry *
+    [[nodiscard]] auto find_entry(AU_NULL_TERMINATED const K2 &key) const -> const Entry *
     {
       return find_entry_impl(key);
     }
@@ -3392,7 +3429,7 @@ public:
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, Key, K2>
-    [[nodiscard]] auto contains(const K2 &key) const -> bool
+    [[nodiscard]] auto contains(AU_NULL_TERMINATED const K2 &key) const -> bool
     {
       return find_entry(key) != nullptr;
     }
@@ -3404,7 +3441,7 @@ public:
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, Key, K2>
-    auto erase(const K2 &key) -> bool
+    auto erase(AU_NULL_TERMINATED const K2 &key) -> bool
     {
       return erase_impl(key);
     }
@@ -3495,7 +3532,7 @@ public:
     }
 
 private:
-    template<class K> [[nodiscard]] auto hash_key(const K &key) const noexcept -> u64
+    template<class K> [[nodiscard]] auto hash_key(AU_NULL_TERMINATED const K &key) const noexcept -> u64
     {
       if constexpr (SeedableHasher<Hasher, K>)
         return m_hasher(key, m_seed);
@@ -3561,7 +3598,8 @@ private:
       const size_type idx_bytes = m_capacity * sizeof(u32);
       const size_type total = ctrl_padded + idx_bytes;
       AllocatorT alloc = m_entries.get_allocator();
-      alloc.free(m_ctrl, total, kCtrlAlign);
+      // SAFETY: m_ctrl came from this allocator with this size, and is cleared below.
+      AU_UNSAFE alloc.free(m_ctrl, total, kCtrlAlign);
       m_ctrl = nullptr;
       m_index = nullptr;
       m_capacity = 0;
@@ -3639,8 +3677,10 @@ private:
           const u32 bit = m.lowest();
           // SAFETY: bit is inside the group, so the slot is below m_capacity.
           AU_UNSAFE const u32 entry_idx = m_index[seq.offset() + bit];
-          if AU_LIKELY (m_eq(m_key_of(m_entries[entry_idx]), key))
-            return m_entries[entry_idx];
+          // SAFETY: m_index only holds indices of entries.
+          AU_UNSAFE Entry &entry = m_entries.get_unchecked(entry_idx);
+          if AU_LIKELY (m_eq(m_key_of(entry), key))
+            return entry;
         }
 
         if (tombstone_slot == kNoSlot)
@@ -3677,7 +3717,7 @@ private:
       panic("HashTable::find_or_emplace: probe sequence exhausted");
     }
 
-    template<class K> [[nodiscard]] auto find_entry_impl(const K &key) const -> Entry *
+    template<class K> [[nodiscard]] auto find_entry_impl(AU_NULL_TERMINATED const K &key) const -> Entry *
     {
       if (m_capacity == 0)
         return nullptr;
@@ -3694,10 +3734,12 @@ private:
           const u32 bit = m.lowest();
           // SAFETY: bit is inside the group, so the slot is below m_capacity.
           AU_UNSAFE const u32 entry_idx = m_index[seq.offset() + bit];
-          if AU_LIKELY (m_eq(m_key_of(m_entries[entry_idx]), key))
+          // SAFETY: m_index only holds indices of entries.
+          AU_UNSAFE const Entry &entry = m_entries.get_unchecked(entry_idx);
+          if AU_LIKELY (m_eq(m_key_of(entry), key))
           {
             // SAFETY: the callers that are const only hand out a pointer to const.
-            AU_UNSAFE return const_cast<Entry *>(&m_entries[entry_idx]);
+            AU_UNSAFE return const_cast<Entry *>(&entry);
           }
         }
         if (g.match_empty().any())
@@ -3707,7 +3749,7 @@ private:
       return nullptr;
     }
 
-    template<class K> auto erase_impl(const K &key) -> bool
+    template<class K> auto erase_impl(AU_NULL_TERMINATED const K &key) -> bool
     {
       if (m_capacity == 0)
         return false;
@@ -3750,7 +3792,7 @@ private:
       return false;
     }
 
-    template<class K> auto relocate_index(const K &key, u32 old_idx, u32 new_idx) noexcept -> void
+    template<class K> auto relocate_index(AU_NULL_TERMINATED const K &key, u32 old_idx, u32 new_idx) noexcept -> void
     {
       const u64 h = hash_key(key);
       const u8 h2v = swiss::h2(h);
@@ -3888,7 +3930,7 @@ public:
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, K, K2>
-    [[nodiscard]] auto find(const K2 &key) -> V *
+    [[nodiscard]] auto find(AU_NULL_TERMINATED const K2 &key) -> V *
     {
       auto *entry = m_table.find_entry(key);
       // SAFETY: find_entry returns null or an entry of the table.
@@ -3897,7 +3939,7 @@ public:
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, K, K2>
-    [[nodiscard]] auto find(const K2 &key) const -> const V *
+    [[nodiscard]] auto find(AU_NULL_TERMINATED const K2 &key) const -> const V *
     {
       auto *entry = m_table.find_entry(key);
       // SAFETY: find_entry returns null or an entry of the table.
@@ -3911,7 +3953,7 @@ public:
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, K, K2>
-    [[nodiscard]] auto contains(const K2 &key) const -> bool
+    [[nodiscard]] auto contains(AU_NULL_TERMINATED const K2 &key) const -> bool
     {
       return m_table.contains(key);
     }
@@ -3923,7 +3965,7 @@ public:
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, K, K2>
-    auto erase(const K2 &key) -> bool
+    auto erase(AU_NULL_TERMINATED const K2 &key) -> bool
     {
       return m_table.erase(key);
     }
@@ -4094,7 +4136,7 @@ public:
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, K, K2>
-    [[nodiscard]] auto contains(const K2 &key) const -> bool
+    [[nodiscard]] auto contains(AU_NULL_TERMINATED const K2 &key) const -> bool
     {
       return m_table.contains(key);
     }
@@ -4106,7 +4148,7 @@ public:
 
     template<class K2>
       requires TransparentLookup<Hasher, KeyEq, K, K2>
-    auto erase(const K2 &key) -> bool
+    auto erase(AU_NULL_TERMINATED const K2 &key) -> bool
     {
       return m_table.erase(key);
     }
@@ -4304,7 +4346,8 @@ public:
       const Slot &slot = m_slots[k.idx];
       if (slot.generation != k.gen)
         return nullptr;
-      return &m_dense[slot.dense_idx];
+      // SAFETY: a live slot holds the index of its value.
+      AU_UNSAFE return &m_dense.get_unchecked(slot.dense_idx);
     }
 
     [[nodiscard]] auto get(Key k) const -> const T *
@@ -4314,7 +4357,8 @@ public:
       const Slot &slot = m_slots[k.idx];
       if (slot.generation != k.gen)
         return nullptr;
-      return &m_dense[slot.dense_idx];
+      // SAFETY: a live slot holds the index of its value.
+      AU_UNSAFE return &m_dense.get_unchecked(slot.dense_idx);
     }
 
     [[nodiscard]] auto contains(Key k) const -> bool
@@ -4628,7 +4672,7 @@ export namespace au
     // Writes the text form, lowercase and without braces, with no allocation.
     constexpr auto write_string(std::span<char, STRING_LENGTH> out) const -> void
     {
-      constexpr StringView DIGITS("0123456789abcdef", 16);
+      constexpr StringView DIGITS("0123456789abcdef");
       u8 bytes[16] = {};
       to_bytes(bytes);
       usize pos = 0;
@@ -4649,7 +4693,8 @@ export namespace au
     {
       char text[STRING_LENGTH] = {};
       write_string(text);
-      return String(StringView(text, STRING_LENGTH));
+      // SAFETY: write_string filled all of text.
+      AU_UNSAFE return String(StringView(text, STRING_LENGTH));
     }
 
     // Field by field, data4 byte by byte. Written out: GCC 15 crashes importing a defaulted
@@ -4723,7 +4768,8 @@ export namespace au::literals
   // "5b1b31a1-9562-11d2-8e3f-00a0c969723b"_guid, checked when it compiles.
   consteval auto operator""_guid(const char *text, usize len) -> Guid
   {
-    const Option<Guid> guid = Guid::parse(StringView(text, len));
+    // SAFETY: the compiler passes the literal and its length.
+    AU_UNSAFE const Option<Guid> guid = Guid::parse(StringView(text, len));
     if (guid.is_none())
     {
       detail::invalid_guid_literal();
@@ -4739,7 +4785,8 @@ export namespace au
   // stays fully generic for callers that want their own E.
   template<typename T> using Result = ResultT<T, Error>;
 
-  template<typename... Args> [[nodiscard]] inline auto fail(StringView fmt, Args &&...args) -> Unexpected<String>
+  template<typename... Args>
+  [[nodiscard]] inline auto fail(StringView fmt, AU_NULL_TERMINATED Args &&...args) -> Unexpected<String>
   {
     return fail(String::format(fmt, std::forward<Args>(args)...));
   }

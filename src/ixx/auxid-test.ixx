@@ -50,7 +50,7 @@ export namespace au::test
     { t.to_string() } -> std::convertible_to<String>;
   };
 
-  template<typename T> auto to_string(const T &value) -> String
+  template<typename T> auto to_string(AU_NULL_TERMINATED const T &value) -> String
   {
     using Decayed = std::decay_t<T>;
 
@@ -183,7 +183,9 @@ public:
       return m_units;
     }
 
-    template<typename T1, typename T2> auto check_eq(const T1 &lhs, const T2 &rhs, const char *description) -> bool
+    template<typename T1, typename T2>
+    auto check_eq(AU_NULL_TERMINATED const T1 &lhs, AU_NULL_TERMINATED const T2 &rhs,
+                  AU_NULL_TERMINATED const char *description) -> bool
     {
       if (lhs != rhs)
       {
@@ -193,7 +195,9 @@ public:
       return true;
     }
 
-    template<typename T1, typename T2> auto check_neq(const T1 &lhs, const T2 &rhs, const char *description) -> bool
+    template<typename T1, typename T2>
+    auto check_neq(AU_NULL_TERMINATED const T1 &lhs, AU_NULL_TERMINATED const T2 &rhs,
+                   AU_NULL_TERMINATED const char *description) -> bool
     {
       if (lhs == rhs)
       {
@@ -204,8 +208,8 @@ public:
     }
 
     template<typename T>
-    auto check_approx(const T lhs, const T rhs, const char *description, const T epsilon = static_cast<T>(0.001))
-        -> bool
+    auto check_approx(const T lhs, const T rhs, AU_NULL_TERMINATED const char *description,
+                      const T epsilon = static_cast<T>(0.001)) -> bool
     {
       static_assert(std::is_floating_point_v<T>, "check_approx only works for floats/doubles");
 
@@ -230,7 +234,7 @@ public:
       return true;
     }
 
-    auto check(const bool value, const char *description) -> bool
+    auto check(const bool value, AU_NULL_TERMINATED const char *description) -> bool
     {
       if (!value)
       {
@@ -242,7 +246,7 @@ public:
       return true;
     }
 
-    auto check_not(const bool value, const char *description) -> bool
+    auto check_not(const bool value, AU_NULL_TERMINATED const char *description) -> bool
     {
       if (value)
       {
@@ -254,13 +258,13 @@ public:
       return true;
     }
 
-    auto add_test(const char *name, TestFunctor functor) -> void
+    auto add_test(AU_NULL_TERMINATED const char *name, TestFunctor functor) -> void
     {
       m_units.push_back({String(name), std::move(functor)});
     }
 
 private:
-    auto print_fail(const char *desc, const String &v1, const String &v2) -> void
+    auto print_fail(AU_NULL_TERMINATED const char *desc, const String &v1, const String &v2) -> void
     {
       // SAFETY: desc is null-terminated, and fmt checked the arguments when this compiled.
       AU_UNSAFE detail::write_stdout(fmt::format("{}    {}... {}FAILED\n      Expected: {}\n      Actual:   {}{}\n",

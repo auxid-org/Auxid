@@ -104,6 +104,8 @@ export namespace au::compiler
   // The C string functions Auxid uses. A freestanding environment must provide them (the
   // compiler emits calls to the mem* ones anyway); the builtins let the compiler inline
   // them even under -ffreestanding, which implies -fno-builtin.
+  AU_NEEDS_TRUSTED("both have n readable bytes")
+
   inline auto memcmp(const void *lhs, const void *rhs, std::size_t n) noexcept -> int
   {
 #if AUXID_FREESTANDING
@@ -120,7 +122,7 @@ export namespace au::compiler
 #endif
   }
 
-  inline auto strlen(const char *s) noexcept -> std::size_t
+  inline auto strlen(AU_NULL_TERMINATED const char *s) noexcept -> std::size_t
   {
 #if AUXID_FREESTANDING
 #  if defined(__clang__) || defined(__GNUC__)
@@ -135,6 +137,8 @@ export namespace au::compiler
     AU_UNSAFE return std::strlen(s);
 #endif
   }
+
+  AU_NEEDS_TRUSTED("p has n readable bytes")
 
   inline auto memchr(const void *p, int c, std::size_t n) noexcept -> const void *
   {
@@ -152,6 +156,8 @@ export namespace au::compiler
 #endif
   }
 
+  AU_NEEDS_TRUSTED("both have n bytes, which do not overlap")
+
   inline auto memcpy(void *AU_IN(d) dst, const void *src, std::size_t n) noexcept -> void *AU_IN(d)
   {
 #if AUXID_FREESTANDING
@@ -168,6 +174,8 @@ export namespace au::compiler
 #endif
   }
 
+  AU_NEEDS_TRUSTED("both have n bytes")
+
   inline auto memmove(void *AU_IN(d) dst, const void *src, std::size_t n) noexcept -> void *AU_IN(d)
   {
 #if AUXID_FREESTANDING
@@ -183,6 +191,8 @@ export namespace au::compiler
     AU_UNSAFE return std::memmove(dst, src, n);
 #endif
   }
+
+  AU_NEEDS_TRUSTED("dst has n writable bytes")
 
   inline auto memset(void *dst, int value, std::size_t n) noexcept -> void *
   {
@@ -208,13 +218,15 @@ export namespace au
     return compiler::addressof(arg);
   }
 
-  template<class T, class... Args> constexpr auto construct_at(T *AU_IN(p) p, Args &&...args) -> T *AU_IN(p)
+  template<class T, class... Args>
+  AU_NEEDS_TRUSTED("p is storage for a T that holds no live object")
+  constexpr auto construct_at(T *AU_IN(p) p, Args &&...args) -> T *AU_IN(p)
   {
     // SAFETY: the caller passes storage for a T that holds no live object, as for std::construct_at.
     AU_UNSAFE return ::new (static_cast<void *>(p)) T(static_cast<Args &&>(args)...);
   }
 
-  template<class T> constexpr auto destroy_at(T *p) -> void
+  template<class T> AU_NEEDS_TRUSTED("p is a live T that nobody uses again") constexpr auto destroy_at(T *p) -> void
   {
     if constexpr (std::is_array_v<T>)
     {
@@ -234,30 +246,41 @@ export namespace au
 
 export namespace au
 {
-  template<typename E> struct Unexpected
+  template<typename E> class Unexpected
   {
-    E val;
-
-    constexpr explicit Unexpected(E &&v) : val(std::move(v))
+public:
+    constexpr explicit Unexpected(AU_NULL_TERMINATED E &&v) : m_val(std::move(v))
     {
     }
 
-    constexpr explicit Unexpected(const E &v) : val(v)
+    constexpr explicit Unexpected(AU_NULL_TERMINATED const E &v) : m_val(v)
     {
     }
+
+    // Moves the error out.
+    AU_NULL_TERMINATED [[nodiscard]] constexpr auto take() && -> E
+    {
+      // SAFETY: if this is a pointer to text, the constructors needed it to be null-terminated.
+      AU_UNSAFE return std::move(m_val);
+    }
+
+private:
+    E m_val;
   };
 
-  template<typename E> [[nodiscard]] constexpr auto fail(E &&error) -> Unexpected<std::decay_t<E>>
+  template<typename E> [[nodiscard]] constexpr auto fail(AU_NULL_TERMINATED E &&error) -> Unexpected<std::decay_t<E>>
   {
     return Unexpected<std::decay_t<E>>(std::forward<E>(error));
   }
 
-  [[noreturn]] extern AUXID_API auto panic_handler(const char *msg, const char *file, u32 line) -> void;
+  [[noreturn]] extern AUXID_API auto panic_handler(AU_NULL_TERMINATED const char *msg,
+                                                   AU_NULL_TERMINATED const char *file, u32 line) -> void;
 
-  [[noreturn]] AUXID_API auto panic_at(const char *msg, const char *file, u32 line) -> void;
+  [[noreturn]] AUXID_API auto panic_at(AU_NULL_TERMINATED const char *msg, AU_NULL_TERMINATED const char *file,
+                                       u32 line) -> void;
 
-  [[noreturn]] AUXID_API auto panic(const char *msg, std::source_location loc = std::source_location::current())
-      -> void;
+  [[noreturn]] AUXID_API auto panic(AU_NULL_TERMINATED const char *msg,
+                                    std::source_location loc = std::source_location::current()) -> void;
 } // namespace au
 
 #if !AUXID_FREESTANDING
@@ -298,7 +321,7 @@ public:
     }
 
     template<typename ErrT>
-    AU_IMPLICIT constexpr ResultT(Unexpected<ErrT> &&failure) : m_err(std::move(failure.val)), m_is_ok(false)
+    AU_IMPLICIT constexpr ResultT(Unexpected<ErrT> &&failure) : m_err(std::move(failure).take()), m_is_ok(false)
     {
     }
 
@@ -546,7 +569,7 @@ public:
     }
 
     template<typename ErrT>
-    AU_IMPLICIT constexpr ResultT(Unexpected<ErrT> &&failure) : m_err(std::move(failure.val)), m_is_ok(false)
+    AU_IMPLICIT constexpr ResultT(Unexpected<ErrT> &&failure) : m_err(std::move(failure).take()), m_is_ok(false)
     {
     }
 

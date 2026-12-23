@@ -45,7 +45,7 @@ namespace au::proc
   {
 #if defined(AU_PLATFORM_WASM)
 
-    [[nodiscard]] auto wasm_absent(const char *op) -> Error
+    [[nodiscard]] auto wasm_absent(AU_NULL_TERMINATED const char *op) -> Error
     {
       return Error(String::format("{}: not expressible in a wasm sandbox", op));
     }
@@ -170,7 +170,8 @@ namespace au::proc
         for (usize b = 0; b < backslashes; b++)
           cmdline.append("\\");
         backslashes = 0;
-        cmdline.append(StringView(&c, 1));
+        // SAFETY: one char.
+        AU_UNSAFE cmdline.append(StringView(&c, 1));
       }
       for (usize b = 0; b < backslashes * 2; b++)
         cmdline.append("\\");
@@ -373,10 +374,10 @@ namespace au::proc
       for (usize i = 0; i < opts.args.size(); i++)
       {
         cmdline.append(" ");
-        append_quoted_arg(cmdline, StringView(opts.args[i].data(), opts.args[i].size()));
+        append_quoted_arg(cmdline, StringView(opts.args[i]));
       }
     }
-    Vec<wchar_t> wcmdline = widen_z(StringView(cmdline.data(), cmdline.size()));
+    Vec<wchar_t> wcmdline = widen_z(StringView(cmdline));
 
     auto io_in = AU_TRY(prepare_stdio(opts.stdin_mode, win32::STD_INPUT_HANDLE_, true));
     auto io_out = AU_TRY(prepare_stdio(opts.stdout_mode, win32::STD_OUTPUT_HANDLE_, false));
@@ -395,7 +396,7 @@ namespace au::proc
         joined.append(StringView((*opts.env)[i].second.data(), (*opts.env)[i].second.size()));
         joined.append(StringView("\0", 1));
       }
-      env_block = widen_z(StringView(joined.data(), joined.size()));
+      env_block = widen_z(StringView(joined));
       env_block.push_back(L'\0'); // block must end double-null even when empty
       creation_flags |= win32::CREATE_UNICODE_ENVIRONMENT_;
     }

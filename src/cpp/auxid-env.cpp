@@ -178,7 +178,8 @@ namespace au::env
     AU_UNSAFE const char *value = ::getenv(zname.c_str());
     if (value == nullptr)
       return {};
-    return String(value);
+    // SAFETY: getenv returns null-terminated text.
+    AU_UNSAFE return String(value);
   }
 
   AUXID_API auto set(StringView name, StringView value) -> Result<void>
@@ -217,7 +218,8 @@ namespace au::env
     AU_UNSAFE const int status = ::_NSGetExecutablePath(buffer.data(), &size);
     if (status != 0)
       return fail("env::executable_path: _NSGetExecutablePath failed after sizing");
-    return path_from_utf8(StringView(buffer.data(), compiler::strlen(buffer.data())));
+    // SAFETY: the call above wrote null-terminated text.
+    AU_UNSAFE return path_from_utf8(StringView(buffer.data(), compiler::strlen(buffer.data())));
 #  else
     Vec<char> buffer(1024);
     for (int attempt = 0; attempt < 8; attempt++)
@@ -227,7 +229,8 @@ namespace au::env
       if (written < 0)
         return fail(Error::os_last().ctx("env::executable_path"));
       if (static_cast<usize>(written) < buffer.size())
-        return path_from_utf8(StringView(buffer.data(), static_cast<usize>(written)));
+        // SAFETY: readlink wrote that many bytes.
+        AU_UNSAFE return path_from_utf8(StringView(buffer.data(), static_cast<usize>(written)));
       buffer.resize(buffer.size() * 2);
     }
     return fail("env::executable_path: path length is unreasonable");
@@ -246,7 +249,7 @@ namespace au::env
 
   namespace
   {
-    [[nodiscard]] auto required_var(const char *name) -> Result<String>
+    [[nodiscard]] auto required_var(AU_NULL_TERMINATED const char *const name) -> Result<String>
     {
       auto found = find(name);
       if (!found.has_value())
@@ -281,7 +284,8 @@ namespace au::env
 #endif
     }
 
-    [[nodiscard]] auto var_or_home_suffix(const char *var, const char *home_suffix) -> Result<String>
+    [[nodiscard]] auto var_or_home_suffix(AU_NULL_TERMINATED const char *var,
+                                          AU_NULL_TERMINATED const char *home_suffix) -> Result<String>
     {
       auto explicit_dir = find(var);
       if (explicit_dir.has_value())

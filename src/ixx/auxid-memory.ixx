@@ -130,9 +130,12 @@ public:
       AU_UNSAFE return static_cast<T *>(m_alloc.alloc(n * sizeof(T), alignof(T)));
     }
 
+    AU_NEEDS_TRUSTED("p is a block for n objects from this allocator, and holds none")
+
     auto deallocate(T *p, size_type n) noexcept -> void
     {
-      m_alloc.free(p, n * sizeof(T), alignof(T));
+      // SAFETY: allocate() made the block, with this size and alignment.
+      AU_UNSAFE m_alloc.free(p, n * sizeof(T), alignof(T));
     }
 
     template<typename U> [[nodiscard]] auto operator==(const StdAllocatorAdapter<U, A> &other) const noexcept -> bool
@@ -208,6 +211,8 @@ export namespace au::memory
       return alloc(size, natural_align);
     }
 
+    AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
+
     [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
     {
       // SAFETY: ptr came from this allocator, or is null.
@@ -217,6 +222,8 @@ export namespace au::memory
       // SAFETY: the resized block, which belongs to the caller.
       AU_UNSAFE return p;
     }
+
+    AU_NEEDS_TRUSTED("ptr is null, or a block from this allocator that nobody uses again")
 
     static inline auto free(void *ptr, usize size, usize align) -> void
     {
@@ -283,6 +290,8 @@ public:
       return sys_aligned_alloc(size, align);
     }
 
+    AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
+
     [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
     {
       if (align <= SYSTEM_MALLOC_NATURAL_ALIGN)
@@ -302,6 +311,8 @@ public:
       }
       return fresh;
     }
+
+    AU_NEEDS_TRUSTED("ptr is null, or a block from this allocator that nobody uses again")
 
     static inline auto free(void *ptr, usize size, usize align) -> void
     {
@@ -341,6 +352,8 @@ public:
       AU_UNSAFE return (align <= RPMALLOC_NATURAL_ALIGN) ? ::rpmalloc(size) : ::rpaligned_alloc(align, size);
     }
 
+    AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
+
     [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
     {
       // SAFETY: ptr came from this allocator, or is null.
@@ -350,6 +363,8 @@ public:
       // SAFETY: the resized block, which belongs to the caller.
       AU_UNSAFE return p;
     }
+
+    AU_NEEDS_TRUSTED("ptr is null, or a block from this allocator that nobody uses again")
 
     static inline auto free(void *ptr, usize size, usize align) -> void
     {
@@ -364,9 +379,12 @@ public:
     // (align <= natural_align): the heap counterpart of std::free. A block allocated with
     // a larger alignment must go back through free(ptr, size, align), because the system
     // allocator frees over-aligned blocks differently (_aligned_free on Windows).
+    AU_NEEDS_TRUSTED("ptr is null, or a block from this allocator that nobody uses again")
+
     static inline auto free(void *ptr) -> void
     {
-      free(ptr, 0, natural_align);
+      // SAFETY: the caller keeps the promise above.
+      AU_UNSAFE free(ptr, 0, natural_align);
     }
   };
 
@@ -485,6 +503,8 @@ export namespace au::memory
     // tail is not reclaimed) and is copied into a fresh allocation to grow; the
     // old block stays where it is (arenas never free individually). A block not
     // aligned to `align` is always copied. Panics on exhaustion, like alloc().
+    AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
+
     [[nodiscard]] inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
     {
       if (!ptr)
@@ -628,11 +648,15 @@ public:
       AU_UNSAFE return m_alloc->try_alloc(size, align);
     }
 
+    AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
+
     [[nodiscard]] inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) const -> void *
     {
       // SAFETY: m_alloc is never null, and the allocator outlives every handle (see above).
       AU_UNSAFE return m_alloc->realloc(ptr, old_size, new_size, align);
     }
+
+    AU_NEEDS_TRUSTED("ptr is null, or a block from this allocator that nobody uses again")
 
     inline auto free(void *ptr, usize size, usize align) const -> void
     {
@@ -696,8 +720,6 @@ export namespace au::memory
   template<typename T, typename Allocator = HeapAllocator>
   struct AU_SEND("only has its allocator", send) AU_SYNC("a shared unique_ptr never calls it", sync) AuxidDeleter
   {
-    AUXID_NO_UNIQUE_ADDRESS Allocator m_alloc{};
-
     constexpr AuxidDeleter() noexcept
       requires std::default_initializable<Allocator>
     = default;
@@ -705,6 +727,8 @@ export namespace au::memory
     constexpr explicit AuxidDeleter(Allocator alloc) noexcept : m_alloc(std::move(alloc))
     {
     }
+
+    AU_NEEDS_TRUSTED("ptr is null, or a live object from the same allocator that nobody uses again")
 
     constexpr auto operator()(T *ptr) const noexcept -> void
     {
@@ -719,6 +743,9 @@ export namespace au::memory
         }
       }
     }
+
+private:
+    AUXID_NO_UNIQUE_ADDRESS Allocator m_alloc{};
   };
 
   template<typename T, typename Allocator> using BoxAllocatorDeleter = AuxidDeleter<T, Allocator>;
@@ -1035,11 +1062,15 @@ public:
       requires std::default_initializable<Allocator>
     = default;
 
+    AU_NEEDS_TRUSTED("ptr is null, or a live object from the same allocator")
+
     explicit IntrusiveArc(T *ptr) noexcept
       requires std::default_initializable<Allocator>
         : IntrusiveArc(ptr, Allocator{})
     {
     }
+
+    AU_NEEDS_TRUSTED("ptr is null, or a live object from alloc")
 
     explicit IntrusiveArc(T *ptr, Allocator alloc) noexcept : m_ptr(ptr), m_alloc(alloc)
     {
@@ -1174,7 +1205,8 @@ private:
       panic_at("make_intrusive_arc: allocation failed", __FILE__, __LINE__);
     // SAFETY: mem is fresh, not null, and has the size and alignment of T.
     AU_UNSAFE auto *p = new (mem) T(std::forward<Args>(args)...);
-    return IntrusiveArc<T, Allocator>(p, alloc);
+    // SAFETY: p is a new object from alloc.
+    AU_UNSAFE return IntrusiveArc<T, Allocator>(p, alloc);
   }
 
   template<typename T, typename... Args>
@@ -1191,7 +1223,8 @@ export namespace au::memory
   // Whether two n-byte blocks hold the same bytes, taking the same time wherever they differ,
   // so the comparison does not leak how much of a secret matched.
   // SAFETY: the caller passes n readable bytes on both sides; volatile keeps every read.
-  AU_UNSAFE [[nodiscard]] inline auto constant_time_equal(const void *a, const void *b, usize n) noexcept -> bool
+  AU_UNSAFE AU_NEEDS_TRUSTED("both have n readable bytes")
+      [[nodiscard]] inline auto constant_time_equal(const void *a, const void *b, usize n) noexcept -> bool
   {
     const auto *x = static_cast<const volatile u8 *>(a);
     const auto *y = static_cast<const volatile u8 *>(b);
@@ -1207,7 +1240,7 @@ export namespace au::memory
   // Fills n bytes with zero even when nothing reads them again, where a plain memset may be
   // removed as a dead store. Use it to wipe a secret before its memory is released.
   // SAFETY: the caller passes n writable bytes; volatile stores cannot be dropped.
-  AU_UNSAFE inline auto secure_zero(void *dst, usize n) noexcept -> void
+  AU_UNSAFE AU_NEEDS_TRUSTED("dst has n writable bytes") inline auto secure_zero(void *dst, usize n) noexcept -> void
   {
     auto *p = static_cast<volatile u8 *>(dst);
     for (usize i = 0; i < n; ++i)

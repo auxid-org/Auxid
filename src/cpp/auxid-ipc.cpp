@@ -40,7 +40,7 @@ namespace au::ipc
   {
 #if defined(AU_PLATFORM_WASM)
 
-    [[nodiscard]] auto wasm_absent(const char *op) -> Error
+    [[nodiscard]] auto wasm_absent(AU_NULL_TERMINATED const char *op) -> Error
     {
       // Honest absence (contract): no processes, no cross-process IPC.
       return Error(String::format("{}: not expressible in a wasm sandbox", op));
@@ -93,7 +93,7 @@ namespace au::ipc
     [[nodiscard]] auto create_listener_instance(StringView name) -> Result<void *>
     {
       const String full = pipe_name_utf8(name);
-      const Vec<wchar_t> wfull = widen(StringView(full.data(), full.size()));
+      const Vec<wchar_t> wfull = widen(StringView(full));
       // SAFETY: widen null-terminates, and the name outlives the call.
       AU_UNSAFE void *handle =
           ::CreateNamedPipeW(wfull.data(), win32::PIPE_ACCESS_DUPLEX_, win32::PIPE_TYPE_BYTE_STREAM_,
@@ -103,7 +103,7 @@ namespace au::ipc
       return handle;
     }
 
-    [[nodiscard]] auto read_handle(i64 native, Span<u8> buffer, const char *op) -> Result<usize>
+    [[nodiscard]] auto read_handle(i64 native, Span<u8> buffer, AU_NULL_TERMINATED const char *op) -> Result<usize>
     {
       // A short read is allowed; a size cut to 32 bits could become 0, which reads as end of stream.
       const unsigned long want =
@@ -121,7 +121,7 @@ namespace au::ipc
       return static_cast<usize>(got);
     }
 
-    [[nodiscard]] auto write_handle(i64 native, Span<const u8> data, const char *op) -> Result<usize>
+    [[nodiscard]] auto write_handle(i64 native, Span<const u8> data, AU_NULL_TERMINATED const char *op) -> Result<usize>
     {
       const unsigned long want =
           data.size() < win32::MAX_TEXT_ ? static_cast<unsigned long>(data.size()) : win32::MAX_TEXT_;
@@ -146,12 +146,13 @@ namespace au::ipc
 #else // POSIX
 
     // Contract realization: <XDG_RUNTIME_DIR|/tmp>/auxid.<name>.sock|.lock
-    [[nodiscard]] auto runtime_path(StringView name, const char *suffix) -> String
+    [[nodiscard]] auto runtime_path(StringView name, AU_NULL_TERMINATED const char *suffix) -> String
     {
       // SAFETY: the value is copied before anything here can change it; a set() on another thread at the same time
       // is the caller's error (docs/OS-CONTRACT.md).
       AU_UNSAFE const char *base = ::getenv("XDG_RUNTIME_DIR");
-      String path(base != nullptr ? base : "/tmp");
+      // SAFETY: getenv returns null or null-terminated text.
+      AU_UNSAFE String path(base != nullptr ? base : "/tmp");
       path.append("/auxid.");
       path.append(name);
       path.append(suffix);
@@ -216,7 +217,7 @@ namespace au::ipc
       return ::bind(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) == 0 && ::listen(fd, 8) == 0;
     }
 
-    [[nodiscard]] auto read_fd(i64 native, Span<u8> buffer, const char *op) -> Result<usize>
+    [[nodiscard]] auto read_fd(i64 native, Span<u8> buffer, AU_NULL_TERMINATED const char *op) -> Result<usize>
     {
       for (;;)
       {
@@ -230,7 +231,8 @@ namespace au::ipc
       }
     }
 
-    [[nodiscard]] auto write_fd(i64 native, Span<const u8> data, bool is_socket, const char *op) -> Result<usize>
+    [[nodiscard]] auto write_fd(i64 native, Span<const u8> data, bool is_socket, AU_NULL_TERMINATED const char *op)
+        -> Result<usize>
     {
       for (;;)
       {
@@ -381,7 +383,7 @@ namespace au::ipc
   AUXID_API auto Channel::connect(StringView name) -> Result<Channel>
   {
     const String full = pipe_name_utf8(name);
-    const Vec<wchar_t> wfull = widen(StringView(full.data(), full.size()));
+    const Vec<wchar_t> wfull = widen(StringView(full));
 
     for (int attempt = 0; attempt < 8; attempt++)
     {
@@ -444,7 +446,7 @@ namespace au::ipc
     m_native = K_INVALID_IPC_HANDLE;
 
     // Stage the next instance before handing the connected one out.
-    auto next = create_listener_instance(StringView(m_name.data(), m_name.size()));
+    auto next = create_listener_instance(StringView(m_name));
     if (next.is_err())
     {
       // SAFETY: connected was taken out of m_native and has no other owner.
@@ -465,7 +467,7 @@ namespace au::ipc
   {
     String full("Local\\auxid.");
     full.append(app_key);
-    const Vec<wchar_t> wfull = widen(StringView(full.data(), full.size()));
+    const Vec<wchar_t> wfull = widen(StringView(full));
 
     // SAFETY: widen null-terminates, and the name outlives the call.
     AU_UNSAFE void *handle = ::CreateMutexW(nullptr, 1, wfull.data());

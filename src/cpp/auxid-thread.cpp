@@ -67,7 +67,8 @@ namespace au::detail
       AU_UNSAFE auto *baton = static_cast<EntryBaton *>(raw);
       // SAFETY: only this thread holds the baton now, and it is freed after the copy.
       AU_UNSAFE const EntryBaton local = *baton;
-      memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
+      // SAFETY: as above.
+      AU_UNSAFE memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
       return local;
     }
 
@@ -105,7 +106,8 @@ namespace au::detail
     if (handle == 0)
     {
       const int spawn_errno = errno;
-      memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
+      // SAFETY: no thread started, so nothing else has the baton.
+      AU_UNSAFE memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
       return fail(Error(ErrorDomain::Os, spawn_errno, String("thread spawn failed (_beginthreadex)")));
     }
 
@@ -153,7 +155,8 @@ namespace au::detail
     AU_UNSAFE const int rc = start_pthread(baton, thread);
     if (rc != 0)
     {
-      memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
+      // SAFETY: no thread started, so nothing else has the baton.
+      AU_UNSAFE memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
       return fail(Error(ErrorDomain::Os, rc, String("thread spawn failed (pthread_create)")));
     }
     return thread;
@@ -376,7 +379,8 @@ namespace au
       return;
 
     // One write per line, so lines from other writers do not land inside it.
-    const StringView text(msg);
+    // SAFETY: the logger passes null-terminated text.
+    AU_UNSAFE const StringView text(msg);
     const StringView suffix(CC_RESET "\n");
     String line;
     line.reserve(prefix.size() + text.size() + suffix.size());
