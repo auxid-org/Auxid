@@ -39,6 +39,7 @@ install(FILES
     "${AUXID_ROOT}/include/auxid/format.hpp"
     "${AUXID_ROOT}/include/auxid/freestanding.hpp"
     "${AUXID_ROOT}/include/auxid/macros.hpp"
+    "${AUXID_ROOT}/include/auxid/validator.hpp"
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid
 )
 

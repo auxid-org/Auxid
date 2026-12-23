@@ -71,7 +71,7 @@ Declared in [`<auxid/freestanding.hpp>`](../include/auxid/freestanding.hpp), wit
 | `void *auxid_heap_alloc(size_t size, size_t align)` | every `HeapAllocator` allocation. Return null on failure. |
 | `void *auxid_heap_realloc(void *ptr, size_t old_size, size_t new_size, size_t align)` | `HeapAllocator::realloc`. Return null and keep the old block on failure. |
 | `void auxid_heap_free(void *ptr, size_t size, size_t align)` | every `HeapAllocator` free. `HeapAllocator::free(ptr)` passes size 0. |
-| `[[noreturn]] void auxid_panic(const char *msg, const char *file, uint32_t line)` | `panic()`, failed `unwrap()`, out of memory and every other bug check. A kernel stops the system here. |
+| `[[noreturn]] void auxid_panic(const char *msg, const char *file, uint32_t line)` | `panic()`, failed `unwrap()`, out of memory and every other bug check, including `AU_REQUIRES` and `AU_ASSERT` if `RIGID_RUNTIME_VALIDATION` is defined. A kernel stops the system here. |
 | `uint64_t auxid_random_seed(void)` | each new `HashMap` or `HashSet` that isn't given a seed, against hash flooding. |
 
 `align` is never below `HeapAllocator::natural_align` (`alignof(std::max_align_t)`).

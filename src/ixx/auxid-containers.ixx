@@ -312,6 +312,7 @@ public:
     // Like v[i], without the bounds check.
     AU_NEEDS_TRUSTED("i is below size()") [[nodiscard]] constexpr auto get_unchecked(usize i) const -> char
     {
+      AU_REQUIRES(i < size());
       // SAFETY: the caller keeps i below size().
       AU_UNSAFE return m_ptr[i];
     }
@@ -2331,12 +2332,14 @@ public:
     // Like v[idx], without the bounds check.
     AU_NEEDS_TRUSTED("idx is below size()") [[nodiscard]] auto get_unchecked(size_type idx) -> T &
     {
+      AU_REQUIRES(idx < size());
       // SAFETY: the caller keeps idx below size().
       AU_UNSAFE return m_data[idx];
     }
 
     AU_NEEDS_TRUSTED("idx is below size()") [[nodiscard]] auto get_unchecked(size_type idx) const -> const T &
     {
+      AU_REQUIRES(idx < size());
       // SAFETY: the caller keeps idx below size().
       AU_UNSAFE return m_data[idx];
     }

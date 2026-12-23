@@ -75,6 +75,7 @@ namespace au::filesystem::_internal
   AU_UNSAFE AU_NEEDS_TRUSTED("it is not at the end") inline auto directory_iterator_advance(DirectoryIterator &it,
                                                                                             std::error_code &ec) -> void
   {
+    AU_REQUIRES(it != DirectoryIterator());
     it.increment(ec);
   }
 
@@ -82,6 +83,7 @@ namespace au::filesystem::_internal
   AU_UNSAFE AU_NEEDS_TRUSTED("it is not at the end") inline auto recursive_directory_iterator_advance(
       RecursiveDirectoryIterator &it, std::error_code &ec) -> void
   {
+    AU_REQUIRES(it != RecursiveDirectoryIterator());
     it.increment(ec);
   }
 } // namespace au::filesystem::_internal
@@ -495,6 +497,7 @@ export namespace au::filesystem
   // SAFETY: as for the standard iterator, the caller checks that it is not at the end.
   AU_UNSAFE AU_NEEDS_TRUSTED("it is not at the end") inline auto advance(DirectoryIterator &it) -> Result<void>
   {
+    AU_REQUIRES(it != DirectoryIterator());
     std::error_code ec;
     _internal::directory_iterator_advance(it, ec);
     if (ec)
@@ -516,6 +519,7 @@ export namespace au::filesystem
   // SAFETY: as for the standard iterator, the caller checks that it is not at the end.
   AU_UNSAFE AU_NEEDS_TRUSTED("it is not at the end") inline auto advance(RecursiveDirectoryIterator &it) -> Result<void>
   {
+    AU_REQUIRES(it != RecursiveDirectoryIterator());
     std::error_code ec;
     _internal::recursive_directory_iterator_advance(it, ec);
     if (ec)
@@ -526,6 +530,7 @@ export namespace au::filesystem
   // SAFETY: as for the standard iterator, the caller checks that it is not at the end.
   AU_UNSAFE AU_NEEDS_TRUSTED("it is not at the end") inline auto pop(RecursiveDirectoryIterator &it) -> Result<void>
   {
+    AU_REQUIRES(it != RecursiveDirectoryIterator());
     std::error_code ec;
     it.pop(ec);
     if (ec)

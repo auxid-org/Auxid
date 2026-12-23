@@ -114,7 +114,7 @@ auto thread = AU_TRY(Thread::create([names]() -> void { names->lock()->push_back
 
 **Containers.** `HashMap` and `HashSet` use SwissTable-style probing, with SSE2, NEON and WASM SIMD paths. `String` keeps short text inline. `CompactVec` and `TinyVec` use 32-bit and 16-bit sizes. There are also `SlotMap`, `Option` and a lock-free single-producer queue, `SpscQueue`. The iterators work with standard algorithms, so `std::ranges::sort` on a `Vec<i32>` or a `String` does what you'd expect.
 
-**Bounds.** `[]`, `back()`, and `*` and `->` on an `Option` stop the program instead of reading what is not there, in release builds too. Where a check costs too much, `get_unchecked(i)` on `StringView`, `CompactVec` and `TinyVec` leaves it out. The marks in [macros.hpp](include/auxid/macros.hpp) tell a checker to only accept it in `AU_UNSAFE` code, like the other functions marked `AU_NEEDS_TRUSTED`.
+**Bounds.** `[]`, `back()`, and `*` and `->` on an `Option` stop the program instead of reading what is not there, in release builds too. Where a check costs too much, `get_unchecked(i)` on `StringView`, `CompactVec` and `TinyVec` leaves it out. The marks in [macros.hpp](include/auxid/macros.hpp) tell a checker to only accept it in `AU_UNSAFE` code, like the other functions marked `AU_NEEDS_TRUSTED`. A build with `RIGID_RUNTIME_VALIDATION` defined checks it anyway, to find mistakes in tests.
 
 **The operating system.** Time, environment variables, pipes and local sockets, single-instance locks, child processes, and dynamic libraries. The rules are the same on every platform and written down in [docs/OS-CONTRACT.md](docs/OS-CONTRACT.md). An operation the platform can't do returns an error.
 
@@ -158,7 +158,7 @@ Debug builds panic if you clear or destroy an arena while a handle to it is stil
 | [`auxid.dl`](src/ixx/auxid-dl.ixx) | `Library`: open, look up a symbol, close |
 | [`auxid.test`](src/ixx/auxid-test.ixx) | The small test framework Auxid uses for its own tests |
 
-Interfaces are in `src/ixx`, implementations in `src/cpp`, and the public headers (`api.hpp`, `macros.hpp`, `freestanding.hpp` and `format.hpp`) in `include/auxid`. rpmalloc and wyhash are vendored under `src/c/vendor` and `src/h/vendor`, and {fmt} under `include/auxid/vendor`.
+Interfaces are in `src/ixx`, implementations in `src/cpp`, and the public headers (`api.hpp`, `macros.hpp`, `validator.hpp`, `freestanding.hpp` and `format.hpp`) in `include/auxid`. rpmalloc and wyhash are vendored under `src/c/vendor` and `src/h/vendor`, and {fmt} under `include/auxid/vendor`.
 
 ## Without an operating system: libauxid-core
 

@@ -57,13 +57,14 @@ set(_sources
     "${AUXID_ROOT}/include/auxid/format.hpp"
     "${AUXID_ROOT}/include/auxid/api.hpp"
     "${AUXID_ROOT}/include/auxid/macros.hpp"
+    "${AUXID_ROOT}/include/auxid/validator.hpp"
     "${AUXID_ROOT}/include/auxid/freestanding.hpp"
 )
 
 # Keep in step with docs/FREESTANDING.md.
 set(_allowed
     # Auxid's own and vendored headers.
-    api.hpp macros.hpp freestanding.hpp format.hpp wyhash.h base.h format.h format-inl.h
+    api.hpp macros.hpp validator.hpp freestanding.hpp format.hpp wyhash.h base.h format.h format-inl.h
     # C++ headers that are freestanding as of C++26. Auxid uses only header-only parts.
     algorithm atomic bit compare concepts cstddef cstdint expected functional initializer_list
     iterator limits memory new optional ranges source_location span string_view tuple
