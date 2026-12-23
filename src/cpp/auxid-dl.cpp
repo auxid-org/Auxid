@@ -96,7 +96,8 @@ namespace au::dl
     AU_UNSAFE void *handle = ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (handle == nullptr)
     {
-      const char *reason = ::dlerror();
+      // SAFETY: null or a string that is valid until this thread's next dl call.
+      AU_UNSAFE const char *reason = ::dlerror();
       return fail("dl::Library::open: {}", reason != nullptr ? reason : "unknown dlopen failure");
     }
     Library lib;
@@ -109,13 +110,16 @@ namespace au::dl
     if (m_native == nullptr)
       return fail("dl::Library::symbol: library is not open");
     const String zname(name);
-    ::dlerror(); // clear any stale error: null symbol values are legal
+    // SAFETY: the result is not used.
+    AU_UNSAFE ::dlerror(); // clear any stale error: null symbol values are legal
     // SAFETY: m_native is a live dlopen handle, zname is null-terminated and outlives the call.
     AU_UNSAFE void *address = ::dlsym(m_native, zname.c_str());
-    const char *reason = ::dlerror();
+    // SAFETY: null or a string that is valid until this thread's next dl call.
+    AU_UNSAFE const char *reason = ::dlerror();
     if (reason != nullptr)
       return fail("dl::Library::symbol: {}", reason);
-    return address;
+    // SAFETY: points into the library, not into zname.
+    AU_UNSAFE return address;
   }
 
   AUXID_API auto Library::close() -> Result<void>
@@ -128,7 +132,8 @@ namespace au::dl
     AU_UNSAFE const int status = ::dlclose(handle);
     if (status != 0)
     {
-      const char *reason = ::dlerror();
+      // SAFETY: null or a string that is valid until this thread's next dl call.
+      AU_UNSAFE const char *reason = ::dlerror();
       return fail("dl::Library::close: {}", reason != nullptr ? reason : "unknown dlclose failure");
     }
     return {};

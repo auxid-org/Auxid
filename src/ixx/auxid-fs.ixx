@@ -50,7 +50,7 @@ export namespace au::filesystem
 
 namespace au::filesystem::_internal
 {
-  [[nodiscard]] inline auto fail_fs(const char *op, const std::error_code &ec)
+  [[nodiscard]] inline auto fail_fs(const char *op, const std::error_code &ec) -> Unexpected<Error>
   {
     // Fs domain, raw platform error value preserved (D-008): errno-family on
     // POSIX, Win32 codes on Windows — callers can dispatch on ec fidelity
@@ -70,12 +70,15 @@ namespace au::filesystem::_internal
     return ret;
   }
 
-  inline auto directory_iterator_advance(DirectoryIterator &it, std::error_code &ec) -> void
+  // SAFETY: as for the standard iterator, the caller checks that it is not at the end.
+  AU_UNSAFE inline auto directory_iterator_advance(DirectoryIterator &it, std::error_code &ec) -> void
   {
     it.increment(ec);
   }
 
-  inline auto recursive_directory_iterator_advance(RecursiveDirectoryIterator &it, std::error_code &ec) -> void
+  // SAFETY: as for the standard iterator, the caller checks that it is not at the end.
+  AU_UNSAFE inline auto recursive_directory_iterator_advance(RecursiveDirectoryIterator &it, std::error_code &ec)
+      -> void
   {
     it.increment(ec);
   }
@@ -475,7 +478,9 @@ export namespace au::filesystem
     return Result<void>();
   }
 
-  [[nodiscard]] inline auto make_directory_iterator(const Path &p, DirectoryOptions options = DirectoryOptions::none)
+  // SAFETY: a new iterator, which nothing else shares; errors come back in ec.
+  AU_UNSAFE [[nodiscard]] inline auto make_directory_iterator(const Path &p,
+                                                              DirectoryOptions options = DirectoryOptions::none)
       -> Result<DirectoryIterator>
   {
     std::error_code ec;
@@ -485,7 +490,8 @@ export namespace au::filesystem
     return std::move(it);
   }
 
-  inline auto advance(DirectoryIterator &it) -> Result<void>
+  // SAFETY: as for the standard iterator, the caller checks that it is not at the end.
+  AU_UNSAFE inline auto advance(DirectoryIterator &it) -> Result<void>
   {
     std::error_code ec;
     _internal::directory_iterator_advance(it, ec);
@@ -494,9 +500,9 @@ export namespace au::filesystem
     return Result<void>();
   }
 
-  [[nodiscard]] inline auto make_recursive_directory_iterator(const Path &p,
-                                                              DirectoryOptions options = DirectoryOptions::none)
-      -> Result<RecursiveDirectoryIterator>
+  // SAFETY: a new iterator, which nothing else shares; errors come back in ec.
+  AU_UNSAFE [[nodiscard]] inline auto make_recursive_directory_iterator(
+      const Path &p, DirectoryOptions options = DirectoryOptions::none) -> Result<RecursiveDirectoryIterator>
   {
     std::error_code ec;
     RecursiveDirectoryIterator it(p, options, ec);
@@ -505,7 +511,8 @@ export namespace au::filesystem
     return std::move(it);
   }
 
-  inline auto advance(RecursiveDirectoryIterator &it) -> Result<void>
+  // SAFETY: as for the standard iterator, the caller checks that it is not at the end.
+  AU_UNSAFE inline auto advance(RecursiveDirectoryIterator &it) -> Result<void>
   {
     std::error_code ec;
     _internal::recursive_directory_iterator_advance(it, ec);
@@ -514,7 +521,8 @@ export namespace au::filesystem
     return Result<void>();
   }
 
-  inline auto pop(RecursiveDirectoryIterator &it) -> Result<void>
+  // SAFETY: as for the standard iterator, the caller checks that it is not at the end.
+  AU_UNSAFE inline auto pop(RecursiveDirectoryIterator &it) -> Result<void>
   {
     std::error_code ec;
     it.pop(ec);

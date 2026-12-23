@@ -35,12 +35,14 @@ export namespace au
 public:
     explicit LockGuard(MutexType &m) : m_mutex(m)
     {
-      m_mutex.lock();
+      // SAFETY: the calling thread does not hold it yet, as for std::lock_guard.
+      AU_UNSAFE m_mutex.lock();
     }
 
     ~LockGuard()
     {
-      m_mutex.unlock();
+      // SAFETY: locked by the constructor, and the mutex outlives its guard.
+      AU_UNSAFE m_mutex.unlock();
     }
 
     LockGuard(const LockGuard &) = delete;
@@ -60,22 +62,26 @@ public:
 
     auto notify_one() noexcept -> void
     {
-      m_cv.notify_one();
+      // SAFETY: safe from any thread.
+      AU_UNSAFE m_cv.notify_one();
     }
 
     auto notify_all() noexcept -> void
     {
-      m_cv.notify_all();
+      // SAFETY: safe from any thread.
+      AU_UNSAFE m_cv.notify_all();
     }
 
     auto wait(Mutex &mutex) -> void
     {
-      m_cv.wait(mutex);
+      // SAFETY: the calling thread holds the mutex.
+      AU_UNSAFE m_cv.wait(mutex);
     }
 
     template<typename Predicate> auto wait(Mutex &mutex, Predicate stop_waiting) -> void
     {
-      m_cv.wait(mutex, std::move(stop_waiting));
+      // SAFETY: the calling thread holds the mutex, also whenever stop_waiting runs.
+      AU_UNSAFE m_cv.wait(mutex, std::move(stop_waiting));
     }
 
 private:
@@ -97,27 +103,32 @@ public:
     typedef void (*LogHandler_FuncT)(const char *msg, ELevel level);
 
 public:
-    template<typename... Args> auto trace(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
+    template<typename... Args> AU_UNSAFE auto trace(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
       log_impl(LEVEL_TRACE, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
-    template<typename... Args> auto debug(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
+    template<typename... Args> AU_UNSAFE auto debug(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
       log_impl(LEVEL_DEBUG, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
-    template<typename... Args> auto info(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
+    template<typename... Args> AU_UNSAFE auto info(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
       log_impl(LEVEL_INFO, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
-    template<typename... Args> auto warn(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
+    template<typename... Args> AU_UNSAFE auto warn(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
       log_impl(LEVEL_WARN, format_view(fmt.get()), fmt::make_format_args(args...));
     }
 
-    template<typename... Args> auto error(fmt::format_string<Args...> fmt, Args &&...args) -> void
+    // SAFETY: fmt checked args against the format string when this compiled, and they outlive the call.
+    template<typename... Args> AU_UNSAFE auto error(fmt::format_string<Args...> fmt, Args &&...args) -> void
     {
       log_impl(LEVEL_ERROR, format_view(fmt.get()), fmt::make_format_args(args...));
     }
@@ -125,9 +136,15 @@ public:
 public:
     explicit Logger(Mutex &logger_mutex);
 
+    // Null turns this thread's logging off.
     auto set_log_handler(LogHandler_FuncT handler) -> void
     {
       m_handler = handler;
+    }
+
+    auto reset_log_handler() -> void
+    {
+      m_handler = default_handler;
     }
 
 private:
@@ -179,7 +196,8 @@ export namespace au::auxid
 
   AUXID_API auto is_main_thread() -> bool;
   AUXID_API auto is_thread_initialized() -> bool;
-  AUXID_API auto get_thread_logger() -> Logger &;
+  // The logger outlives the guard, so that a kept reference stays valid. Another thread must not use it.
+  AUXID_API auto get_thread_logger() -> Logger &AU_IN(static);
 } // namespace au::auxid
 
 export namespace au::detail

@@ -72,7 +72,7 @@ export namespace au
   using isize = std::ptrdiff_t;
   using alignval = std::align_val_t;
 
-  template<typename T> [[nodiscard]] constexpr decltype(auto) mut(T &&arg) noexcept
+  template<typename T> [[nodiscard]] constexpr auto mut(T &&arg) noexcept -> T &&
   {
     return std::forward<T>(arg);
   }
@@ -160,7 +160,7 @@ export namespace au::compiler
 #endif
   }
 
-  inline auto memcpy(void *dst, const void *src, std::size_t n) noexcept -> void *
+  inline auto memcpy(void *AU_IN(d) dst, const void *src, std::size_t n) noexcept -> void *AU_IN(d)
   {
 #if AUXID_FREESTANDING
 #  if defined(__clang__) || defined(__GNUC__)
@@ -176,7 +176,7 @@ export namespace au::compiler
 #endif
   }
 
-  inline auto memmove(void *dst, const void *src, std::size_t n) noexcept -> void *
+  inline auto memmove(void *AU_IN(d) dst, const void *src, std::size_t n) noexcept -> void *AU_IN(d)
   {
 #if AUXID_FREESTANDING
 #  if defined(__clang__) || defined(__GNUC__)
@@ -216,7 +216,7 @@ export namespace au
     return compiler::addressof(arg);
   }
 
-  template<class T, class... Args> constexpr auto construct_at(T *p, Args &&...args) -> T *
+  template<class T, class... Args> constexpr auto construct_at(T *AU_IN(p) p, Args &&...args) -> T *AU_IN(p)
   {
     // SAFETY: the caller passes storage for a T that holds no live object, as for std::construct_at.
     AU_UNSAFE return ::new (static_cast<void *>(p)) T(static_cast<Args &&>(args)...);
@@ -255,7 +255,7 @@ export namespace au
     }
   };
 
-  template<typename E> [[nodiscard]] constexpr auto fail(E &&error)
+  template<typename E> [[nodiscard]] constexpr auto fail(E &&error) -> Unexpected<std::decay_t<E>>
   {
     return Unexpected<std::decay_t<E>>(std::forward<E>(error));
   }
@@ -297,7 +297,8 @@ public:
     {
     }
 
-    AU_IMPLICIT constexpr ResultT(T &&val)
+    // SAFETY: starts m_val, and m_is_ok says so.
+    AU_UNSAFE AU_IMPLICIT constexpr ResultT(T &&val)
       requires std::is_move_constructible_v<T>
         : m_val(std::move(val)), m_is_ok(true)
     {
@@ -770,20 +771,24 @@ public:
 
     auto lock() -> void
     {
-      m_handle.lock();
+      // SAFETY: as for std::mutex, the calling thread does not hold it yet.
+      AU_UNSAFE m_handle.lock();
     }
 
     auto unlock() -> void
     {
-      m_handle.unlock();
+      // SAFETY: as for std::mutex, the calling thread holds it.
+      AU_UNSAFE m_handle.unlock();
     }
 
     [[nodiscard]] auto try_lock() -> bool
     {
-      return m_handle.try_lock();
+      // SAFETY: as for std::mutex, the calling thread does not hold it yet.
+      AU_UNSAFE return m_handle.try_lock();
     }
 
-    auto native_handle() noexcept -> std::mutex &
+    // SAFETY: only lends the mutex; the caller keeps to std::mutex's rules.
+    AU_UNSAFE auto native_handle() noexcept -> std::mutex &
     {
       return m_handle;
     }

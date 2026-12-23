@@ -19,7 +19,8 @@ module auxid.test;
 
 namespace au::test
 {
-  AUXID_API auto TestRegistry::get_entries() -> Vec<TestEntry> &
+  // SAFETY: made on first use and never destroyed before the last test. Tests register before main, on one thread.
+  AU_UNSAFE AUXID_API auto TestRegistry::get_entries() -> Vec<TestEntry> &AU_IN(static)
   {
     static Vec<TestEntry> entries;
     return entries;
@@ -33,7 +34,9 @@ namespace au::test
 
     for (usize i = 0; i < entries.size(); ++i)
     {
-      entries[i](r);
+      const TestEntry entry = entries[i];
+      if (entry)
+        entry(r);
     }
 
     return r.fail_count() == 0 ? 0 : 1;
@@ -49,12 +52,14 @@ namespace au::test::impl
 {
   AUXID_API auto print_block_header(std::string_view name) -> void
   {
-    detail::write_stdout(fmt::format("{}Testing [{}]...{}\n", console::MAGENTA, name, console::RESET));
+    // SAFETY: fmt checked the arguments against the format string when this compiled, and only reads them.
+    AU_UNSAFE detail::write_stdout(fmt::format("{}Testing [{}]...{}\n", console::MAGENTA, name, console::RESET));
   }
 
   AUXID_API auto print_test_progress(std::string_view name) -> void
   {
-    detail::write_stdout(fmt::format("{}  Testing {}...\n{}", console::YELLOW, name, console::RESET));
+    // SAFETY: fmt checked the arguments against the format string when this compiled, and only reads them.
+    AU_UNSAFE detail::write_stdout(fmt::format("{}  Testing {}...\n{}", console::YELLOW, name, console::RESET));
   }
 
   AUXID_API auto print_blank_line() -> void
@@ -64,13 +69,15 @@ namespace au::test::impl
 
   AUXID_API auto print_discovered(usize count) -> void
   {
-    detail::write_stdout(
+    // SAFETY: fmt checked the arguments against the format string when this compiled, and only reads them.
+    AU_UNSAFE detail::write_stdout(
         fmt::format("{}[AUTest] Discovered {} Test Blocks\n\n{}", console::CYAN, count, console::RESET));
   }
 
   AUXID_API auto print_summary(usize fail_count, usize test_count, usize block_count) -> void
   {
-    detail::write_stdout(
+    // SAFETY: fmt checked the arguments against the format string when this compiled, and only reads them.
+    AU_UNSAFE detail::write_stdout(
         fmt::format("{}\n-----------------------------------\n\t      SUMMARY\n-----------------------------------\n",
                     console::GREEN));
 
@@ -82,11 +89,14 @@ namespace au::test::impl
     {
       const f64 success_rate =
           test_count == 0 ? 0.0 : (100.0 * static_cast<f64>(test_count - fail_count) / static_cast<f64>(test_count));
-      detail::write_stdout(fmt::format("{}{} OF {} TESTS FAILED\n{}Success Rate: {:.2f}%\n", console::RED, fail_count,
-                                       test_count, console::YELLOW, success_rate));
+      // SAFETY: fmt checked the arguments against the format string when this compiled, and only reads them.
+      AU_UNSAFE detail::write_stdout(fmt::format("{}{} OF {} TESTS FAILED\n{}Success Rate: {:.2f}%\n", console::RED,
+                                                 fail_count, test_count, console::YELLOW, success_rate));
     }
 
-    detail::write_stdout(fmt::format("{}Ran {} test(s) across {} block(s)\n{}-----------------------------------{}\n",
-                                     console::MAGENTA, test_count, block_count, console::GREEN, console::RESET));
+    // SAFETY: fmt checked the arguments against the format string when this compiled, and only reads them.
+    AU_UNSAFE detail::write_stdout(
+        fmt::format("{}Ran {} test(s) across {} block(s)\n{}-----------------------------------{}\n", console::MAGENTA,
+                    test_count, block_count, console::GREEN, console::RESET));
   }
 } // namespace au::test::impl

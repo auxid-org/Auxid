@@ -153,7 +153,8 @@ public:
 
     [[nodiscard]] auto operator()() const -> bool
     {
-      return m_invoke(&m_buf);
+      const auto invoke = m_invoke;
+      return invoke != nullptr && invoke(&m_buf);
     }
 
 private:
@@ -233,8 +234,9 @@ public:
     {
       if (!value)
       {
-        detail::write_stdout(fmt::format("{}    {}... {}FAILED{}\n", console::BLUE, std::string_view(description),
-                                         console::RED, console::RESET));
+        // SAFETY: description is null-terminated, and fmt checked the arguments when this compiled.
+        AU_UNSAFE detail::write_stdout(fmt::format("{}    {}... {}FAILED{}\n", console::BLUE,
+                                                   std::string_view(description), console::RED, console::RESET));
         return false;
       }
       return true;
@@ -244,8 +246,9 @@ public:
     {
       if (value)
       {
-        detail::write_stdout(fmt::format("{}    {}... {}FAILED{}\n", console::BLUE, std::string_view(description),
-                                         console::RED, console::RESET));
+        // SAFETY: description is null-terminated, and fmt checked the arguments when this compiled.
+        AU_UNSAFE detail::write_stdout(fmt::format("{}    {}... {}FAILED{}\n", console::BLUE,
+                                                   std::string_view(description), console::RED, console::RESET));
         return false;
       }
       return true;
@@ -259,10 +262,11 @@ public:
 private:
     auto print_fail(const char *desc, const String &v1, const String &v2) -> void
     {
-      detail::write_stdout(fmt::format("{}    {}... {}FAILED\n      Expected: {}\n      Actual:   {}{}\n",
-                                       console::BLUE, std::string_view(desc), console::RED,
-                                       std::string_view(v2.data(), v2.size()), std::string_view(v1.data(), v1.size()),
-                                       console::RESET));
+      // SAFETY: desc is null-terminated, and fmt checked the arguments when this compiled.
+      AU_UNSAFE detail::write_stdout(fmt::format("{}    {}... {}FAILED\n      Expected: {}\n      Actual:   {}{}\n",
+                                                 console::BLUE, std::string_view(desc), console::RED,
+                                                 std::string_view(v2.data(), v2.size()),
+                                                 std::string_view(v1.data(), v1.size()), console::RESET));
     }
 
     Vec<TestUnit> m_units;
@@ -321,7 +325,8 @@ private:
     BlockClass b;
     b.declare_tests();
 
-    impl::print_block_header(std::string_view(b.get_name()));
+    // SAFETY: get_name returns a null-terminated string.
+    AU_UNSAFE impl::print_block_header(std::string_view(b.get_name()));
 
     Vec<TestUnit> &units = b.units();
     for (usize i = 0; i < units.size(); ++i)
@@ -330,7 +335,8 @@ private:
       m_test_count++;
       if constexpr (IsVerbose)
       {
-        impl::print_test_progress(std::string_view(v.name.data(), v.name.size()));
+        // SAFETY: the chars and the length of one string.
+        AU_UNSAFE impl::print_test_progress(std::string_view(v.name.data(), v.name.size()));
       }
 
       const bool result = v.functor();
@@ -360,7 +366,7 @@ private:
 public:
     using TestEntry = void (*)(DefaultRunner &);
 
-    static auto get_entries() -> Vec<TestEntry> &;
+    static auto get_entries() -> Vec<TestEntry> &AU_IN(static);
     static auto run_all() -> i32;
   };
 

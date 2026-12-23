@@ -158,6 +158,25 @@ namespace au::ipc
       return path;
     }
 
+    [[nodiscard]] auto last_errno() noexcept -> int
+    {
+      // SAFETY: errno is this thread's own.
+      AU_UNSAFE return errno;
+    }
+
+    auto close_raw(int fd) noexcept -> void
+    {
+      // SAFETY: each caller owns fd, an open descriptor, and does not use it again.
+      AU_UNSAFE ::close(fd);
+    }
+
+    // A new Unix socket, or -1 with errno set.
+    [[nodiscard]] auto unix_socket() noexcept -> int
+    {
+      // SAFETY: takes and returns only integers.
+      AU_UNSAFE return ::socket(AF_UNIX, SOCK_STREAM, 0);
+    }
+
     auto set_nosigpipe(int fd) -> void
     {
 #  if defined(SO_NOSIGPIPE)
@@ -169,16 +188,32 @@ namespace au::ipc
 #  endif
     }
 
-    [[nodiscard]] auto fill_sockaddr(const String &path, sockaddr_un &addr) -> bool
+    [[nodiscard]] auto fits_sockaddr(const String &path) -> bool
     {
-      if (path.size() + 1 > sizeof(addr.sun_path))
-        return false;
-      // SAFETY: sockaddr_un is a C struct, all zeros is a valid value of it.
-      AU_UNSAFE std::memset(&addr, 0, sizeof(addr));
+      return path.size() + 1 <= sizeof(sockaddr_un::sun_path);
+    }
+
+    // SAFETY: all zeros is a valid sockaddr_un. The caller checked fits_sockaddr, so path fits with its terminator.
+    AU_UNSAFE [[nodiscard]] auto sockaddr_of(const String &path) -> sockaddr_un
+    {
+      sockaddr_un addr{};
       addr.sun_family = AF_UNIX;
-      // SAFETY: the size, with its terminator, was checked against sun_path above.
-      AU_UNSAFE std::memcpy(addr.sun_path, path.c_str(), path.size() + 1);
-      return true;
+      std::memcpy(addr.sun_path, path.c_str(), path.size() + 1);
+      return addr;
+    }
+
+    // SAFETY: the socket API takes every address as a sockaddr and goes by the family and size.
+    AU_UNSAFE [[nodiscard]] auto connect_to(int fd, const String &path) -> bool
+    {
+      const sockaddr_un addr = sockaddr_of(path);
+      return ::connect(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) == 0;
+    }
+
+    // SAFETY: as for connect_to.
+    AU_UNSAFE [[nodiscard]] auto listen_on(int fd, const String &path) -> bool
+    {
+      const sockaddr_un addr = sockaddr_of(path);
+      return ::bind(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) == 0 && ::listen(fd, 8) == 0;
     }
 
     [[nodiscard]] auto read_fd(i64 native, Span<u8> buffer, const char *op) -> Result<usize>
@@ -189,9 +224,9 @@ namespace au::ipc
         AU_UNSAFE const auto got = ::read(static_cast<int>(native), buffer.data(), buffer.size());
         if (got >= 0)
           return static_cast<usize>(got); // 0 = end of stream
-        if (errno == EINTR)
+        if (last_errno() == EINTR)
           continue;
-        return fail(Error::os(errno).ctx(op));
+        return fail(Error::os_last().ctx(op));
       }
     }
 
@@ -210,9 +245,9 @@ namespace au::ipc
 #  endif
         if (put >= 0)
           return static_cast<usize>(put);
-        if (errno == EINTR)
+        if (last_errno() == EINTR)
           continue;
-        return fail(Error::os(errno).ctx(op));
+        return fail(Error::os_last().ctx(op));
       }
     }
 
@@ -220,7 +255,7 @@ namespace au::ipc
     {
       if (native != K_INVALID_IPC_HANDLE)
       {
-        ::close(static_cast<int>(native));
+        close_raw(static_cast<int>(native));
         native = K_INVALID_IPC_HANDLE;
       }
     }
@@ -476,7 +511,7 @@ namespace au::ipc
     // SAFETY: writes the two descriptors into fds.
     AU_UNSAFE const int status = ::pipe(fds);
     if (status != 0)
-      return fail(Error::os(errno).ctx("ipc::pipe"));
+      return fail(Error::os_last().ctx("ipc::pipe"));
     return PipePair{PipeReader::adopt_native(fds[0]), PipeWriter::adopt_native(fds[1])};
   }
 
@@ -503,21 +538,18 @@ namespace au::ipc
   AUXID_API auto Channel::connect(StringView name) -> Result<Channel>
   {
     const String path = runtime_path(name, ".sock");
-    sockaddr_un addr{};
-    if (!fill_sockaddr(path, addr))
+    if (!fits_sockaddr(path))
       return fail("ipc::Channel::connect: socket path too long");
 
-    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    const int fd = unix_socket();
     if (fd < 0)
-      return fail(Error::os(errno).ctx("ipc::Channel::connect"));
+      return fail(Error::os_last().ctx("ipc::Channel::connect"));
     set_nosigpipe(fd);
 
-    // SAFETY: the socket API takes every address as a sockaddr and goes by the family and size.
-    AU_UNSAFE const int status = ::connect(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr));
-    if (status != 0)
+    if (!connect_to(fd, path))
     {
-      const int saved = errno;
-      ::close(fd);
+      const int saved = last_errno();
+      close_raw(fd);
       return fail(Error::os(saved).ctx("ipc::Channel::connect"));
     }
     return Channel::adopt_native(fd);
@@ -541,25 +573,22 @@ namespace au::ipc
   AUXID_API auto ChannelListener::bind(StringView name) -> Result<ChannelListener>
   {
     const String path = runtime_path(name, ".sock");
-    sockaddr_un addr{};
-    if (!fill_sockaddr(path, addr))
+    if (!fits_sockaddr(path))
       return fail("ipc::ChannelListener::bind: socket path too long");
 
     // Stale-socket recovery (contract): probe; a refused connection means a
     // dead owner, so the stale node is unlinked before binding.
     {
-      const int probe = ::socket(AF_UNIX, SOCK_STREAM, 0);
+      const int probe = unix_socket();
       if (probe >= 0)
       {
-        // SAFETY: the socket API takes every address as a sockaddr and goes by the family and size.
-        AU_UNSAFE const int status = ::connect(probe, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr));
-        if (status == 0)
+        if (connect_to(probe, path))
         {
-          ::close(probe);
+          close_raw(probe);
           return fail(Error(ErrorDomain::Os, EADDRINUSE, String("ipc::ChannelListener::bind: name already in use")));
         }
-        const int saved = errno;
-        ::close(probe);
+        const int saved = last_errno();
+        close_raw(probe);
         if (saved == ECONNREFUSED)
         {
           // SAFETY: path is null-terminated.
@@ -570,17 +599,15 @@ namespace au::ipc
       }
     }
 
-    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    const int fd = unix_socket();
     if (fd < 0)
-      return fail(Error::os(errno).ctx("ipc::ChannelListener::bind"));
+      return fail(Error::os_last().ctx("ipc::ChannelListener::bind"));
     set_nosigpipe(fd);
 
-    // SAFETY: the socket API takes every address as a sockaddr and goes by the family and size.
-    AU_UNSAFE const int bound = ::bind(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr));
-    if (bound != 0 || ::listen(fd, 8) != 0)
+    if (!listen_on(fd, path))
     {
-      const int saved = errno;
-      ::close(fd);
+      const int saved = last_errno();
+      close_raw(fd);
       return fail(Error::os(saved).ctx("ipc::ChannelListener::bind"));
     }
     // SAFETY: path is null-terminated.
@@ -606,9 +633,9 @@ namespace au::ipc
         set_nosigpipe(fd);
         return Channel::adopt_native(fd);
       }
-      if (errno == EINTR)
+      if (last_errno() == EINTR)
         continue;
-      return fail(Error::os(errno).ctx("ipc::ChannelListener::accept"));
+      return fail(Error::os_last().ctx("ipc::ChannelListener::accept"));
     }
   }
 
@@ -628,12 +655,14 @@ namespace au::ipc
     // SAFETY: path is null-terminated, and O_CREAT comes with the mode it requires.
     AU_UNSAFE const int fd = ::open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
     if (fd < 0)
-      return fail(Error::os(errno).ctx("ipc::InstanceLock::acquire"));
+      return fail(Error::os_last().ctx("ipc::InstanceLock::acquire"));
 
-    if (::flock(fd, LOCK_EX | LOCK_NB) != 0)
+    // SAFETY: takes and returns only integers.
+    AU_UNSAFE const int locked = ::flock(fd, LOCK_EX | LOCK_NB);
+    if (locked != 0)
     {
-      const int saved = errno;
-      ::close(fd);
+      const int saved = last_errno();
+      close_raw(fd);
       return fail(Error(ErrorDomain::Os, saved, String("ipc::InstanceLock::acquire: instance already held")));
     }
 

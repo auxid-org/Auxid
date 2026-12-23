@@ -25,7 +25,14 @@ namespace
 {
   [[nodiscard]] auto as_bytes(const char *text) -> Span<const u8>
   {
-    return Span<const u8>(reinterpret_cast<const u8 *>(text), std::strlen(text));
+    // SAFETY: text is a literal, and any object may be read as bytes.
+    AU_UNSAFE return Span<const u8>(reinterpret_cast<const u8 *>(text), std::strlen(text));
+  }
+
+  [[nodiscard]] auto as_text(Span<const u8> bytes) -> String
+  {
+    // SAFETY: chars and bytes have the same size and alignment, and String copies them.
+    AU_UNSAFE return String(reinterpret_cast<const char *>(bytes.data()), bytes.size());
   }
 
   struct IpcBlock final : test::Block
@@ -96,14 +103,14 @@ namespace
         return false;
 
       u8 buffer[64] = {};
-      auto got = reader.read(Span<u8>(buffer, sizeof(buffer)));
+      auto got = reader.read(Span<u8>(buffer));
       if (!check(got.is_ok(), "read ok"))
         return false;
-      if (!check_eq(String(reinterpret_cast<const char *>(buffer), got.unwrap()), "hello-pipe", "payload round-trips"))
+      if (!check_eq(as_text(Span<const u8>(buffer).first(got.unwrap())), "hello-pipe", "payload round-trips"))
         return false;
 
       writer.close();
-      auto eof = reader.read(Span<u8>(buffer, sizeof(buffer)));
+      auto eof = reader.read(Span<u8>(buffer));
       return check(eof.is_ok(), "read after writer close is Ok") &&
              check_eq(eof.unwrap(), usize{0}, "Ok(0) = end of stream (contract)");
     }
@@ -126,8 +133,8 @@ namespace
         if (chan.write_all(as_bytes("ping")).is_err())
           return;
         u8 buffer[16] = {};
-        auto got = chan.read(Span<u8>(buffer, sizeof(buffer)));
-        client_ok = got.is_ok() && String(reinterpret_cast<const char *>(buffer), got.unwrap()) == "pong";
+        auto got = chan.read(Span<u8>(buffer));
+        client_ok = got.is_ok() && as_text(Span<const u8>(buffer).first(got.unwrap())) == "pong";
       });
       if (!check(client_res.is_ok(), "client thread spawned"))
         return false;
@@ -142,8 +149,8 @@ namespace
       auto server = std::move(server_res.unwrap());
 
       u8 buffer[16] = {};
-      auto got = server.read(Span<u8>(buffer, sizeof(buffer)));
-      const bool got_ping = got.is_ok() && String(reinterpret_cast<const char *>(buffer), got.unwrap()) == "ping";
+      auto got = server.read(Span<u8>(buffer));
+      const bool got_ping = got.is_ok() && as_text(Span<const u8>(buffer).first(got.unwrap())) == "ping";
       const bool sent_pong = server.write_all(as_bytes("pong")).is_ok();
 
       client.join();

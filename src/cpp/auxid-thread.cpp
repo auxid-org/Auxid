@@ -75,14 +75,18 @@ namespace au::detail
     auto __stdcall thread_entry_adapter(void *raw) -> unsigned
     {
       const EntryBaton baton = consume_baton(raw);
-      baton.entry(baton.arg);
+      const auto entry = baton.entry;
+      if (entry != nullptr)
+        entry(baton.arg);
       return 0;
     }
 #else
     auto thread_entry_adapter(void *raw) -> void *
     {
       const EntryBaton baton = consume_baton(raw);
-      baton.entry(baton.arg);
+      const auto entry = baton.entry;
+      if (entry != nullptr)
+        entry(baton.arg);
       return nullptr;
     }
 #endif
@@ -128,23 +132,31 @@ namespace au::detail
 
 #else
 
+  // SAFETY: the adapter has the required signature and takes over baton, unless the call fails. pthread_t is an integer
+  // or a pointer, no wider than a pointer; the handle is only turned back into a pthread_t.
+  AU_UNSAFE static auto start_pthread(EntryBaton *baton, NativeThread &thread) -> int
+  {
+    pthread_t handle{};
+    const int rc = ::pthread_create(&handle, nullptr, &thread_entry_adapter, baton);
+    if (rc == 0)
+      thread = NativeThread{reinterpret_cast<void *>(handle),
+                            static_cast<u64>(reinterpret_cast<std::uintptr_t>(reinterpret_cast<void *>(handle)))};
+    return rc;
+  }
+
   AUXID_API auto spawn_native_thread(ThreadEntry_FuncT entry, void *arg) -> Result<NativeThread>
   {
     EntryBaton *baton = alloc_baton(entry, arg);
 
-    pthread_t handle{};
-    // SAFETY: the adapter has the required signature and takes over baton, unless the call fails.
-    AU_UNSAFE const int rc = ::pthread_create(&handle, nullptr, &thread_entry_adapter, baton);
+    NativeThread thread{};
+    // SAFETY: baton is a new baton, which nothing else uses.
+    AU_UNSAFE const int rc = start_pthread(baton, thread);
     if (rc != 0)
     {
       memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
       return fail(Error(ErrorDomain::Os, rc, String("thread spawn failed (pthread_create)")));
     }
-
-    // SAFETY: pthread_t is an integer or a pointer, no wider than a pointer; the handle is only turned back into a
-    // pthread_t.
-    AU_UNSAFE return NativeThread{reinterpret_cast<void *>(handle),
-                                  static_cast<u64>(reinterpret_cast<std::uintptr_t>(reinterpret_cast<void *>(handle)))};
+    return thread;
   }
 
   AUXID_API auto join_native_thread(NativeThread &thread) -> void
@@ -182,7 +194,8 @@ namespace au::auxid
 
     ~RpmallocLifetime()
     {
-      rpmalloc_finalize();
+      // SAFETY: State destroys this last, so no block is used after it.
+      AU_UNSAFE rpmalloc_finalize();
     }
 
     RpmallocLifetime(const RpmallocLifetime &) = delete;
@@ -203,10 +216,20 @@ namespace au::auxid
     HashMap<Thread::ThreadID, ThreadData> thread_data{};
   };
 
-  static auto get_state() -> State &
+  // SAFETY: made on first use, by one thread. Its registry is only used under registry_mutex.
+  AU_UNSAFE static auto get_state() -> State &AU_IN(static)
   {
     static State s_state{};
     return s_state;
+  }
+
+  // Keeps the logger an earlier guard with this thread ID left behind, because references to it may still exist.
+  static auto start_logger(ThreadData &data, Mutex &logger_mutex) -> void
+  {
+    if (data.logger)
+      data.logger->reset_log_handler();
+    else
+      data.logger = memory::make_box<Logger>(logger_mutex);
   }
 
   AUXID_API auto initialize_main_thread() -> void
@@ -221,7 +244,7 @@ namespace au::auxid
       return;
 
     state.main_thread_id = thread_id;
-    data.logger = memory::make_box<Logger>(state.logger_mutex);
+    start_logger(data, state.logger_mutex);
   }
 
   AUXID_API auto terminate_main_thread() -> void
@@ -232,10 +255,6 @@ namespace au::auxid
     LockGuard<Mutex> lock(state.registry_mutex);
     auto &data = state.thread_data[thread_id];
     data.init_counter--;
-    if (data.init_counter > 0)
-      return;
-
-    data.logger.reset();
   }
 
   AUXID_API auto initialize_worker_thread() -> void
@@ -243,7 +262,8 @@ namespace au::auxid
 #if !defined(AUXID_USE_SYSTEM_MALLOC)
     // Before any allocation on this thread — the registry work below
     // allocates. (Lazy init would also cover it; explicit is the normal path.)
-    rpmalloc_thread_initialize();
+    // SAFETY: may run more than once on a thread.
+    AU_UNSAFE rpmalloc_thread_initialize();
 #endif
 
     auto &state = get_state();
@@ -255,7 +275,7 @@ namespace au::auxid
     if (data.init_counter > 1)
       return;
 
-    data.logger = memory::make_box<Logger>(state.logger_mutex);
+    start_logger(data, state.logger_mutex);
   }
 
   AUXID_API auto terminate_worker_thread() -> void
@@ -269,12 +289,11 @@ namespace au::auxid
       data.init_counter--;
       if (data.init_counter > 0)
         return;
-
-      data.logger.reset();
     }
 
 #if !defined(AUXID_USE_SYSTEM_MALLOC)
-    rpmalloc_thread_finalize();
+    // SAFETY: the next allocation on this thread sets it up again.
+    AU_UNSAFE rpmalloc_thread_finalize();
 #endif
   }
 
@@ -294,16 +313,16 @@ namespace au::auxid
     AU_UNSAFE return data != nullptr && data->init_counter > 0;
   }
 
-  AUXID_API auto get_thread_logger() -> Logger &
+  // SAFETY: find returns null or an entry that stays put while the registry is locked. The Logger is in its own
+  // allocation, which is kept until the program ends, and only this thread uses it.
+  AU_UNSAFE AUXID_API auto get_thread_logger() -> Logger &AU_IN(static)
   {
     auto &state = get_state();
     LockGuard<Mutex> lock(state.registry_mutex);
     auto *data = state.thread_data.find(Thread::get_calling_thread_id());
-    // SAFETY: find returns null or an entry that stays put while the registry is locked.
-    AU_UNSAFE if (data == nullptr || !data->logger)
-        panic("get_thread_logger() on a thread with no guard (foreign threads have no logger)");
-    // SAFETY: checked above. The Logger is in its own allocation, so it outlives the lock; only this thread resets it.
-    AU_UNSAFE return *data->logger;
+    if (data == nullptr || data->init_counter <= 0 || !data->logger)
+      panic("get_thread_logger() on a thread with no guard (foreign threads have no logger)");
+    return *data->logger;
   }
 } // namespace au::auxid
 
@@ -324,9 +343,12 @@ namespace au
   AUXID_API auto Logger::log_impl(ELevel level, StringView fmt, fmt::format_args args) -> void
   {
     const auto msg = String::vformat(fmt, args);
-    m_logger_mutex_ref.lock();
-    m_handler(msg.c_str(), level);
-    m_logger_mutex_ref.unlock();
+    const auto handler = m_handler;
+    if (handler == nullptr)
+      return;
+    // SAFETY: the mutex is part of the program-wide state. Holding it keeps lines of other threads apart.
+    AU_UNSAFE LockGuard<Mutex> lock(m_logger_mutex_ref);
+    handler(msg.c_str(), level);
   }
 
   AUXID_API auto Logger::default_handler(const char *msg, ELevel level) -> void
@@ -361,6 +383,7 @@ namespace au
     line.append(prefix);
     line.append(text);
     line.append(suffix);
-    detail::write_stdout(std::string_view(line.data(), line.size()));
+    // SAFETY: the chars and the length of one string.
+    AU_UNSAFE detail::write_stdout(std::string_view(line.data(), line.size()));
   }
 } // namespace au

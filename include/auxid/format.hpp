@@ -87,9 +87,10 @@
 #    include <intrin.h> // fmt/format.h: _BitScanReverse, _umul128
 #  endif
 
-[[noreturn]] inline void auxid_fmt_fail(const char *what) noexcept
+[[noreturn]] inline auto auxid_fmt_fail(const char *what) noexcept -> void
 {
-  ::auxid_panic(what, "fmt", 0);
+  // SAFETY: both strings are null-terminated, and auxid_panic does not return.
+  AU_UNSAFE ::auxid_panic(what, "fmt", 0);
 }
 
 struct auxid_fmt_FILE;
@@ -98,7 +99,8 @@ inline auxid_fmt_FILE *auxid_fmt_stderr = nullptr;
 inline int auxid_fmt_errno = 0;
 
 // fmt's print and report functions call these, both as std::fwrite and as plain fwrite.
-[[noreturn]] inline auto auxid_fmt_fprintf(auxid_fmt_FILE *, const char *, ...) -> int
+// SAFETY: never looks at its variable arguments.
+AU_UNSAFE [[noreturn]] inline auto auxid_fmt_fprintf(auxid_fmt_FILE *, const char *, ...) -> int
 {
   auxid_fmt_fail("fmt: there is no stdio in libauxid-core");
 }
@@ -123,33 +125,41 @@ inline int auxid_fmt_errno = 0;
   auxid_fmt_fail("fmt: there is no stdio in libauxid-core");
 }
 
-[[noreturn]] inline void auxid_fmt_abort()
+[[noreturn]] inline auto auxid_fmt_abort() -> void
 {
   auxid_fmt_fail("fmt: abort");
 }
 
 // free() is not told the size, so each block records it for auxid_heap_free.
-inline void *auxid_fmt_malloc(size_t size) noexcept
+inline auto auxid_fmt_malloc(size_t size) noexcept -> void *
 {
   constexpr size_t header = alignof(max_align_t);
   if (size > SIZE_MAX - header)
     return nullptr;
-  auto *base = static_cast<unsigned char *>(::auxid_heap_alloc(size + header, header));
-  if (!base)
-    return nullptr;
-  memcpy(base, &size, sizeof(size));
-  return base + header;
+  // SAFETY: the block holds the header and size more bytes, and a size fits in the header.
+  AU_UNSAFE
+  {
+    auto *base = static_cast<unsigned char *>(::auxid_heap_alloc(size + header, header));
+    if (!base)
+      return nullptr;
+    memcpy(base, &size, sizeof(size));
+    return base + header;
+  }
 }
 
-inline void auxid_fmt_free(void *p) noexcept
+inline auto auxid_fmt_free(void *p) noexcept -> void
 {
   if (!p)
     return;
   constexpr size_t header = alignof(max_align_t);
-  auto *base = static_cast<unsigned char *>(p) - header;
-  size_t size;
-  memcpy(&size, base, sizeof(size));
-  ::auxid_heap_free(base, size + header, header);
+  // SAFETY: p came from auxid_fmt_malloc, so the header with its size is right before it.
+  AU_UNSAFE
+  {
+    auto *base = static_cast<unsigned char *>(p) - header;
+    size_t size = 0;
+    memcpy(&size, base, sizeof(size));
+    ::auxid_heap_free(base, size + header, header);
+  }
 }
 
 namespace auxid_fmt_std
@@ -178,7 +188,7 @@ namespace auxid_fmt_std
       auxid_fmt_fail("fmt: std::allocator is not available in libauxid-core");
     }
 
-    void deallocate(T *, size_t)
+    auto deallocate(T *, size_t) -> void
     {
     }
 
@@ -301,7 +311,7 @@ public:
       unavailable();
     }
 
-    void resize(size_t)
+    auto resize(size_t) -> void
     {
       unavailable();
     }
@@ -327,7 +337,7 @@ public:
     }
 
 private:
-    [[noreturn]] static void unavailable()
+    [[noreturn]] static auto unavailable() -> void
     {
       auxid_fmt_fail("fmt: std::string is not available in libauxid-core");
     }
@@ -365,7 +375,7 @@ private:
   {
   };
 
-  inline auto generic_category() noexcept -> const error_category &
+  inline auto generic_category() noexcept -> const error_category &AU_IN(static)
   {
     static const error_category category;
     return category;
@@ -513,7 +523,7 @@ private:
 #  endif
 
 FMT_BEGIN_NAMESPACE
-FMT_NORETURN inline void assert_fail(const char *, int, const char *message)
+FMT_NORETURN inline auto assert_fail(const char *, int, const char *message) -> void
 {
   ::auxid_fmt_fail(message);
 }

@@ -214,9 +214,7 @@ namespace au
         for (usize i = 0; i < n; ++i)
         {
           // SAFETY: the caller passes n readable chars, and i < n.
-          AU_UNSAFE const char *at = p + i;
-          if (*at == c)
-            return at;
+          AU_UNSAFE if (p[i] == c) return p + i;
         }
         return nullptr;
       }
@@ -348,22 +346,26 @@ public:
       return end();
     }
 
-    [[nodiscard]] constexpr auto rbegin() const noexcept -> reverse_iterator
+    // SAFETY: begin and end belong to the same chars.
+    AU_UNSAFE [[nodiscard]] constexpr auto rbegin() const noexcept -> reverse_iterator
     {
       return reverse_iterator(end());
     }
 
-    [[nodiscard]] constexpr auto rend() const noexcept -> reverse_iterator
+    // SAFETY: begin and end belong to the same chars.
+    AU_UNSAFE [[nodiscard]] constexpr auto rend() const noexcept -> reverse_iterator
     {
       return reverse_iterator(begin());
     }
 
-    [[nodiscard]] constexpr auto crbegin() const noexcept -> reverse_iterator
+    // SAFETY: begin and end belong to the same chars.
+    AU_UNSAFE [[nodiscard]] constexpr auto crbegin() const noexcept -> reverse_iterator
     {
       return rbegin();
     }
 
-    [[nodiscard]] constexpr auto crend() const noexcept -> reverse_iterator
+    // SAFETY: begin and end belong to the same chars.
+    AU_UNSAFE [[nodiscard]] constexpr auto crend() const noexcept -> reverse_iterator
     {
       return rend();
     }
@@ -404,7 +406,8 @@ public:
 
     AU_IMPLICIT constexpr operator containers::Span<const char>() const
     {
-      return containers::Span<const char>(m_ptr, m_len);
+      // SAFETY: m_ptr points at m_len readable chars (the caller's promise at construction).
+      AU_UNSAFE return containers::Span<const char>(m_ptr, m_len);
     }
 
     [[nodiscard]] constexpr auto substr(usize pos, usize count = npos) const -> StringView
@@ -626,7 +629,9 @@ namespace au::detail
   // fmt as fmt::string_view, which fmt formats natively: same output, width, fill and precision
   // included, without going through a formatter specialization. (MSVC 19.44 crashed generating
   // code for fmt's custom-formatter path over au::String in a module interface.)
-  template<typename T> [[nodiscard]] constexpr auto format_forward(T &&value) -> decltype(auto)
+  template<typename T>
+  // SAFETY: returns value or a view of it, and both are only used while value is alive.
+  AU_UNSAFE [[nodiscard]] constexpr auto format_forward(T &&AU_IN(v) value) -> decltype(auto) AU_IN(v)
   {
     using Decay = std::decay_t<T>;
     if constexpr (requires(const Decay &v) {
@@ -736,61 +741,56 @@ private:
     }
 
     // Reserves, and returns `from` moved along with the buffer if it points into this string.
-    [[nodiscard]] auto reserve_keeping(usize new_cap, const char *from) -> const char *
+    // SAFETY: from points into this string's buffer, which holds get_size() chars and a terminator, or outside of it.
+    // reserve keeps the contents, so the same char is at the same offset afterwards.
+    AU_UNSAFE [[nodiscard]] auto reserve_keeping(usize new_cap, const char *from) -> const char *
     {
       const char *first = get_data();
-      // SAFETY: the buffer holds get_size() chars and a terminator. std::less orders unrelated pointers too.
-      AU_UNSAFE const bool inside =
+      // std::less orders unrelated pointers too.
+      const bool inside =
           !std::less<const char *>{}(from, first) && !std::less<const char *>{}(first + get_size(), from);
       if (!inside)
       {
         reserve(new_cap);
         return from;
       }
-      // SAFETY: both point into the buffer.
-      AU_UNSAFE const auto offset = static_cast<usize>(from - first);
+      const auto offset = static_cast<usize>(from - first);
       reserve(new_cap);
-      // SAFETY: reserve kept the contents and their terminator, so the same char is at the same offset.
-      AU_UNSAFE return get_data() + offset;
+      return get_data() + offset;
     }
 
 public:
-    BasicString()
+    // SAFETY: starts the short layout, empty, before anything reads it.
+    AU_UNSAFE BasicString()
       requires std::default_initializable<A>
     {
-      // SAFETY: starts the short layout, empty.
-      AU_UNSAFE
-      {
-        m_storage.s.size_shifted = 0;
+      m_storage.s.size_shifted = 0;
+      m_storage.s.data[0] = '\0';
+    }
+
+    // SAFETY: starts the short layout, empty, before anything reads it.
+    AU_UNSAFE explicit BasicString(A alloc) : m_allocator(std::move(alloc))
+    {
+      m_storage.s.size_shifted = 0;
+      m_storage.s.data[0] = '\0';
+    }
+
+    // SAFETY: starts the short layout, empty, before anything reads it.
+    AU_UNSAFE AU_IMPLICIT BasicString(const char *str)
+      requires std::default_initializable<A>
+    {
+      m_storage.s.size_shifted = 0;
+      if (str)
+        assign(StringView(str));
+      else
         m_storage.s.data[0] = '\0';
-      }
     }
 
-    explicit BasicString(A alloc) : m_allocator(std::move(alloc))
-    {
-      // SAFETY: starts the short layout, empty.
-      AU_UNSAFE
-      {
-        m_storage.s.size_shifted = 0;
-        m_storage.s.data[0] = '\0';
-      }
-    }
-
-    AU_IMPLICIT BasicString(const char *str)
+    // SAFETY: starts the short layout, empty, before anything reads it.
+    AU_UNSAFE BasicString(const char *str, usize len)
       requires std::default_initializable<A>
     {
-      // SAFETY: starts the short layout, empty.
-      AU_UNSAFE m_storage.s.size_shifted = 0;
-      // SAFETY: as above.
-      AU_UNSAFE if (str) assign(StringView(str));
-      else m_storage.s.data[0] = '\0';
-    }
-
-    BasicString(const char *str, usize len)
-      requires std::default_initializable<A>
-    {
-      // SAFETY: starts the short layout, empty.
-      AU_UNSAFE m_storage.s.size_shifted = 0;
+      m_storage.s.size_shifted = 0;
 
       if (str != nullptr && len > 0)
       {
@@ -798,36 +798,32 @@ public:
       }
       else
       {
-        // SAFETY: as above.
-        AU_UNSAFE m_storage.s.data[0] = '\0';
+        m_storage.s.data[0] = '\0';
       }
     }
 
-    AU_IMPLICIT BasicString(StringView sv)
+    // SAFETY: starts the short layout, empty, before anything reads it.
+    AU_UNSAFE AU_IMPLICIT BasicString(StringView sv)
       requires std::default_initializable<A>
     {
-      // SAFETY: starts the short layout, empty.
-      AU_UNSAFE m_storage.s.size_shifted = 0;
+      m_storage.s.size_shifted = 0;
       assign(sv);
     }
 
-    BasicString(StringView sv, A alloc) : m_allocator(std::move(alloc))
+    // SAFETY: starts the short layout, empty, before anything reads it.
+    AU_UNSAFE BasicString(StringView sv, A alloc) : m_allocator(std::move(alloc))
     {
-      // SAFETY: starts the short layout, empty.
-      AU_UNSAFE m_storage.s.size_shifted = 0;
+      m_storage.s.size_shifted = 0;
       assign(sv);
     }
 
-    BasicString(BasicString &&other) noexcept : m_allocator(static_cast<A &&>(other.m_allocator))
+    // SAFETY: both layouts are trivially copyable. other is left empty and short, so one string owns the buffer.
+    AU_UNSAFE BasicString(BasicString &&other) noexcept : m_allocator(static_cast<A &&>(other.m_allocator))
     {
-      // SAFETY: both layouts are trivially copyable. other is left empty and short, so one string owns the buffer.
-      AU_UNSAFE
-      {
-        compiler::memcpy(&m_storage, &other.m_storage, sizeof(m_storage));
+      compiler::memcpy(&m_storage, &other.m_storage, sizeof(m_storage));
 
-        other.m_storage.s.size_shifted = 0;
-        other.m_storage.s.data[0] = '\0';
-      }
+      other.m_storage.s.size_shifted = 0;
+      other.m_storage.s.data[0] = '\0';
     }
 
     auto operator=(BasicString &&other) noexcept -> BasicString &
@@ -849,10 +845,10 @@ public:
       return *this;
     }
 
-    BasicString(const BasicString &other) : m_allocator(other.m_allocator)
+    // SAFETY: starts the short layout, empty, before anything reads it.
+    AU_UNSAFE BasicString(const BasicString &other) : m_allocator(other.m_allocator)
     {
-      // SAFETY: starts the short layout, empty.
-      AU_UNSAFE m_storage.s.size_shifted = 0;
+      m_storage.s.size_shifted = 0;
       assign(StringView(other.data(), other.size()));
     }
 
@@ -964,7 +960,8 @@ public:
       const char *from = sv.data();
       if (len > get_capacity())
       {
-        from = reserve_keeping(len, from);
+        // SAFETY: the same chars as before, wherever they are now.
+        AU_UNSAFE from = reserve_keeping(len, from);
       }
 
       // SAFETY: the capacity is at least len, plus a terminator. sv may be a part of this string, so the
@@ -999,13 +996,13 @@ public:
         usize next_cap = get_capacity() * 2;
         if (next_cap < req_len)
           next_cap = req_len;
-        from = reserve_keeping(next_cap, from);
+        // SAFETY: the same chars as before, wherever they are now.
+        AU_UNSAFE from = reserve_keeping(next_cap, from);
       }
 
-      // SAFETY: the capacity is at least req_len, plus a terminator.
-      AU_UNSAFE char *dest = get_data() + cur_len;
-      // SAFETY: as above. sv may be a part of this string that ends with the terminator, so the bytes may overlap.
-      AU_UNSAFE compiler::memmove(dest, from, sv.size());
+      // SAFETY: the capacity is at least req_len, plus a terminator. sv may be a part of this string that ends with the
+      // terminator, so the bytes may overlap.
+      AU_UNSAFE compiler::memmove(get_data() + cur_len, from, sv.size());
 
       // SAFETY: as above.
       AU_UNSAFE if (is_short())
@@ -1308,7 +1305,8 @@ public:
       requires std::default_initializable<A>
     {
       BasicString out;
-      ::fmt::vformat_to(AppendIterator{&out}, ::fmt::string_view{fmt.data(), fmt.size()}, args);
+      // SAFETY: fmt checks args against the format string while it runs, and out outlives the iterator.
+      AU_UNSAFE ::fmt::vformat_to(AppendIterator{&out}, ::fmt::string_view{fmt.data(), fmt.size()}, args);
       return out;
     }
 
@@ -1316,8 +1314,11 @@ public:
     static auto format(StringView fmt, Args &&...args) -> BasicString
       requires std::default_initializable<A>
     {
-      auto converted = std::make_tuple(::au::detail::format_forward(args)...);
-      return std::apply([&](auto &...conv) { return vformat(fmt, ::fmt::make_format_args(conv...)); }, converted);
+      // SAFETY: converted holds copies or views of args, which outlive this call.
+      AU_UNSAFE auto converted = std::make_tuple(::au::detail::format_forward(args)...);
+      // SAFETY: as above.
+      AU_UNSAFE return std::apply([&](auto &...conv) { return vformat(fmt, ::fmt::make_format_args(conv...)); },
+                                  converted);
     }
 #endif
   };
@@ -1498,7 +1499,7 @@ public:
       return std::nullopt;
     }
 
-    constexpr Option(const Option &other)
+    constexpr Option(const Option &other) : m_dummy(0), m_has_value(false)
     {
       if (other.m_has_value)
       {
@@ -1506,23 +1507,15 @@ public:
         AU_UNSAFE au::construct_at(&m_val, other.m_val);
         m_has_value = true;
       }
-      else
-      {
-        m_has_value = false;
-      }
     }
 
-    constexpr Option(Option &&other) noexcept
+    constexpr Option(Option &&other) noexcept : m_dummy(0), m_has_value(false)
     {
       if (other.m_has_value)
       {
         // SAFETY: other holds a value, and none is alive here yet.
         AU_UNSAFE au::construct_at(&m_val, std::move(other.m_val));
         m_has_value = true;
-      }
-      else
-      {
-        m_has_value = false;
       }
     }
 
@@ -1935,11 +1928,12 @@ public:
     {
       if (message.has_value())
       {
+        const String &inner = *message;
         String combined{};
-        combined.reserve(context.size() + 2 + message->size());
+        combined.reserve(context.size() + 2 + inner.size());
         combined.append(context);
         combined.append(": ");
-        combined.append(StringView(message->data(), message->size()));
+        combined.append(inner);
         message = std::move(combined);
       }
       else
@@ -1975,10 +1969,10 @@ public:
     [[nodiscard]] auto describe() const -> String
     {
       if (domain == ErrorDomain::Generic && code == 0 && message.has_value())
-        return message->clone();
+        return (*message).clone();
 
       // Decimal digits of code, last digit first; i32 needs at most 10 and a sign.
-      char digits[11];
+      char digits[11] = {};
       usize count = 0;
       u32 magnitude = code < 0 ? 0u - static_cast<u32>(code) : static_cast<u32>(code);
       do
@@ -1995,7 +1989,7 @@ public:
 
       String out{};
       const StringView name(domain_name());
-      out.reserve(name.size() + 1 + count + (message.has_value() ? 2 + message->size() : 0));
+      out.reserve(name.size() + 1 + count + (message.has_value() ? 2 + (*message).size() : 0));
       out.append(name);
       out.append("/");
       while (count > 0)
@@ -2006,7 +2000,7 @@ public:
       if (message.has_value())
       {
         out.append(": ");
-        out.append(StringView(message->data(), message->size()));
+        out.append(*message);
       }
       return out;
     }
@@ -2393,32 +2387,30 @@ public:
     }
 
 private:
-    auto reallocate(size_type new_cap) -> void
+    // SAFETY: new_cap is larger than m_size, and each block has the size and alignment for its elements. Every element
+    // moves to the new block and is destroyed once in the old one, which is freed with the size it had.
+    AU_UNSAFE auto reallocate(size_type new_cap) -> void
     {
       if constexpr (std::is_trivially_copyable_v<T>)
       {
         if (m_data)
         {
-          void *ptr = m_allocator.realloc(m_data, m_capacity * sizeof(T), new_cap * sizeof(T), alignof(T));
-          // SAFETY: realloc kept the contents, and T is trivially copyable.
-          AU_UNSAFE m_data = static_cast<T *>(ptr);
+          m_data =
+              static_cast<T *>(m_allocator.realloc(m_data, m_capacity * sizeof(T), new_cap * sizeof(T), alignof(T)));
           m_capacity = new_cap;
           return;
         }
       }
-      // SAFETY: the block has the size and alignment for new_cap elements.
-      AU_UNSAFE T *new_data = static_cast<T *>(m_allocator.alloc(new_cap * sizeof(T), alignof(T)));
+      T *new_data = static_cast<T *>(m_allocator.alloc(new_cap * sizeof(T), alignof(T)));
       if (m_data)
       {
         if constexpr (std::is_trivially_copyable_v<T>)
         {
-          // SAFETY: T is trivially copyable, and new_cap is larger than m_size.
-          AU_UNSAFE compiler::memcpy(new_data, m_data, m_size * sizeof(T));
+          compiler::memcpy(new_data, m_data, m_size * sizeof(T));
         }
         else
         {
-          // SAFETY: new_cap is larger than m_size; each element moves to a fresh slot and is destroyed once.
-          AU_UNSAFE for (size_type i = 0; i < m_size; ++i)
+          for (size_type i = 0; i < m_size; ++i)
           {
             au::construct_at(&new_data[i], std::move(m_data[i]));
             au::destroy_at(&m_data[i]);
@@ -2765,8 +2757,8 @@ export namespace au::containers
   {
     using value_type = std::remove_cvref_t<decltype(*first)>;
     Hash<value_type> hasher{};
-    for (; first != last; ++first)
-      seed = hash_combine(seed, hasher(*first));
+    // SAFETY: the caller passes a valid range.
+    AU_UNSAFE for (; first != last; ++first) seed = hash_combine(seed, hasher(*first));
     return seed;
   }
 
@@ -2791,12 +2783,14 @@ export namespace au::containers
   {
     [[nodiscard]] auto operator()(const std::tuple<Ts...> &t) const noexcept -> u64
     {
-      return hash_impl(t, std::index_sequence_for<Ts...>{});
+      // SAFETY: only makes the empty tag type that carries the indices.
+      AU_UNSAFE return hash_impl(t, std::index_sequence_for<Ts...>{});
     }
 
     [[nodiscard]] auto operator()(const std::tuple<Ts...> &t, u64 seed) const noexcept -> u64
     {
-      return hash_impl_seeded(t, seed, std::index_sequence_for<Ts...>{});
+      // SAFETY: only makes the empty tag type that carries the indices.
+      AU_UNSAFE return hash_impl_seeded(t, seed, std::index_sequence_for<Ts...>{});
     }
 
 private:
@@ -2945,21 +2939,24 @@ public:
     {
     }
 
-    [[nodiscard]] auto match(u8 needle) const noexcept -> BitMask
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] auto match(u8 needle) const noexcept -> BitMask
     {
       const __m128i needle_vec = _mm_set1_epi8(static_cast<char>(needle));
       const __m128i eq = _mm_cmpeq_epi8(needle_vec, m_vec);
       return BitMask(static_cast<u32>(_mm_movemask_epi8(eq)) & 0xFFFFu);
     }
 
-    [[nodiscard]] auto match_empty() const noexcept -> BitMask
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] auto match_empty() const noexcept -> BitMask
     {
       const __m128i needle_vec = _mm_set1_epi8(static_cast<char>(0x80));
       const __m128i eq = _mm_cmpeq_epi8(needle_vec, m_vec);
       return BitMask(static_cast<u32>(_mm_movemask_epi8(eq)) & 0xFFFFu);
     }
 
-    [[nodiscard]] auto match_empty_or_deleted() const noexcept -> BitMask
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] auto match_empty_or_deleted() const noexcept -> BitMask
     {
       return BitMask(static_cast<u32>(_mm_movemask_epi8(m_vec)) & 0xFFFFu);
     }
@@ -2973,21 +2970,24 @@ private:
     {
     }
 
-    [[nodiscard]] BitMask match(u8 needle) const noexcept
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] auto match(u8 needle) const noexcept -> BitMask
     {
       const uint8x16_t needle_vec = vdupq_n_u8(needle);
       const uint8x16_t eq = vceqq_u8(needle_vec, m_vec);
       return BitMask(neon_movemask(eq));
     }
 
-    [[nodiscard]] BitMask match_empty() const noexcept
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] auto match_empty() const noexcept -> BitMask
     {
       const uint8x16_t needle_vec = vdupq_n_u8(static_cast<u8>(0x80));
       const uint8x16_t eq = vceqq_u8(needle_vec, m_vec);
       return BitMask(neon_movemask(eq));
     }
 
-    [[nodiscard]] BitMask match_empty_or_deleted() const noexcept
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] auto match_empty_or_deleted() const noexcept -> BitMask
     {
       const uint8x16_t high_bit_mask = vdupq_n_u8(static_cast<u8>(0x80));
       const uint8x16_t high_bit = vandq_u8(m_vec, high_bit_mask);
@@ -2998,7 +2998,8 @@ private:
 private:
     uint8x16_t m_vec;
 
-    [[nodiscard]] static u32 neon_movemask(uint8x16_t v) noexcept
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] static auto neon_movemask(uint8x16_t v) noexcept -> u32
     {
       alignas(16) static constexpr u8 kBitMaskBytes[16] = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80,
                                                            0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80};
@@ -3015,21 +3016,24 @@ private:
     {
     }
 
-    [[nodiscard]] BitMask match(u8 needle) const noexcept
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] auto match(u8 needle) const noexcept -> BitMask
     {
       const v128_t needle_vec = wasm_i8x16_splat(static_cast<int8_t>(needle));
       const v128_t eq = wasm_i8x16_eq(needle_vec, m_vec);
       return BitMask(static_cast<u32>(wasm_i8x16_bitmask(eq)) & 0xFFFFu);
     }
 
-    [[nodiscard]] BitMask match_empty() const noexcept
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] auto match_empty() const noexcept -> BitMask
     {
       const v128_t needle_vec = wasm_i8x16_splat(static_cast<int8_t>(0x80));
       const v128_t eq = wasm_i8x16_eq(needle_vec, m_vec);
       return BitMask(static_cast<u32>(wasm_i8x16_bitmask(eq)) & 0xFFFFu);
     }
 
-    [[nodiscard]] BitMask match_empty_or_deleted() const noexcept
+    // SAFETY: only computes on vectors by value.
+    AU_UNSAFE [[nodiscard]] auto match_empty_or_deleted() const noexcept -> BitMask
     {
       return BitMask(static_cast<u32>(wasm_i8x16_bitmask(m_vec)) & 0xFFFFu);
     }
@@ -3123,7 +3127,9 @@ export namespace au::containers
 {
   struct PairFirstKeyOf
   {
-    template<class P> [[nodiscard]] constexpr auto operator()(const P &p) const noexcept -> const auto &
+    template<class P>
+    [[nodiscard]] constexpr auto operator()(const P &AU_IN(p) p) const noexcept -> const
+        typename P::first_type &AU_IN(p)
     {
       return p.first;
     }
@@ -3131,7 +3137,7 @@ export namespace au::containers
 
   struct IdentityKeyOf
   {
-    template<class T> [[nodiscard]] constexpr auto operator()(const T &v) const noexcept -> const T &
+    template<class T> [[nodiscard]] constexpr auto operator()(const T &AU_IN(v) v) const noexcept -> const T &AU_IN(v)
     {
       return v;
     }
@@ -3595,7 +3601,7 @@ private:
 
     auto place_unique(u32 entry_idx) noexcept -> void
     {
-      const auto &key = m_key_of(m_entries[entry_idx]);
+      const auto &key = m_key_of(std::as_const(m_entries)[entry_idx]);
       const u64 h = hash_key(key);
       const u8 h2v = swiss::h2(h);
       swiss::ProbeSeq seq(h, m_groups_mask);
@@ -3739,8 +3745,10 @@ private:
             const u32 last_idx = static_cast<u32>(m_entries.size() - 1);
             if (entry_idx != last_idx)
             {
-              m_entries[entry_idx] = std::move(m_entries[last_idx]);
-              relocate_index(m_key_of(m_entries[entry_idx]), last_idx, entry_idx);
+              // SAFETY: both are below size() and differ, and the moved-from last entry is popped below.
+              AU_UNSAFE m_entries[entry_idx] = std::move(m_entries[last_idx]);
+              // SAFETY: relocate_index changes m_index, not the entry or the functions that read it.
+              AU_UNSAFE relocate_index(m_key_of(m_entries[entry_idx]), last_idx, entry_idx);
             }
             m_entries.pop();
             return true;
@@ -4252,7 +4260,7 @@ public:
 
     [[nodiscard]] auto insert(T value) -> Key
     {
-      u32 slot_idx;
+      u32 slot_idx = 0;
       if (m_free_head != FREE_SENTINEL)
       {
         slot_idx = m_free_head;
@@ -4281,21 +4289,22 @@ public:
         return false;
 
       const u32 dense_idx = slot.dense_idx;
+      slot.generation += 1;
+      slot.dense_idx = m_free_head;
+      m_free_head = k.idx;
+
       const u32 last_dense_idx = static_cast<u32>(m_dense.size() - 1);
 
       if (dense_idx != last_dense_idx)
       {
-        m_dense[dense_idx] = std::move(m_dense[last_dense_idx]);
+        // SAFETY: both are below size() and differ, and the moved-from last value is popped below.
+        AU_UNSAFE m_dense[dense_idx] = std::move(m_dense[last_dense_idx]);
         const u32 moved_slot_idx = m_dense_to_slot[last_dense_idx];
         m_dense_to_slot[dense_idx] = moved_slot_idx;
         m_slots[moved_slot_idx].dense_idx = dense_idx;
       }
       m_dense.pop_back();
       m_dense_to_slot.pop_back();
-
-      slot.generation += 1;
-      slot.dense_idx = m_free_head;
-      m_free_head = k.idx;
       return true;
     }
 
@@ -4430,7 +4439,7 @@ public:
 
     ~SpscQueue()
     {
-      T dummy;
+      T dummy{};
       while (pop(dummy))
       {
       }
@@ -4533,7 +4542,7 @@ export namespace au
     {
       if (text.size() == STRING_LENGTH + 2 && text[0] == '{' && text[STRING_LENGTH + 1] == '}')
       {
-        text = StringView(text.data() + 1, STRING_LENGTH);
+        text = text.substr(1, STRING_LENGTH);
       }
       if (text.size() != STRING_LENGTH)
       {
@@ -4572,9 +4581,14 @@ export namespace au
     {
       const u64 random[2] = {containers::detail::random_seed_64(), containers::detail::random_seed_64()};
       u8 bytes[16] = {};
-      for (usize i = 0; i < 16; ++i)
+      u64 bits = random[0];
+      usize pos = 0;
+      for (u8 &byte : bytes)
       {
-        bytes[i] = static_cast<u8>(random[i / 8] >> ((i % 8) * 8));
+        if (pos++ == 8)
+          bits = random[1];
+        byte = static_cast<u8>(bits);
+        bits >>= 8;
       }
       bytes[6] = static_cast<u8>((bytes[6] & 0x0F) | 0x40); // version 4
       bytes[8] = static_cast<u8>((bytes[8] & 0x3F) | 0x80); // RFC 9562 variant
@@ -4591,9 +4605,10 @@ export namespace au
                    (static_cast<u32>(bytes[2]) << 8) | static_cast<u32>(bytes[3]);
       guid.data2 = static_cast<u16>((bytes[4] << 8) | bytes[5]);
       guid.data3 = static_cast<u16>((bytes[6] << 8) | bytes[7]);
-      for (usize i = 0; i < 8; ++i)
+      usize pos = 8;
+      for (u8 &byte : guid.data4)
       {
-        guid.data4[i] = bytes[8 + i];
+        byte = bytes[pos++];
       }
       return guid;
     }
@@ -4608,9 +4623,10 @@ export namespace au
       out[5] = static_cast<u8>(data2);
       out[6] = static_cast<u8>(data3 >> 8);
       out[7] = static_cast<u8>(data3);
-      for (usize i = 0; i < 8; ++i)
+      usize pos = 8;
+      for (const u8 byte : data4)
       {
-        out[8 + i] = data4[i];
+        out[pos++] = byte;
       }
     }
 
@@ -4623,18 +4639,18 @@ export namespace au
     // Writes the text form, lowercase and without braces, with no allocation.
     constexpr auto write_string(std::span<char, STRING_LENGTH> out) const -> void
     {
-      constexpr const char *DIGITS = "0123456789abcdef";
+      constexpr StringView DIGITS("0123456789abcdef", 16);
       u8 bytes[16] = {};
       to_bytes(bytes);
       usize pos = 0;
-      for (usize i = 0; i < 16; ++i)
+      for (const u8 byte : bytes)
       {
-        if (i == 4 || i == 6 || i == 8 || i == 10)
+        if (pos == 8 || pos == 13 || pos == 18 || pos == 23)
         {
           out[pos++] = '-';
         }
-        out[pos++] = DIGITS[bytes[i] >> 4];
-        out[pos++] = DIGITS[bytes[i] & 0x0F];
+        out[pos++] = DIGITS[byte >> 4];
+        out[pos++] = DIGITS[byte & 0x0F];
       }
     }
 
@@ -4642,7 +4658,7 @@ export namespace au
     // String::format and the logger.
     [[nodiscard]] auto to_string() const -> String
     {
-      char text[STRING_LENGTH];
+      char text[STRING_LENGTH] = {};
       write_string(text);
       return String(StringView(text, STRING_LENGTH));
     }
@@ -4663,9 +4679,11 @@ export namespace au
       {
         return order;
       }
-      for (usize i = 0; i < 8; ++i)
+      const std::span<const u8, 8> others(rhs.data4);
+      usize pos = 0;
+      for (const u8 byte : lhs.data4)
       {
-        if (const auto order = lhs.data4[i] <=> rhs.data4[i]; order != 0)
+        if (const auto order = byte <=> others[pos++]; order != 0)
         {
           return order;
         }
@@ -4732,7 +4750,7 @@ export namespace au
   // stays fully generic for callers that want their own E.
   template<typename T> using Result = ResultT<T, Error>;
 
-  template<typename... Args> [[nodiscard]] inline auto fail(StringView fmt, Args &&...args)
+  template<typename... Args> [[nodiscard]] inline auto fail(StringView fmt, Args &&...args) -> Unexpected<String>
   {
     return fail(String::format(fmt, std::forward<Args>(args)...));
   }
@@ -4770,7 +4788,7 @@ template<> struct fmt::formatter<au::Guid> : fmt::formatter<fmt::string_view>
 {
   auto format(const au::Guid &guid, fmt::format_context &ctx) const -> fmt::format_context::iterator
   {
-    char text[au::Guid::STRING_LENGTH];
+    char text[au::Guid::STRING_LENGTH] = {};
     guid.write_string(text);
     return fmt::formatter<fmt::string_view>::format(fmt::string_view{text, au::Guid::STRING_LENGTH}, ctx);
   }

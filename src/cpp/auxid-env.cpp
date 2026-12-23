@@ -89,7 +89,8 @@ namespace au::env
       // POSIX paths ARE bytes; plain chars pass through untranslated. (Also
       // sidesteps a Homebrew LLVM 22.1.8 codegen crash in the char8_t
       // conversion machinery observed on macOS CI.)
-      return filesystem::Path(std::string_view(sv.data(), sv.size()));
+      // SAFETY: the chars and the length of one view.
+      AU_UNSAFE return filesystem::Path(std::string_view(sv.data(), sv.size()));
 #endif
     }
   } // namespace
@@ -188,7 +189,7 @@ namespace au::env
     // find(); that is the caller's contract.
     AU_UNSAFE const int status = ::setenv(zname.c_str(), zvalue.c_str(), 1);
     if (status != 0)
-      return fail(Error::os(errno).ctx("env::set"));
+      return fail(Error::os_last().ctx("env::set"));
     return {};
   }
 
@@ -198,7 +199,7 @@ namespace au::env
     // SAFETY: zname is null-terminated. Not safe against a concurrent find(); that is the caller's contract.
     AU_UNSAFE const int status = ::unsetenv(zname.c_str());
     if (status != 0)
-      return fail(Error::os(errno).ctx("env::unset"));
+      return fail(Error::os_last().ctx("env::unset"));
     return {};
   }
 
@@ -224,7 +225,7 @@ namespace au::env
       // SAFETY: writes at most buffer.size() bytes into buffer.
       AU_UNSAFE const isize written = ::readlink("/proc/self/exe", buffer.data(), buffer.size());
       if (written < 0)
-        return fail(Error::os(errno).ctx("env::executable_path"));
+        return fail(Error::os_last().ctx("env::executable_path"));
       if (static_cast<usize>(written) < buffer.size())
         return path_from_utf8(StringView(buffer.data(), static_cast<usize>(written)));
       buffer.resize(buffer.size() * 2);
@@ -392,6 +393,6 @@ namespace au::env
 #endif
 
     AU_TRY_VAR(final_path, std::move(resolved));
-    return path_from_utf8(StringView(final_path.data(), final_path.size()));
+    return path_from_utf8(final_path);
   }
 } // namespace au::env

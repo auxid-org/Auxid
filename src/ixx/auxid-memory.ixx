@@ -185,7 +185,8 @@ export namespace au::memory
 #if AUXID_FREESTANDING
     [[nodiscard]] static inline auto try_alloc(usize size, usize align) -> void *
     {
-      return ::auxid_heap_alloc(size, align < natural_align ? natural_align : align);
+      // SAFETY: the environment's allocator, which returns null on failure.
+      AU_UNSAFE return ::auxid_heap_alloc(size, align < natural_align ? natural_align : align);
     }
 
     [[nodiscard]] static inline auto try_alloc(usize size) -> void *
@@ -212,7 +213,8 @@ export namespace au::memory
       AU_UNSAFE void *p = ::auxid_heap_realloc(ptr, old_size, new_size, align < natural_align ? natural_align : align);
       if (!p)
         panic_at("HeapAllocator::realloc: out of memory", __FILE__, __LINE__);
-      return p;
+      // SAFETY: the resized block, which belongs to the caller.
+      AU_UNSAFE return p;
     }
 
     static inline auto free(void *ptr, usize size, usize align) -> void
@@ -310,7 +312,8 @@ public:
 #else
     [[nodiscard]] static inline auto alloc(usize size) -> void *
     {
-      void *p = ::rpmalloc(size);
+      // SAFETY: rpmalloc sets itself up on first use and returns null on failure.
+      AU_UNSAFE void *p = ::rpmalloc(size);
       if (!p)
         panic_at("HeapAllocator::alloc: out of memory", __FILE__, __LINE__);
       return p;
@@ -318,7 +321,8 @@ public:
 
     [[nodiscard]] static inline auto alloc(usize size, usize align) -> void *
     {
-      void *p = (align <= RPMALLOC_NATURAL_ALIGN) ? ::rpmalloc(size) : ::rpaligned_alloc(align, size);
+      // SAFETY: rpmalloc sets itself up on first use and returns null on failure.
+      AU_UNSAFE void *p = (align <= RPMALLOC_NATURAL_ALIGN) ? ::rpmalloc(size) : ::rpaligned_alloc(align, size);
       if (!p)
         panic_at("HeapAllocator::alloc: out of memory", __FILE__, __LINE__);
       return p;
@@ -326,12 +330,14 @@ public:
 
     [[nodiscard]] static inline auto try_alloc(usize size) -> void *
     {
-      return ::rpmalloc(size);
+      // SAFETY: rpmalloc sets itself up on first use and returns null on failure.
+      AU_UNSAFE return ::rpmalloc(size);
     }
 
     [[nodiscard]] static inline auto try_alloc(usize size, usize align) -> void *
     {
-      return (align <= RPMALLOC_NATURAL_ALIGN) ? ::rpmalloc(size) : ::rpaligned_alloc(align, size);
+      // SAFETY: rpmalloc sets itself up on first use and returns null on failure.
+      AU_UNSAFE return (align <= RPMALLOC_NATURAL_ALIGN) ? ::rpmalloc(size) : ::rpaligned_alloc(align, size);
     }
 
     [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
@@ -340,7 +346,8 @@ public:
       AU_UNSAFE void *p = ::rpaligned_realloc(ptr, align, new_size, old_size, 0);
       if (!p)
         panic_at("HeapAllocator::realloc: out of memory", __FILE__, __LINE__);
-      return p;
+      // SAFETY: the resized block, which belongs to the caller.
+      AU_UNSAFE return p;
     }
 
     static inline auto free(void *ptr, usize size, usize align) -> void
@@ -495,11 +502,15 @@ export namespace au::memory
           if (new_size <= length - start)
           {
             offset = start + new_size;
-            return ptr;
+            // SAFETY: the same block, still inside the arena.
+            AU_UNSAFE return ptr;
           }
         }
         else if (new_size <= old_size)
-          return ptr;
+        {
+          // SAFETY: the same block, still inside the arena.
+          AU_UNSAFE return ptr;
+        }
       }
 
       void *fresh = alloc(new_size, align);
@@ -720,7 +731,8 @@ export namespace au::memory
       panic_at("make_box: allocation failed", __FILE__, __LINE__);
     // SAFETY: mem is fresh, not null, and has the size and alignment of T.
     AU_UNSAFE T *ptr = new (mem) T(std::forward<Args>(args)...);
-    return Box<T, AuxidDeleter<T, Allocator>>(ptr, AuxidDeleter<T, Allocator>(alloc));
+    // SAFETY: the box is the only owner, and its deleter frees through the same allocator.
+    AU_UNSAFE return Box<T, AuxidDeleter<T, Allocator>>(ptr, AuxidDeleter<T, Allocator>(alloc));
   }
 
   template<typename T, typename... Args>
@@ -951,12 +963,14 @@ public:
 
     auto arc_retain() const noexcept -> void
     {
-      m_refs.fetch_add(1, std::memory_order_relaxed);
+      // SAFETY: the count is atomic.
+      AU_UNSAFE m_refs.fetch_add(1, std::memory_order_relaxed);
     }
 
     [[nodiscard]] auto arc_release() const noexcept -> bool
     {
-      if (m_refs.fetch_sub(1, std::memory_order_release) == 1)
+      // SAFETY: the count is atomic.
+      AU_UNSAFE if (m_refs.fetch_sub(1, std::memory_order_release) == 1)
       {
         std::atomic_thread_fence(std::memory_order_acquire);
         return true;
@@ -966,7 +980,8 @@ public:
 
     [[nodiscard]] auto arc_count() const noexcept -> u32
     {
-      return m_refs.load(std::memory_order_relaxed);
+      // SAFETY: the count is atomic.
+      AU_UNSAFE return m_refs.load(std::memory_order_relaxed);
     }
 
 private:
@@ -1116,32 +1131,29 @@ export namespace au::memory
 {
   // Whether two n-byte blocks hold the same bytes, taking the same time wherever they differ,
   // so the comparison does not leak how much of a secret matched.
-  [[nodiscard]] inline auto constant_time_equal(const void *a, const void *b, usize n) noexcept -> bool
+  // SAFETY: the caller passes n readable bytes on both sides; volatile keeps every read.
+  AU_UNSAFE [[nodiscard]] inline auto constant_time_equal(const void *a, const void *b, usize n) noexcept -> bool
   {
-    // SAFETY: the caller passes n readable bytes on both sides; volatile keeps every read.
-    AU_UNSAFE const auto *x = static_cast<const volatile u8 *>(a);
-    // SAFETY: as above.
-    AU_UNSAFE const auto *y = static_cast<const volatile u8 *>(b);
+    const auto *x = static_cast<const volatile u8 *>(a);
+    const auto *y = static_cast<const volatile u8 *>(b);
     // Every byte is read and folded in; nothing branches on the data.
     u8 diff = 0;
     for (usize i = 0; i < n; ++i)
     {
-      // SAFETY: i < n.
-      AU_UNSAFE diff = static_cast<u8>(diff | (x[i] ^ y[i]));
+      diff = static_cast<u8>(diff | (x[i] ^ y[i]));
     }
     return diff == 0;
   }
 
   // Fills n bytes with zero even when nothing reads them again, where a plain memset may be
   // removed as a dead store. Use it to wipe a secret before its memory is released.
-  inline auto secure_zero(void *dst, usize n) noexcept -> void
+  // SAFETY: the caller passes n writable bytes; volatile stores cannot be dropped.
+  AU_UNSAFE inline auto secure_zero(void *dst, usize n) noexcept -> void
   {
-    // SAFETY: the caller passes n writable bytes; volatile stores cannot be dropped.
-    AU_UNSAFE auto *p = static_cast<volatile u8 *>(dst);
+    auto *p = static_cast<volatile u8 *>(dst);
     for (usize i = 0; i < n; ++i)
     {
-      // SAFETY: i < n.
-      AU_UNSAFE p[i] = 0;
+      p[i] = 0;
     }
   }
 } // namespace au::memory

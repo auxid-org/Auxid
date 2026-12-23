@@ -122,12 +122,17 @@
 // clang::annotate on a local variable costs optimizations.
 //
 // AU_IMPLICIT marks a constructor or conversion that is implicit on purpose.
+//
+// AU_IN(a) names what a reference, pointer or view borrows from: `const T &AU_IN(v) v` with the result
+// `const T &AU_IN(v)` says that the result borrows from v. AU_IN(static) is valid for the whole program.
 #if defined(__auxid_validator__)
 #  define AU_UNSAFE [[clang::suppress("au::unsafe")]]
 #  define AU_IMPLICIT [[clang::suppress("au::implicit")]]
+#  define AU_IN(a) [[clang::annotate_type("au::in", #a)]]
 #else
 #  define AU_UNSAFE
 #  define AU_IMPLICIT
+#  define AU_IN(a)
 #endif
 
 #if defined(_MSC_VER)

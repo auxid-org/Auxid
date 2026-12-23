@@ -31,7 +31,8 @@ namespace au
 #  if AU_PLATFORM_WINDOWS
     return Error(ErrorDomain::Os, static_cast<i32>(::GetLastError()));
 #  else
-    return Error(ErrorDomain::Os, errno);
+    // SAFETY: errno is this thread's own.
+    AU_UNSAFE return Error(ErrorDomain::Os, errno);
 #  endif
   }
 } // namespace au
@@ -42,10 +43,12 @@ namespace au::containers::detail
 #if AUXID_FREESTANDING
   [[nodiscard]] auto random_seed_64() noexcept -> u64
   {
-    return ::auxid_random_seed();
+    // SAFETY: takes nothing and returns a number.
+    AU_UNSAFE return ::auxid_random_seed();
   }
 #else
-  [[nodiscard]] auto random_seed_64() noexcept -> u64
+  // SAFETY: the salt is atomic, and each thread has its own generator.
+  AU_UNSAFE [[nodiscard]] auto random_seed_64() noexcept -> u64
   {
     static std::atomic<u64> g_salt{0x9E3779B97F4A7C15ULL};
 
@@ -53,7 +56,8 @@ namespace au::containers::detail
     {
       std::mt19937_64 engine;
 
-      ThreadRng() noexcept
+      // SAFETY: only takes random numbers, in whatever order, and the salt is atomic.
+      AU_UNSAFE ThreadRng() noexcept
       {
         std::random_device rd;
         const u64 a = (static_cast<u64>(rd()) << 32) ^ static_cast<u64>(rd());

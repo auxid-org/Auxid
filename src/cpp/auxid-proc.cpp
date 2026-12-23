@@ -68,7 +68,8 @@ namespace au::proc
 #  else
     auto close_native(i64 native) -> void
     {
-      ::close(static_cast<int>(native));
+      // SAFETY: the one caller owns native, an open descriptor, and forgets it.
+      AU_UNSAFE ::close(static_cast<int>(native));
     }
 
 #  endif
@@ -265,7 +266,7 @@ namespace au::proc
         // SAFETY: the path is a literal, and without O_CREAT no mode is read.
         AU_UNSAFE const int null_fd = ::open("/dev/null", O_RDWR | O_CLOEXEC);
         if (null_fd < 0)
-          return fail(Error::os(errno).ctx("proc::spawn: opening /dev/null"));
+          return fail(Error::os_last().ctx("proc::spawn: opening /dev/null"));
         out.child_end = OwnedNative(null_fd);
         return out;
       }
@@ -522,6 +523,32 @@ namespace au::proc
 
   namespace
   {
+    [[nodiscard]] auto last_errno() noexcept -> int
+    {
+      // SAFETY: errno is this thread's own.
+      AU_UNSAFE return errno;
+    }
+
+    [[nodiscard]] auto exit_status_of(int status) -> ExitStatus
+    {
+      // SAFETY: the macros only take bits out of the number.
+      AU_UNSAFE
+      {
+        if (WIFEXITED(status))
+          return ExitStatus{WEXITSTATUS(status), false};
+        if (WIFSIGNALED(status))
+          return ExitStatus{WTERMSIG(status), true};
+      }
+      return ExitStatus{-1, true};
+    }
+
+    // SAFETY: writes one siginfo_t into info.
+    AU_UNSAFE [[nodiscard]] auto wait_without_reaping(pid_t pid) noexcept -> bool
+    {
+      siginfo_t info{};
+      return ::waitid(P_PID, static_cast<id_t>(pid), &info, WEXITED | WNOWAIT) == 0;
+    }
+
     // waitpid, with errno set on -1 and 0 while the child runs (only if `block` is false). A child of a group is
     // reaped under the group's lock and leaves it, so LifetimeGroup::close() cannot signal a recycled pid.
     [[nodiscard]] auto reap(pid_t pid, const Arc<detail::Children> &group, bool block, int &status) -> pid_t
@@ -533,33 +560,32 @@ namespace au::proc
         {
           // SAFETY: writes one int into status.
           AU_UNSAFE reaped = ::waitpid(pid, &status, block ? 0 : WNOHANG);
-        } while (reaped < 0 && errno == EINTR);
+        } while (reaped < 0 && last_errno() == EINTR);
         return reaped;
       }
 
       // Blocks without reaping, so the lock is not held meanwhile.
       while (block)
       {
-        siginfo_t info{};
-        // SAFETY: writes one siginfo_t into info.
-        AU_UNSAFE const int waited = ::waitid(P_PID, static_cast<id_t>(pid), &info, WEXITED | WNOWAIT);
-        if (waited == 0)
+        if (wait_without_reaping(pid))
           break;
-        if (errno != EINTR)
+        if (last_errno() != EINTR)
           return -1;
       }
 
-      LockGuard<Mutex> lock(group->mutex);
+      // SAFETY: not empty, and only used under its mutex.
+      AU_UNSAFE detail::Children &children = *group.get();
+      LockGuard<Mutex> lock(children.mutex);
       // SAFETY: writes one int into status.
       AU_UNSAFE const pid_t reaped = ::waitpid(pid, &status, WNOHANG);
       if (reaped == pid)
       {
-        for (usize i = 0; i < group->pids.size(); i++)
+        for (usize i = 0; i < children.pids.size(); i++)
         {
-          if (group->pids[i] != static_cast<u64>(pid))
+          if (children.pids[i] != static_cast<u64>(pid))
             continue;
-          group->pids[i] = group->pids.back();
-          group->pids.pop_back();
+          children.pids[i] = children.pids.back();
+          children.pids.pop_back();
           break;
         }
       }
@@ -576,10 +602,15 @@ namespace au::proc
   {
     if (m_children)
     {
-      LockGuard<Mutex> lock(m_children->mutex);
-      for (const u64 pid : m_children->pids)
-        ::kill(static_cast<pid_t>(pid), SIGKILL); // best effort
-      m_children->pids.clear();
+      // SAFETY: not empty, and only used under its mutex.
+      AU_UNSAFE detail::Children &children = *m_children.get();
+      LockGuard<Mutex> lock(children.mutex);
+      for (const u64 pid : children.pids)
+      {
+        // SAFETY: reap() takes a pid out before it can be reused, so each one is still a child of this process.
+        AU_UNSAFE ::kill(static_cast<pid_t>(pid), SIGKILL); // best effort
+      }
+      children.pids.clear();
     }
     m_native = -1;
   }
@@ -604,11 +635,12 @@ namespace au::proc
     Vec<char *> envp;
     if (opts.env.has_value())
     {
-      for (usize i = 0; i < opts.env->size(); i++)
+      const Vec<Pair<String, String>> &env = *opts.env;
+      for (usize i = 0; i < env.size(); i++)
       {
-        String entry((*opts.env)[i].first.data(), (*opts.env)[i].first.size());
+        String entry = env[i].first.clone();
         entry.append("=");
-        entry.append(StringView((*opts.env)[i].second.data(), (*opts.env)[i].second.size()));
+        entry.append(env[i].second);
         env_storage.push_back(static_cast<String &&>(entry));
       }
       for (usize i = 0; i < env_storage.size(); i++)
@@ -619,7 +651,7 @@ namespace au::proc
       envp.push_back(nullptr);
     }
 
-    const char *chdir_to = opts.working_dir.has_value() ? opts.working_dir->c_str() : nullptr;
+    const char *chdir_to = opts.working_dir.has_value() ? (*opts.working_dir).c_str() : nullptr;
 
     AU_TRY_VAR(io_in, prepare_stdio(opts.stdin_mode, true));
     AU_TRY_VAR(io_out, prepare_stdio(opts.stdout_mode, false));
@@ -638,13 +670,15 @@ namespace au::proc
     }
     const bool enroll = static_cast<bool>(group);
 
-    const pid_t pid = ::fork();
+    // SAFETY: the child only makes async-signal-safe calls, on what was prepared above, until it execs or exits.
+    AU_UNSAFE const pid_t pid = ::fork();
     if (pid < 0)
-      return fail(Error::os(errno).ctx("proc::spawn: fork"));
+      return fail(Error::os_last().ctx("proc::spawn: fork"));
 
-    if (pid == 0)
+    // SAFETY: the child: only async-signal-safe calls. argv and envp end in null, and they and chdir_to point into
+    // strings that are alive in the child's copy of memory.
+    AU_UNSAFE if (pid == 0)
     {
-      // Child: async-signal-safe territory.
 #  if defined(AU_PLATFORM_LINUX)
       if (enroll)
         ::prctl(PR_SET_PDEATHSIG, SIGKILL);
@@ -657,33 +691,32 @@ namespace au::proc
         ::_exit(126);
       if (io_err.child_end.is_open() && ::dup2(fd_of(io_err.child_end), 2) < 0)
         ::_exit(126);
-      // SAFETY: the three locals above outlive the loop.
-      AU_UNSAFE for (const ChildStdio *io : {&io_in, &io_out, &io_err})
+      for (const ChildStdio *io : {&io_in, &io_out, &io_err})
       {
         if (fd_of(io->child_end) > 2)
           ::close(fd_of(io->child_end));
         if (io->parent_end.is_open())
           ::close(fd_of(io->parent_end));
       }
-      // SAFETY: chdir_to is null-terminated and points into opts.working_dir.
-      AU_UNSAFE if (chdir_to != nullptr && ::chdir(chdir_to) != 0)::_exit(126);
+      if (chdir_to != nullptr && ::chdir(chdir_to) != 0)
+        ::_exit(126);
       if (opts.env.has_value())
       {
-        // SAFETY: argv and envp end in null and point into strings that are alive in the child's copy of memory.
-        AU_UNSAFE ::execve(exe_path.c_str(), argv.data(), envp.data());
+        ::execve(exe_path.c_str(), argv.data(), envp.data());
       }
       else
       {
-        // SAFETY: argv ends in null and points into strings that are alive in the child's copy of memory.
-        AU_UNSAFE ::execv(exe_path.c_str(), argv.data());
+        ::execv(exe_path.c_str(), argv.data());
       }
       ::_exit(127);
     }
 
     if (group)
     {
-      LockGuard<Mutex> lock(group->mutex);
-      group->pids.push_back(static_cast<u64>(pid));
+      // SAFETY: not empty, and only used under its mutex.
+      AU_UNSAFE detail::Children &children = *group.get();
+      LockGuard<Mutex> lock(children.mutex);
+      children.pids.push_back(static_cast<u64>(pid));
     }
 
     Process process;
@@ -713,14 +746,9 @@ namespace au::proc
 
     int status = 0;
     if (reap(static_cast<pid_t>(m_process), m_children, true, status) < 0)
-      return fail(Error::os(errno).ctx("proc::Process::wait"));
+      return fail(Error::os_last().ctx("proc::Process::wait"));
 
-    if (WIFEXITED(status))
-      m_last_status = ExitStatus{WEXITSTATUS(status), false};
-    else if (WIFSIGNALED(status))
-      m_last_status = ExitStatus{WTERMSIG(status), true};
-    else
-      m_last_status = ExitStatus{-1, true};
+    m_last_status = exit_status_of(status);
     m_reaped = true;
     return m_last_status;
   }
@@ -737,14 +765,9 @@ namespace au::proc
     if (reaped == 0)
       return Option<ExitStatus>{};
     if (reaped < 0)
-      return fail(Error::os(errno).ctx("proc::Process::try_status"));
+      return fail(Error::os_last().ctx("proc::Process::try_status"));
 
-    if (WIFEXITED(status))
-      m_last_status = ExitStatus{WEXITSTATUS(status), false};
-    else if (WIFSIGNALED(status))
-      m_last_status = ExitStatus{WTERMSIG(status), true};
-    else
-      m_last_status = ExitStatus{-1, true};
+    m_last_status = exit_status_of(status);
     m_reaped = true;
     return Option<ExitStatus>(m_last_status);
   }
@@ -755,8 +778,10 @@ namespace au::proc
       return fail("proc::Process::terminate: no process");
     if (m_reaped)
       return fail("proc::Process::terminate: the process has exited");
-    if (::kill(static_cast<pid_t>(m_process), SIGKILL) != 0)
-      return fail(Error::os(errno).ctx("proc::Process::terminate"));
+    // SAFETY: m_process is a child that was not reaped yet, so its pid is still its own.
+    AU_UNSAFE const int killed = ::kill(static_cast<pid_t>(m_process), SIGKILL);
+    if (killed != 0)
+      return fail(Error::os_last().ctx("proc::Process::terminate"));
     return {};
   }
 
