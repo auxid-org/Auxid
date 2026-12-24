@@ -147,6 +147,8 @@ inline auto auxid_fmt_malloc(size_t size) noexcept -> void *
   }
 }
 
+AU_NEEDS_TRUSTED("p came from auxid_fmt_malloc, and is freed once")
+
 inline auto auxid_fmt_free(void *p) noexcept -> void
 {
   if (!p)

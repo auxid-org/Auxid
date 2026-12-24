@@ -126,8 +126,7 @@ An arena can't be copied. Containers share one through a handle, `AllocatorRef`:
 using ArenaRef = memory::AllocatorRef<memory::ArenaAllocator>;
 
 alignas(16) static u8 buffer[4096];
-memory::ArenaAllocator arena;
-arena.init(buffer, sizeof(buffer));
+memory::ArenaAllocator arena(buffer);
 
 {
   ArenaRef ref(arena);
@@ -138,7 +137,7 @@ arena.init(buffer, sizeof(buffer));
 arena.clear();
 ```
 
-Debug builds panic if you clear or destroy an arena while a handle to it is still alive. Handles stored inside the arena's own buffer don't count, so you can build objects in an arena and drop them all with `clear()`.
+The buffer, the arena and its handles have lifetimes, so the validator refuses code that clears an arena, or lets go of its buffer, while something in it is still used. Debug builds also panic if a handle is alive then. Handles stored inside the arena's own buffer don't count, so you can build objects in an arena and drop them all with `clear()`.
 
 ## Modules
 
@@ -197,6 +196,8 @@ WebAssembly builds use pthreads by default, so pages that load them must be cros
 The library is static unless you pass `-DAuxid_BUILD_SHARED=ON`. CI tests the shared build on Windows only. On Linux the test suite doesn't link against it yet, and WebAssembly doesn't support it.
 
 The C++ standard library's own checks are on in `libauxid` and in every target that links it: with libc++ and libstdc++, an index out of range or `*` on an empty `std::optional` stops the program instead of being undefined behavior. Pass `-DAUXID_STDLIB_HARDENING=OFF` to turn them off. `libauxid-core` and Microsoft's library aren't covered.
+
+Arithmetic that C++ leaves undefined, such as signed overflow and division by zero, stops the program in the same targets, and the compiler may not remove a loop that never ends (`-fno-finite-loops`). `-DAUXID_CHECKED_ARITHMETIC=OFF` turns both off.
 
 ## Related
 

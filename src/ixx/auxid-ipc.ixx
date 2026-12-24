@@ -74,6 +74,8 @@ public:
       return m_native != K_INVALID_IPC_HANDLE;
     }
 
+    AU_NEEDS_TRUSTED("native is an open handle of this kind, or invalid, and has no other owner")
+
     [[nodiscard]] static auto adopt_native(i64 native) noexcept -> PipeReader
     {
       PipeReader r;
@@ -132,6 +134,8 @@ public:
     {
       return m_native != K_INVALID_IPC_HANDLE;
     }
+
+    AU_NEEDS_TRUSTED("native is an open handle of this kind, or invalid, and has no other owner")
 
     [[nodiscard]] static auto adopt_native(i64 native) noexcept -> PipeWriter
     {
@@ -207,6 +211,8 @@ public:
     {
       return m_native != K_INVALID_IPC_HANDLE;
     }
+
+    AU_NEEDS_TRUSTED("native is an open handle of this kind, or invalid, and has no other owner")
 
     [[nodiscard]] static auto adopt_native(i64 native) noexcept -> Channel
     {

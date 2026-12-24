@@ -183,7 +183,9 @@ export namespace au::detail
   // recoverable condition, so it surfaces as a real Err — std::thread cannot
   // deliver that under -fno-exceptions (its constructor reports failure by
   // exception only), which is why the backend is native.
+  AU_NEEDS_TRUSTED("arg is what entry needs, and stays valid until the thread has read it")
   AUXID_API auto spawn_native_thread(ThreadEntry_FuncT entry, void *arg) -> Result<NativeThread>;
+  AU_NEEDS_TRUSTED("thread came from spawn_native_thread, and nobody joined a copy of it")
   AUXID_API auto join_native_thread(NativeThread &thread) -> void;
   AUXID_API auto current_native_thread_id() noexcept -> u64;
 } // namespace au::detail
@@ -282,7 +284,10 @@ public:
     auto join() -> void
     {
       if (joinable())
-        detail::join_native_thread(m_native);
+      {
+        // SAFETY: create() started it, and moving takes it away from the other object.
+        AU_UNSAFE detail::join_native_thread(m_native);
+      }
     }
 
     [[nodiscard]] auto get_id() const noexcept -> ThreadID

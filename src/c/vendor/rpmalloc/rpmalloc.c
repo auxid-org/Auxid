@@ -525,8 +525,11 @@ static heap_t *global_heap_used;
 static atomic_uintptr_t global_heap_lock;
 //! Heap ID counter
 static atomic_uint global_heap_id = 1;
-//! Initialized flag
-static int global_rpmalloc_initialized;
+//! Initialized flag. Auxid: atomic, because two threads may allocate for the first time at the same moment.
+static atomic_int global_rpmalloc_initialized;
+//! Auxid: held while initializing
+static atomic_int global_initialize_lock;
+static void initialize_once(rpmalloc_interface_t *memory_interface);
 //! Memory interface
 static rpmalloc_interface_t *global_memory_interface;
 //! Default memory interface
@@ -1485,8 +1488,7 @@ static inline heap_t *heap_initialize(void *block)
 
 static heap_t *heap_allocate_new(void)
 {
-  if (!global_config.page_size)
-    rpmalloc_initialize(0);
+  initialize_once(0);
   size_t heap_size = get_page_aligned_size(sizeof(heap_t));
   size_t offset = 0;
   size_t mapped_size = 0;
@@ -2192,7 +2194,7 @@ static void rpmalloc_thread_destructor(void *value)
 
 extern int rpmalloc_initialize_config(rpmalloc_interface_t *memory_interface, rpmalloc_config_t *config)
 {
-  if (global_rpmalloc_initialized)
+  if (atomic_load_explicit(&global_rpmalloc_initialized, memory_order_acquire))
   {
     rpmalloc_thread_initialize();
     if (config)
@@ -2213,13 +2215,22 @@ extern int rpmalloc_initialize_config(rpmalloc_interface_t *memory_interface, rp
 
 extern int rpmalloc_initialize(rpmalloc_interface_t *memory_interface)
 {
-  if (global_rpmalloc_initialized)
-  {
-    rpmalloc_thread_initialize();
-    return 0;
-  }
+  initialize_once(memory_interface);
+  rpmalloc_thread_initialize();
+  return 0;
+}
 
-  global_rpmalloc_initialized = 1;
+static void initialize_once(rpmalloc_interface_t *memory_interface)
+{
+  if (atomic_load_explicit(&global_rpmalloc_initialized, memory_order_acquire))
+    return;
+  while (atomic_exchange_explicit(&global_initialize_lock, 1, memory_order_acquire))
+    wait_spin();
+  if (atomic_load_explicit(&global_rpmalloc_initialized, memory_order_relaxed))
+  {
+    atomic_store_explicit(&global_initialize_lock, 0, memory_order_release);
+    return;
+  }
 
   global_memory_interface = memory_interface ? memory_interface : &global_memory_interface_default;
   if (!global_memory_interface->memory_map || !global_memory_interface->memory_unmap)
@@ -2342,9 +2353,8 @@ extern int rpmalloc_initialize(rpmalloc_interface_t *memory_interface)
 
   global_main_thread_id = get_thread_id();
 
-  rpmalloc_thread_initialize();
-
-  return 0;
+  atomic_store_explicit(&global_rpmalloc_initialized, 1, memory_order_release);
+  atomic_store_explicit(&global_initialize_lock, 0, memory_order_release);
 }
 
 extern const rpmalloc_config_t *rpmalloc_config(void)
@@ -2390,7 +2400,7 @@ extern void rpmalloc_finalize(void)
 #endif
 
   global_main_thread_id = 0;
-  global_rpmalloc_initialized = 0;
+  atomic_store_explicit(&global_rpmalloc_initialized, 0, memory_order_release);
 }
 
 extern void rpmalloc_thread_initialize(void)

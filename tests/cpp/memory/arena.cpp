@@ -159,23 +159,23 @@ namespace
     {
       u8 buffer[1024];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
 
       void *ptr1 = arena.alloc(16);
       if (!check_not(ptr1 == nullptr, "alloc(16) != nullptr"))
         return false;
-      if (!check(arena.offset >= 16u, "arena.offset >= 16"))
+      if (!check(arena.used() >= 16u, "arena.used() >= 16"))
         return false;
 
       void *ptr2 = arena.alloc(32);
-      return check_not(ptr2 == nullptr, "alloc(32) != nullptr") && check(arena.offset >= 48u, "arena.offset >= 48");
+      return check_not(ptr2 == nullptr, "alloc(32) != nullptr") && check(arena.used() >= 48u, "arena.used() >= 48");
     }
 
     auto exhaustion() -> bool
     {
       u8 buffer[64];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
 
       void *ptr1 = arena.try_alloc(64);
       if (!check_not(ptr1 == nullptr, "try_alloc(64) succeeds"))
@@ -189,14 +189,14 @@ namespace
     {
       u8 buffer[128];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
 
       (void) arena.alloc(64);
-      if (!check(arena.offset >= 64u, "arena.offset >= 64 before clear"))
+      if (!check(arena.used() >= 64u, "arena.used() >= 64 before clear"))
         return false;
 
       arena.clear();
-      return check_eq(arena.offset, static_cast<usize>(0), "arena.offset == 0 after clear");
+      return check_eq(arena.used(), static_cast<usize>(0), "arena.used() == 0 after clear");
     }
 
     auto ref_equality() -> bool
@@ -205,8 +205,8 @@ namespace
       alignas(16) u8 buffer_b[64];
       memory::ArenaAllocator arena_a;
       memory::ArenaAllocator arena_b;
-      arena_a.init(buffer_a, sizeof(buffer_a));
-      arena_b.init(buffer_b, sizeof(buffer_b));
+      arena_a.init(buffer_a);
+      arena_b.init(buffer_b);
 
       const ArenaRef ref_a(arena_a);
       const ArenaRef ref_a2(arena_a);
@@ -218,14 +218,14 @@ namespace
 
       void *p = ref_a2.alloc(16);
       return check(in_buffer(p, buffer_a, sizeof(buffer_a)), "handle allocates from the arena") &&
-             check(arena_a.offset >= 16u, "allocation through a handle advances the arena");
+             check(arena_a.used() >= 16u, "allocation through a handle advances the arena");
     }
 
     auto vec_shared_arena() -> bool
     {
       alignas(16) u8 buffer[1024];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       const ArenaRef ref(arena);
 
       Vec<i32, ArenaRef> a(ref);
@@ -251,26 +251,26 @@ namespace
       if (!check_eq(a[0], 1, "first vector keeps its element") || !check_eq(b[0], 2, "second vector keeps its element"))
         return false;
 
-      return check(arena.offset >= 8u * sizeof(i32), "arena offset covers both vectors");
+      return check(arena.used() >= 8u * sizeof(i32), "arena offset covers both vectors");
     }
 
     auto vec_copy_shared_arena() -> bool
     {
       alignas(16) u8 buffer[1024];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       const ArenaRef ref(arena);
 
       Vec<i32, ArenaRef> original(ArenaAdapter{ref});
       original.push_back(7);
       original.push_back(8);
 
-      const usize offset_before_copy = arena.offset;
+      const usize offset_before_copy = arena.used();
       Vec<i32, ArenaRef> copy = original;
 
       if (!check(copy.get_allocator() == original.get_allocator(), "copy uses the same arena"))
         return false;
-      if (!check(arena.offset > offset_before_copy, "copy advances the shared arena"))
+      if (!check(arena.used() > offset_before_copy, "copy advances the shared arena"))
         return false;
       if (!check(in_buffer(copy.data(), buffer, sizeof(buffer)), "copy allocates from the arena buffer"))
         return false;
@@ -286,42 +286,42 @@ namespace
     {
       alignas(16) u8 buffer[256];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
 
       void *p = arena.alloc(16, 8);
       void *grown = arena.realloc(p, 16, 64, 8);
       if (!check_eq(grown, p, "last allocation grows in place") ||
-          !check_eq(arena.offset, 64u, "offset follows growth"))
+          !check_eq(arena.used(), 64u, "offset follows growth"))
         return false;
 
       void *shrunk = arena.realloc(p, 64, 8, 8);
       if (!check_eq(shrunk, p, "last allocation shrinks in place") ||
-          !check_eq(arena.offset, 8u, "offset follows shrink"))
+          !check_eq(arena.used(), 8u, "offset follows shrink"))
         return false;
 
       void *fresh = arena.realloc(nullptr, 0, 16, 8);
       return check(in_buffer(fresh, buffer, sizeof(buffer)), "realloc(nullptr) allocates") &&
-             check_eq(arena.offset, 24u, "realloc(nullptr) advances the offset");
+             check_eq(arena.used(), 24u, "realloc(nullptr) advances the offset");
     }
 
     auto realloc_copy() -> bool
     {
       alignas(16) u8 buffer[256];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
 
       auto *first = static_cast<u8 *>(arena.alloc(16, 8));
       for (u8 i = 0; i < 16; ++i)
         first[i] = static_cast<u8>(i + 1);
       (void) arena.alloc(16, 8);
-      const usize offset_before = arena.offset;
+      const usize offset_before = arena.used();
 
       auto *moved = static_cast<u8 *>(arena.realloc(first, 16, 32, 8));
       if (!check_neq(moved, first, "a block that is not last is copied"))
         return false;
       if (!check(in_buffer(moved, buffer, sizeof(buffer)), "copy comes from the arena"))
         return false;
-      if (!check(arena.offset >= offset_before + 32, "copy advances the offset"))
+      if (!check(arena.used() >= offset_before + 32, "copy advances the offset"))
         return false;
       for (u8 i = 0; i < 16; ++i)
       {
@@ -329,10 +329,10 @@ namespace
           return check(false, "old bytes copied and the old block left in place");
       }
 
-      const usize offset_before_shrink = arena.offset;
+      const usize offset_before_shrink = arena.used();
       auto *shrunk = static_cast<u8 *>(arena.realloc(first, 16, 4, 8));
       return check_eq(shrunk, first, "a block that is not last shrinks in place") &&
-             check_eq(arena.offset, offset_before_shrink, "shrinking it reclaims nothing") &&
+             check_eq(arena.used(), offset_before_shrink, "shrinking it reclaims nothing") &&
              check_eq(shrunk[3], static_cast<u8>(4), "shrink keeps the contents");
     }
 
@@ -340,7 +340,7 @@ namespace
     {
       alignas(16) u8 buffer[64];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
 
       void *first = arena.alloc(32, 8);
       (void) arena.alloc(32, 8);
@@ -351,7 +351,7 @@ namespace
     {
       alignas(16) u8 buffer[64];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       (void) arena.alloc(1, 1);
 
       constexpr usize max = static_cast<usize>(-1);
@@ -360,7 +360,7 @@ namespace
         if (arena.try_alloc(size, 16) != nullptr)
           return check(false, "a size that wraps when padded must fail");
       }
-      return check_eq(arena.offset, 1u, "a failed request leaves the offset alone") &&
+      return check_eq(arena.used(), 1u, "a failed request leaves the offset alone") &&
              check(arena.try_alloc(48, 16) != nullptr, "the rest of the arena is still usable") &&
              check(arena.try_alloc(1, 1) == nullptr, "and then it is full");
     }
@@ -379,7 +379,7 @@ namespace
 
       alignas(16) u8 buffer[512];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       {
         const ArenaRef ref(arena);
         auto *node = new (arena.alloc(sizeof(Node), alignof(Node))) Node(ref);
@@ -396,14 +396,14 @@ namespace
 #endif
       }
       arena.clear();
-      return check_eq(arena.offset, 0u, "clear succeeds with handles inside the arena");
+      return check_eq(arena.used(), 0u, "clear succeeds with handles inside the arena");
     }
 
     auto copy_assign_reuses_buffer() -> bool
     {
       alignas(16) u8 buffer[1024];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       const ArenaRef ref(arena);
 
       BasicString<ArenaRef> str(ref);
@@ -415,13 +415,13 @@ namespace
 
       str = str_src;
       vec = vec_src;
-      const usize offset = arena.offset;
+      const usize offset = arena.used();
       for (i32 i = 0; i < 200; ++i)
       {
         str = str_src;
         vec = vec_src;
       }
-      return check_eq(arena.offset, offset, "assigning within one arena reuses the buffers") &&
+      return check_eq(arena.used(), offset, "assigning within one arena reuses the buffers") &&
              check_eq(str, str_src, "string contents") && check_eq(vec[15], 15, "vector contents");
     }
 
@@ -429,7 +429,7 @@ namespace
     {
       alignas(16) static u8 buffer[1 << 15];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       const ArenaRef ref(arena);
 
       ArenaHashSet src(ref);
@@ -440,7 +440,7 @@ namespace
       dst = src;
       dst.insert(1000); // the copy is sized exactly, so one extra key grows it once
       dst = src;
-      const usize offset = arena.offset;
+      const usize offset = arena.used();
 
       // Dirty the destination (extra keys, tombstones) between assignments.
       for (i32 round = 0; round < 200; ++round)
@@ -449,7 +449,7 @@ namespace
         dst.erase(round % 50);
         dst = src;
       }
-      if (!check_eq(arena.offset, offset, "assigning within one arena reuses the buffers") ||
+      if (!check_eq(arena.used(), offset, "assigning within one arena reuses the buffers") ||
           !check_eq(dst.size(), src.size(), "size matches the source"))
         return false;
       for (i32 i = 0; i < 50; ++i)
@@ -474,7 +474,7 @@ namespace
     {
       alignas(16) static u8 buffer[8192];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       const ArenaRef ref(arena);
 
       CompactVec<i32, ArenaRef> v(ref);
@@ -488,10 +488,10 @@ namespace
           return check(false, "contents survive growth through realloc");
       }
 
-      const usize offset_before_copy = arena.offset;
+      const usize offset_before_copy = arena.used();
       const CompactVec<i32, ArenaRef> copy(v);
       return check(copy.get_allocator() == ref, "copy keeps the source's allocator") &&
-             check(arena.offset > offset_before_copy, "copy allocates from the arena") &&
+             check(arena.used() > offset_before_copy, "copy allocates from the arena") &&
              check(in_buffer(copy.data(), buffer, sizeof(buffer)), "copy storage lives in the arena") &&
              check_eq(copy[199], 199, "copy keeps contents");
     }
@@ -502,8 +502,8 @@ namespace
       alignas(16) u8 buffer_b[256];
       memory::ArenaAllocator arena_a;
       memory::ArenaAllocator arena_b;
-      arena_a.init(buffer_a, sizeof(buffer_a));
-      arena_b.init(buffer_b, sizeof(buffer_b));
+      arena_a.init(buffer_a);
+      arena_b.init(buffer_b);
       const ArenaRef ref_a(arena_a);
       const ArenaRef ref_b(arena_b);
 
@@ -523,21 +523,21 @@ namespace
     {
       alignas(16) static u8 buffer[1 << 16];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       const ArenaRef ref(arena);
 
       ArenaHashMap map(ref);
       for (i32 i = 0; i < 300; ++i)
         map.insert(i, i * 10);
-      if (!check(arena.offset > 0u, "map allocates from the arena"))
+      if (!check(arena.used() > 0u, "map allocates from the arena"))
         return false;
       if (!check(map.get_allocator() == ref, "map holds the handle"))
         return false;
 
-      const usize offset_before_copy = arena.offset;
+      const usize offset_before_copy = arena.used();
       ArenaHashMap copy(map);
       if (!check(copy.get_allocator() == ref, "copy keeps the source's allocator") ||
-          !check(arena.offset > offset_before_copy, "copy allocates from the arena"))
+          !check(arena.used() > offset_before_copy, "copy allocates from the arena"))
         return false;
 
       for (i32 i = 0; i < 300; ++i)
@@ -557,7 +557,7 @@ namespace
     {
       alignas(16) u8 buffer[1024];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       const ArenaRef ref(arena);
 
       SlotMap<i32, ArenaRef> slots(ref);
@@ -572,15 +572,15 @@ namespace
     {
       alignas(16) u8 buffer[256];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       {
         CompactVec<i32, ArenaRef> v{ArenaRef(arena)};
         v.push_back(1);
       }
-      if (!check(arena.offset > 0u, "container used the arena"))
+      if (!check(arena.used() > 0u, "container used the arena"))
         return false;
       arena.clear();
-      return check_eq(arena.offset, 0u, "clear succeeds once no handle is alive");
+      return check_eq(arena.used(), 0u, "clear succeeds once no handle is alive");
     }
 
 #if !defined(NDEBUG)
@@ -589,7 +589,7 @@ namespace
     {
       alignas(16) u8 buffer[256];
       memory::ArenaAllocator arena;
-      arena.init(buffer, sizeof(buffer));
+      arena.init(buffer);
       {
         const auto shared = make_arc<i32>(ArenaRef(arena), 5);
         auto work = [&shared] {
@@ -617,8 +617,8 @@ namespace
       alignas(16) u8 buffer_b[256];
       memory::ArenaAllocator arena_a;
       memory::ArenaAllocator arena_b;
-      arena_a.init(buffer_a, sizeof(buffer_a));
-      arena_b.init(buffer_b, sizeof(buffer_b));
+      arena_a.init(buffer_a);
+      arena_b.init(buffer_b);
 
       if (!check_eq(arena_a.debug_live_handles(), 0u, "no handles yet"))
         return false;
@@ -652,7 +652,7 @@ namespace
 
       (void) arena_a.alloc(16);
       arena_a.clear();
-      return check_eq(arena_a.offset, 0u, "clear with no live handles succeeds");
+      return check_eq(arena_a.used(), 0u, "clear with no live handles succeeds");
     }
 #endif
   };

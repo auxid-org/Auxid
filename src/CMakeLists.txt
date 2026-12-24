@@ -39,6 +39,13 @@ function(_auxid_check_arithmetic target)
             "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize=${kinds}>"
             "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize-trap=${kinds}>"
         )
+        # Otherwise the compiler may remove a loop that never ends, and the code after it.
+        if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+            set(loops "/clang:-fno-finite-loops")
+        else()
+            set(loops "-fno-finite-loops")
+        endif()
+        target_compile_options(${target} PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:${loops}>")
     endif()
 endfunction()
 

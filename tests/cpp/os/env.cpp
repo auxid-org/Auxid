@@ -40,15 +40,15 @@ namespace
 
     auto set_find_unset_roundtrip() -> bool
     {
-      if (!check(env::set("AUXID_TEST_VAR", "hello-auxid").is_ok(), "set ok"))
-        return false;
+      // SAFETY: the tests run on one thread.
+      AU_UNSAFE if (!check(env::set("AUXID_TEST_VAR", "hello-auxid").is_ok(), "set ok")) return false;
       auto found = env::find("AUXID_TEST_VAR");
       if (!check(found.has_value(), "find after set"))
         return false;
       if (!check_eq(*found, "hello-auxid", "value round-trips"))
         return false;
-      if (!check(env::unset("AUXID_TEST_VAR").is_ok(), "unset ok"))
-        return false;
+      // SAFETY: the tests run on one thread.
+      AU_UNSAFE if (!check(env::unset("AUXID_TEST_VAR").is_ok(), "unset ok")) return false;
       return check_not(env::find("AUXID_TEST_VAR").has_value(), "gone after unset");
     }
 
@@ -62,13 +62,15 @@ namespace
       const char *value = "/\xE6\xB8\xAC\xE8\xA9\xA6-\xF0\x9F\x9C\x9A";
 #endif
       const auto saved = env::find(var);
-      if (!check(env::set(var, value).is_ok(), "set ok"))
-        return false;
+      // SAFETY: the tests run on one thread.
+      AU_UNSAFE if (!check(env::set(var, value).is_ok(), "set ok")) return false;
       const auto dir = env::standard_dir(env::StandardDir::Temp, "auxid");
       if (saved.has_value())
-        (void) env::set(var, *saved);
+        // SAFETY: the tests run on one thread.
+        AU_UNSAFE(void) env::set(var, *saved);
       else
-        (void) env::unset(var);
+        // SAFETY: the tests run on one thread.
+        AU_UNSAFE(void) env::unset(var);
       if (!check(dir.is_ok(), "standard_dir ok"))
         return false;
 
@@ -83,11 +85,12 @@ namespace
       // UTF-8 at the API on every platform (contract): CJK + emoji survive
       // the Windows UTF-16 boundary.
       const char *value = "\xE6\xB8\xAC\xE8\xA9\xA6-\xF0\x9F\x9C\x9A-value";
-      if (!check(env::set("AUXID_TEST_UTF8", value).is_ok(), "set utf-8 ok"))
-        return false;
+      // SAFETY: the tests run on one thread.
+      AU_UNSAFE if (!check(env::set("AUXID_TEST_UTF8", value).is_ok(), "set utf-8 ok")) return false;
       auto found = env::find("AUXID_TEST_UTF8");
       const bool ok = found.has_value() && *found == value;
-      (void) env::unset("AUXID_TEST_UTF8");
+      // SAFETY: the tests run on one thread.
+      AU_UNSAFE(void) env::unset("AUXID_TEST_UTF8");
       return check(ok, "utf-8 value round-trips exactly");
     }
 
@@ -99,8 +102,9 @@ namespace
 
     auto unset_missing_is_ok() -> bool
     {
-      return check(env::unset("AUXID_TEST_DEFINITELY_MISSING").is_ok(),
-                   "unsetting a missing variable succeeds (contract)");
+      // SAFETY: the tests run on one thread.
+      AU_UNSAFE return check(env::unset("AUXID_TEST_DEFINITELY_MISSING").is_ok(),
+                             "unsetting a missing variable succeeds (contract)");
     }
 
     auto executable_path_absolute() -> bool

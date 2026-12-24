@@ -13,11 +13,11 @@
 //   AU_PROFILE(strict);                    The rule profile of this file: strict, standard, legacy or trusted.
 //   AU_PROFILE(trusted, "reason");         Trusted files say why.
 //   class AU_LIFETIME(a) T                 T holds borrows with lifetime a.
-//   StringView AU_IN(a) x                  x borrows with lifetime a. AU_IN(self): from the object. AU_IN(static): forever.
-//   AU_TRUSTED("reason") { ... }           A block, or a function, that the borrow checker does not check.
-//   class AU_SEND("reason") T              T may go to another thread, though trusted code or a pointer in it hides that.
-//   class AU_SYNC("reason") T              Several threads may use one const T at the same time.
-//   class AU_SYNC("reason", send) T        Its type arguments only need to be send. Or sync, or any. The default is both.
+//   StringView AU_IN(a) x                  x borrows with lifetime a. AU_IN(self): from the object. AU_IN(static):
+//   forever. AU_TRUSTED("reason") { ... }           A block, or a function, that the borrow checker does not check.
+//   class AU_SEND("reason") T              T may go to another thread, though trusted code or a pointer in it hides
+//   that. class AU_SYNC("reason") T              Several threads may use one const T at the same time. class
+//   AU_SYNC("reason", send) T        Its type arguments only need to be send. Or sync, or any. The default is both.
 //   AU_NEEDS_SEND F f                      A parameter that goes to another thread. On a function: its object does.
 //   AU_NEEDS_SYNC const T &x               A parameter that several threads use at the same time.
 //   AU_NEEDS_TRUSTED("i < size()") f(i)    Only trusted code may call f, because nothing checks what it needs.
@@ -25,8 +25,8 @@
 //                                          On a function: its result is.
 //   AU_REQUIRES(condition);                What the function needs. Checked on entry under RIGID_RUNTIME_VALIDATION.
 //   AU_ENSURES(result, condition);         What the function promises about its result. Checked by check --sanitize.
-//   AU_INVARIANT(condition);               In a class: what is true of each object between calls. Checked by check --sanitize.
-//   AU_ASSERT(condition);                  What is true here. Checked under RIGID_RUNTIME_VALIDATION too.
+//   AU_INVARIANT(condition);               In a class: what is true of each object between calls. Checked by check
+//   --sanitize. AU_ASSERT(condition);                  What is true here. Checked under RIGID_RUNTIME_VALIDATION too.
 //   AU_PROVEN;                             The promise must be proven in Lean.
 
 #pragma once
@@ -56,8 +56,8 @@ namespace au::validator
 } // namespace au::validator
 
 #  define AU_PROFILE(profile, ...)                                                                                     \
-    struct [[clang::annotate("au::profile:" #profile __VA_OPT__(, ) __VA_ARGS__)]] AU_VALIDATOR_CONCAT(                \
-        au_validator_profile_, __COUNTER__)
+    struct[[clang::annotate("au::profile:" #profile __VA_OPT__(, ) __VA_ARGS__)]] AU_VALIDATOR_CONCAT(                 \
+        au_validator_profile_, __LINE__)
 #  define AU_LIFETIME(a) [[clang::annotate("au::lifetime:" #a)]]
 #  define AU_IN(a) [[clang::annotate_type("au::in", #a)]]
 #  define AU_TRUSTED(reason) [[clang::suppress("au::trusted", reason)]]
@@ -125,6 +125,7 @@ namespace au::validator
     std::abort();
   }
 } // namespace au::validator
+
 #      define AU_VALIDATOR_PANIC(message) ::au::validator::panic_(__FILE__, __LINE__, message)
 #    endif
 #    define AU_VALIDATOR_CHECK(name, ...)                                                                              \
@@ -140,13 +141,14 @@ namespace au::validator
         AU_VALIDATOR_CHECK("AU_INVARIANT", __VA_ARGS__);                                                               \
       }                                                                                                                \
       static_assert(true, "")
-// AU_ENSURES cannot see the result by itself. `auxid-validator check --sanitize` compiles copies of the files in which it
-// is AU_VALIDATOR_PROMISE, and the body of the function is given to ensured_.
+// AU_ENSURES cannot see the result by itself. `auxid-validator check --sanitize` compiles copies of the files in which
+// it is AU_VALIDATOR_PROMISE, and the body of the function is given to ensured_.
 #    define AU_VALIDATOR_UNWRAP(...) __VA_ARGS__
 #    define AU_VALIDATOR_PROMISE(name, copies, result, ...)                                                            \
       const auto name = [&AU_VALIDATOR_UNWRAP copies](const auto &result) -> void {                                    \
         AU_VALIDATOR_CHECK("AU_ENSURES", __VA_ARGS__);                                                                 \
       }
+
 namespace au::validator
 {
   template<typename F, typename... P> constexpr auto ensured_(F &&body, const P &...promises) -> decltype(auto)

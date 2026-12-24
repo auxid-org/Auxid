@@ -45,6 +45,8 @@ namespace au::detail
       void *arg;
     };
 
+    AU_NEEDS_TRUSTED("arg is what entry needs")
+
     auto alloc_baton(ThreadEntry_FuncT entry, void *arg) -> EntryBaton *
     {
       // SAFETY: alloc never returns null, and the size and alignment are those of EntryBaton.
@@ -61,6 +63,8 @@ namespace au::detail
 
     // Runs on the NEW thread, before any guard exists — safe because of the
     // HeapAllocator foreign-thread guarantee (D-006).
+    AU_NEEDS_TRUSTED("raw came from alloc_baton, and is used once")
+
     auto consume_baton(void *raw) -> EntryBaton
     {
       // SAFETY: raw is the baton from alloc_baton, passed through the OS unchanged.
@@ -75,7 +79,8 @@ namespace au::detail
 #if AU_PLATFORM_WINDOWS
     auto __stdcall thread_entry_adapter(void *raw) -> unsigned
     {
-      const EntryBaton baton = consume_baton(raw);
+      // SAFETY: the thread starts with the baton as its argument.
+      AU_UNSAFE const EntryBaton baton = consume_baton(raw);
       const auto entry = baton.entry;
       if (entry != nullptr)
         entry(baton.arg);
@@ -84,7 +89,8 @@ namespace au::detail
 #else
     auto thread_entry_adapter(void *raw) -> void *
     {
-      const EntryBaton baton = consume_baton(raw);
+      // SAFETY: the thread starts with the baton as its argument.
+      AU_UNSAFE const EntryBaton baton = consume_baton(raw);
       const auto entry = baton.entry;
       if (entry != nullptr)
         entry(baton.arg);
@@ -97,7 +103,8 @@ namespace au::detail
 
   AUXID_API auto spawn_native_thread(ThreadEntry_FuncT entry, void *arg) -> Result<NativeThread>
   {
-    EntryBaton *baton = alloc_baton(entry, arg);
+    // SAFETY: the caller promises the same.
+    AU_UNSAFE EntryBaton *baton = alloc_baton(entry, arg);
 
     unsigned int thread_id = 0;
     // SAFETY: the adapter has the required signature and takes over baton, unless the call fails.
@@ -148,7 +155,8 @@ namespace au::detail
 
   AUXID_API auto spawn_native_thread(ThreadEntry_FuncT entry, void *arg) -> Result<NativeThread>
   {
-    EntryBaton *baton = alloc_baton(entry, arg);
+    // SAFETY: the caller promises the same.
+    AU_UNSAFE EntryBaton *baton = alloc_baton(entry, arg);
 
     NativeThread thread{};
     // SAFETY: baton is a new baton, which nothing else uses.

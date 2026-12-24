@@ -237,7 +237,7 @@ namespace
 
     alignas(16) static u8 buffer[4096];
     memory::ArenaAllocator arena;
-    arena.init(buffer, sizeof(buffer));
+    arena.init(buffer);
     {
       using ArenaRef = memory::AllocatorRef<memory::ArenaAllocator>;
       ArenaRef ref(arena);

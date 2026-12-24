@@ -406,7 +406,9 @@ namespace au::ipc
     AU_UNSAFE const int ok = ::CreatePipe(&read_end, &write_end, nullptr, 0);
     if (ok == 0)
       return fail(Error::os_last().ctx("ipc::pipe"));
-    return PipePair{PipeReader::adopt_native(from_handle(read_end)), PipeWriter::adopt_native(from_handle(write_end))};
+    // SAFETY: both ends are new, and have no other owner.
+    AU_UNSAFE return PipePair{PipeReader::adopt_native(from_handle(read_end)),
+                              PipeWriter::adopt_native(from_handle(write_end))};
   }
 
   AUXID_API auto PipeReader::read(Span<u8> buffer) -> Result<usize>
@@ -440,7 +442,8 @@ namespace au::ipc
       AU_UNSAFE void *handle = ::CreateFileW(wfull.data(), win32::GENERIC_READ_ | win32::GENERIC_WRITE_, 0, nullptr,
                                              win32::OPEN_EXISTING_, 0, nullptr);
       if (handle != win32::invalid_handle())
-        return Channel::adopt_native(from_handle(handle));
+        // SAFETY: just opened, and has no other owner.
+        AU_UNSAFE return Channel::adopt_native(from_handle(handle));
 
       Error err = Error::os_last();
       if (static_cast<unsigned long>(err.code) != win32::ERROR_PIPE_BUSY_)
@@ -504,7 +507,8 @@ namespace au::ipc
     }
     m_native = from_handle(next.unwrap());
 
-    return Channel::adopt_native(connected);
+    // SAFETY: m_native holds the next one now, so this has no other owner.
+    AU_UNSAFE return Channel::adopt_native(connected);
   }
 
   AUXID_API auto ChannelListener::close() -> void
@@ -577,7 +581,8 @@ namespace au::ipc
       return fail(Error::os(saved).ctx("ipc::pipe"));
     }
 #  endif
-    return PipePair{PipeReader::adopt_native(fds[0]), PipeWriter::adopt_native(fds[1])};
+    // SAFETY: both ends are new, and have no other owner.
+    AU_UNSAFE return PipePair{PipeReader::adopt_native(fds[0]), PipeWriter::adopt_native(fds[1])};
   }
 
   AUXID_API auto PipeReader::read(Span<u8> buffer) -> Result<usize>
@@ -617,7 +622,8 @@ namespace au::ipc
       close_raw(fd);
       return fail(Error::os(saved).ctx("ipc::Channel::connect"));
     }
-    return Channel::adopt_native(fd);
+    // SAFETY: just opened, and has no other owner.
+    AU_UNSAFE return Channel::adopt_native(fd);
   }
 
   AUXID_API auto Channel::read(Span<u8> buffer) -> Result<usize>
@@ -693,7 +699,8 @@ namespace au::ipc
       if (fd >= 0)
       {
         set_nosigpipe(fd);
-        return Channel::adopt_native(fd);
+        // SAFETY: just opened, and has no other owner.
+        AU_UNSAFE return Channel::adopt_native(fd);
       }
       if (last_errno() == EINTR)
         continue;

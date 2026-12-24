@@ -36,6 +36,35 @@ namespace
       add_test("dense_iteration", [this] { return dense_iteration(); });
       add_test("contains_and_size", [this] { return contains_and_size(); });
       add_test("clear_resets_all", [this] { return clear_resets_all(); });
+      add_test("old_keys_find_nothing_after_clear", [this] { return old_keys_find_nothing_after_clear(); });
+      add_test("made_up_keys_find_nothing", [this] { return made_up_keys_find_nothing(); });
+    }
+
+    auto old_keys_find_nothing_after_clear() -> bool
+    {
+      SlotMap<i32> sm;
+      const auto a = sm.insert(1);
+      const auto b = sm.insert(2);
+      sm.clear();
+      const auto c = sm.insert(3);
+      const auto d = sm.insert(4);
+      return check_not(sm.contains(a) || sm.contains(b), "keys from before clear") &&
+             check_not(sm.erase(a) || sm.erase(b), "nor can they erase") && check_eq(*sm.get(c), 3, "c") &&
+             check_eq(*sm.get(d), 4, "d") && check_eq(sm.size(), 2u, "size");
+    }
+
+    auto made_up_keys_find_nothing() -> bool
+    {
+      SlotMap<i32> sm;
+      const auto a = sm.insert(1);
+      const auto b = sm.insert(2);
+      sm.erase(a);
+      sm.erase(b);
+      const auto c = sm.insert(3); // Takes the slot of b, so that of a stays free.
+      using Key = SlotMap<i32>::Key;
+      return check_not(sm.contains(Key{a.idx, a.gen + 1}), "a free slot with its next generation") &&
+             check_not(sm.erase(Key{a.idx, a.gen + 1}), "nor can it be erased") && check_eq(sm.size(), 1u, "size") &&
+             check_eq(*sm.get(c), 3, "c");
     }
 
     auto insert_and_get() -> bool

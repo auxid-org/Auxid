@@ -465,11 +465,14 @@ namespace au::proc
     AU_UNSAFE process.m_process = static_cast<i64>(reinterpret_cast<std::intptr_t>(pi.process));
     process.m_id = static_cast<u64>(pi.process_id);
     if (io_in.parent_end.is_open())
-      process.m_stdin = ipc::PipeWriter::adopt_native(io_in.parent_end.release());
+      // SAFETY: release() gives up the only owner.
+      AU_UNSAFE process.m_stdin = ipc::PipeWriter::adopt_native(io_in.parent_end.release());
     if (io_out.parent_end.is_open())
-      process.m_stdout = ipc::PipeReader::adopt_native(io_out.parent_end.release());
+      // SAFETY: release() gives up the only owner.
+      AU_UNSAFE process.m_stdout = ipc::PipeReader::adopt_native(io_out.parent_end.release());
     if (io_err.parent_end.is_open())
-      process.m_stderr = ipc::PipeReader::adopt_native(io_err.parent_end.release());
+      // SAFETY: release() gives up the only owner.
+      AU_UNSAFE process.m_stderr = ipc::PipeReader::adopt_native(io_err.parent_end.release());
     return process;
   }
 
@@ -724,11 +727,14 @@ namespace au::proc
     process.m_id = static_cast<u64>(pid);
     process.m_children = static_cast<Arc<detail::Children> &&>(group);
     if (io_in.parent_end.is_open())
-      process.m_stdin = ipc::PipeWriter::adopt_native(io_in.parent_end.release());
+      // SAFETY: release() gives up the only owner.
+      AU_UNSAFE process.m_stdin = ipc::PipeWriter::adopt_native(io_in.parent_end.release());
     if (io_out.parent_end.is_open())
-      process.m_stdout = ipc::PipeReader::adopt_native(io_out.parent_end.release());
+      // SAFETY: release() gives up the only owner.
+      AU_UNSAFE process.m_stdout = ipc::PipeReader::adopt_native(io_out.parent_end.release());
     if (io_err.parent_end.is_open())
-      process.m_stderr = ipc::PipeReader::adopt_native(io_err.parent_end.release());
+      // SAFETY: release() gives up the only owner.
+      AU_UNSAFE process.m_stderr = ipc::PipeReader::adopt_native(io_err.parent_end.release());
     return process;
   }
 

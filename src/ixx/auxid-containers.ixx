@@ -2581,9 +2581,12 @@ export namespace au::containers
 {
   inline constexpr u32 INDEX_INVALID = UINT32_MAX;
 
+  AU_NEEDS_TRUSTED("data has len readable bytes")
+
   [[nodiscard]] auto hash_bytes(const void *data, usize len, u64 seed = 0) noexcept -> u64
   {
-    return ::wyhash(data, len, seed, ::_wyp);
+    // SAFETY: only reads the len bytes.
+    AU_UNSAFE return ::wyhash(data, len, seed, ::_wyp);
   }
 
   namespace detail
@@ -2631,12 +2634,14 @@ export namespace au::containers
   {
     [[nodiscard]] auto operator()(const T &val) const noexcept -> u64
     {
-      return hash_bytes(&val, sizeof(T));
+      // SAFETY: a value has sizeof(T) bytes, and this T has no padding.
+      AU_UNSAFE return hash_bytes(&val, sizeof(T));
     }
 
     [[nodiscard]] auto operator()(const T &val, u64 seed) const noexcept -> u64
     {
-      return hash_bytes(&val, sizeof(T), seed);
+      // SAFETY: a value has sizeof(T) bytes, and this T has no padding.
+      AU_UNSAFE return hash_bytes(&val, sizeof(T), seed);
     }
   };
 
@@ -2697,13 +2702,15 @@ export namespace au::containers
 
     [[nodiscard]] auto operator()(StringView sv, u64 seed) const noexcept -> u64
     {
-      return hash_bytes(sv.data(), sv.size(), seed);
+      // SAFETY: a view has size() bytes.
+      AU_UNSAFE return hash_bytes(sv.data(), sv.size(), seed);
     }
 
     [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s, u64 seed) const noexcept -> u64
     {
       const StringView sv(s);
-      return hash_bytes(sv.data(), sv.size(), seed);
+      // SAFETY: a view has size() bytes.
+      AU_UNSAFE return hash_bytes(sv.data(), sv.size(), seed);
     }
   };
 
@@ -2723,13 +2730,15 @@ export namespace au::containers
 
     [[nodiscard]] auto operator()(StringView sv, u64 seed) const noexcept -> u64
     {
-      return hash_bytes(sv.data(), sv.size(), seed);
+      // SAFETY: a view has size() bytes.
+      AU_UNSAFE return hash_bytes(sv.data(), sv.size(), seed);
     }
 
     [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s, u64 seed) const noexcept -> u64
     {
       const StringView sv(s);
-      return hash_bytes(sv.data(), sv.size(), seed);
+      // SAFETY: a view has size() bytes.
+      AU_UNSAFE return hash_bytes(sv.data(), sv.size(), seed);
     }
   };
 
@@ -2743,7 +2752,8 @@ export namespace au::containers
     [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s, u64 seed) const noexcept -> u64
     {
       const StringView sv(s);
-      return hash_bytes(sv.data(), sv.size(), seed);
+      // SAFETY: a view has size() bytes.
+      AU_UNSAFE return hash_bytes(sv.data(), sv.size(), seed);
     }
   };
 
@@ -2855,12 +2865,14 @@ private:
   {
     [[nodiscard]] auto operator()(Span<const u8> bytes) const noexcept -> u64
     {
-      return hash_bytes(bytes.data(), bytes.size());
+      // SAFETY: a view has size() bytes.
+      AU_UNSAFE return hash_bytes(bytes.data(), bytes.size());
     }
 
     [[nodiscard]] auto operator()(Span<const u8> bytes, u64 seed) const noexcept -> u64
     {
-      return hash_bytes(bytes.data(), bytes.size(), seed);
+      // SAFETY: a view has size() bytes.
+      AU_UNSAFE return hash_bytes(bytes.data(), bytes.size(), seed);
     }
   };
 } // namespace au::containers
@@ -4316,17 +4328,11 @@ public:
 
     auto erase(Key k) -> bool
     {
-      if (k.idx >= m_slots.size())
-        return false;
-      Slot &slot = m_slots[k.idx];
-      if (slot.generation != k.gen)
+      const u32 dense_idx = find(k);
+      if (dense_idx == FREE_SENTINEL)
         return false;
 
-      const u32 dense_idx = slot.dense_idx;
-      slot.generation += 1;
-      slot.dense_idx = m_free_head;
-      m_free_head = k.idx;
-
+      release_slot(k.idx);
       const u32 last_dense_idx = static_cast<u32>(m_dense.size() - 1);
 
       if (dense_idx != last_dense_idx)
@@ -4344,24 +4350,16 @@ public:
 
     [[nodiscard]] auto get(Key k) -> T *
     {
-      if (k.idx >= m_slots.size())
-        return nullptr;
-      const Slot &slot = m_slots[k.idx];
-      if (slot.generation != k.gen)
-        return nullptr;
-      // SAFETY: a live slot holds the index of its value.
-      AU_UNSAFE return &m_dense.get_unchecked(slot.dense_idx);
+      const u32 dense_idx = find(k);
+      // SAFETY: find() only returns an index below size().
+      AU_UNSAFE return dense_idx == FREE_SENTINEL ? nullptr : &m_dense.get_unchecked(dense_idx);
     }
 
     [[nodiscard]] auto get(Key k) const -> const T *
     {
-      if (k.idx >= m_slots.size())
-        return nullptr;
-      const Slot &slot = m_slots[k.idx];
-      if (slot.generation != k.gen)
-        return nullptr;
-      // SAFETY: a live slot holds the index of its value.
-      AU_UNSAFE return &m_dense.get_unchecked(slot.dense_idx);
+      const u32 dense_idx = find(k);
+      // SAFETY: find() only returns an index below size().
+      AU_UNSAFE return dense_idx == FREE_SENTINEL ? nullptr : &m_dense.get_unchecked(dense_idx);
     }
 
     [[nodiscard]] auto contains(Key k) const -> bool
@@ -4379,12 +4377,13 @@ public:
       return m_dense.empty();
     }
 
+    // The slots stay, with their generations, so that a key from before finds nothing.
     auto clear() -> void
     {
+      for (u32 i = 0; i < m_dense_to_slot.size(); ++i)
+        release_slot(m_dense_to_slot[i]);
       m_dense.clear();
       m_dense_to_slot.clear();
-      m_slots.clear();
-      m_free_head = FREE_SENTINEL;
     }
 
     [[nodiscard]] auto data() noexcept -> T *
@@ -4455,6 +4454,26 @@ public:
     [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
     {
       return rend();
+    }
+
+private:
+    // Where the value of this key is, or FREE_SENTINEL. Anybody can make up a key, so a slot that is free now may
+    // have its generation too.
+    [[nodiscard]] auto find(Key k) const -> u32
+    {
+      if (k.idx >= m_slots.size())
+        return FREE_SENTINEL;
+      const Slot &slot = m_slots[k.idx];
+      const bool live = slot.generation == k.gen && slot.dense_idx < m_dense_to_slot.size() &&
+                        m_dense_to_slot[slot.dense_idx] == k.idx;
+      return live ? slot.dense_idx : FREE_SENTINEL;
+    }
+
+    auto release_slot(u32 slot_idx) -> void
+    {
+      m_slots[slot_idx].generation += 1;
+      m_slots[slot_idx].dense_idx = m_free_head;
+      m_free_head = slot_idx;
     }
   };
 } // namespace au::containers

@@ -42,7 +42,12 @@ export namespace au::env
 
   AUXID_API auto get_or(StringView name, StringView fallback) -> String;
 
+  AU_NEEDS_TRUSTED("no other thread reads or changes the environment at the same time, also not in the C library")
+
   AUXID_API auto set(StringView name, StringView value) -> Result<void>;
+
+  AU_NEEDS_TRUSTED("no other thread reads or changes the environment at the same time, also not in the C library")
+
   AUXID_API auto unset(StringView name) -> Result<void>;
 
   // Absolute path of the running executable image.

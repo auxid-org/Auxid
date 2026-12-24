@@ -132,7 +132,7 @@ namespace
 
       alignas(8) static u8 arena_buffer[1024];
       memory::ArenaAllocator arena;
-      arena.init(arena_buffer, sizeof(arena_buffer));
+      arena.init(arena_buffer);
       const ArenaRef arena_ref(arena);
 
       ArenaString sso(arena_ref);
@@ -144,7 +144,7 @@ namespace
 
       ArenaString heap(arena_ref);
       heap.reserve(128);
-      if (!check(arena.offset >= 129u, "arena offset advanced by heap reserve"))
+      if (!check(arena.used() >= 129u, "arena offset advanced by heap reserve"))
         return false;
       heap.assign(StringView("This string is deliberately long to bypass SSO capacity."));
       if (!check(heap.size() > 23u, "arena heap path size > 23"))
@@ -163,7 +163,7 @@ namespace
 
       alignas(8) static u8 arena_buffer[4096];
       memory::ArenaAllocator arena;
-      arena.init(arena_buffer, sizeof(arena_buffer));
+      arena.init(arena_buffer);
       const ArenaRef arena_ref(arena);
 
       ArenaString s(arena_ref);
@@ -198,8 +198,8 @@ namespace
       alignas(8) static u8 buffer_b[512];
       memory::ArenaAllocator arena_a;
       memory::ArenaAllocator arena_b;
-      arena_a.init(buffer_a, sizeof(buffer_a));
-      arena_b.init(buffer_b, sizeof(buffer_b));
+      arena_a.init(buffer_a);
+      arena_b.init(buffer_b);
       const ArenaRef ref_a(arena_a);
       const ArenaRef ref_b(arena_b);
 

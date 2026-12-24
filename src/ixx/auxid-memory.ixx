@@ -20,6 +20,7 @@ module;
 #include <concepts>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <type_traits>
 #include <utility>
 
@@ -44,13 +45,27 @@ export namespace au::memory
 {
   struct HeapAllocator;
 
-  template<typename T>
-  concept AllocatorType = requires(T v, void *ptr, usize size, usize align) {
-    { v.alloc(size) } -> std::same_as<void *>;
-    { v.alloc(size, align) } -> std::same_as<void *>;
-    { v.realloc(ptr, size, size, align) } -> std::same_as<void *>;
-    { v.free(ptr, size, align) } -> std::same_as<void>;
+  // Containers write to whatever memory an allocator gives them, and nothing checks that. So every allocator
+  // derives from this class, which only trusted code can build.
+  class AllocatorBase
+  {
+protected:
+    AU_NEEDS_TRUSTED("each block has the size and alignment asked for, overlaps no other, and lives until it is freed")
+
+    constexpr AllocatorBase() noexcept
+    {
+    }
   };
+
+  // The functions are const, because several containers use one allocator at the same time.
+  template<typename T>
+  concept AllocatorType =
+      std::derived_from<T, AllocatorBase> && requires(const T &v, void *ptr, usize size, usize align) {
+        { v.alloc(size) } -> std::same_as<void *>;
+        { v.alloc(size, align) } -> std::same_as<void *>;
+        { v.realloc(ptr, size, size, align) } -> std::same_as<void *>;
+        { v.free(ptr, size, align) } -> std::same_as<void>;
+      };
 
   // An allocator that containers may hold by value and copy freely: every copy
   // must allocate from the same place. Stateless allocators (HeapAllocator)
@@ -170,7 +185,7 @@ export namespace au::memory
   // blocks owned by another thread's heap are routed through atomic deferred
   // lists. The thread guards remain the normal path — they also own the
   // per-thread logger — lazy init is the safety net, not the design.
-  // Precondition: rpmalloc_initialize has run (the MainThreadGuard's job).
+  // The heap sets itself up on first use, on any thread. MainThreadGuard only does it earlier.
   //
   // HeapAllocator has no state and every member is static, so call it directly:
   // HeapAllocator::alloc(n) and HeapAllocator::free(p). An instance (HeapAllocator{})
@@ -178,8 +193,14 @@ export namespace au::memory
   //
   // In libauxid-core every call goes to the auxid_heap_* hooks the environment provides
   // (<auxid/freestanding.hpp>), and the foreign-thread guarantee above is the hooks' to give.
-  struct AU_SEND("no members, and any thread may free") AU_SYNC("no members, and any thread may allocate") HeapAllocator
+  struct AU_SEND("no members, and any thread may free") AU_SYNC("no members, and any thread may allocate")
+      HeapAllocator final : AllocatorBase
   {
+    // SAFETY: rpmalloc, malloc or the hooks of the environment keep this promise.
+    AU_UNSAFE constexpr HeapAllocator() noexcept
+    {
+    }
+
 #if AUXID_FREESTANDING || defined(AUXID_USE_SYSTEM_MALLOC)
     static constexpr usize natural_align = alignof(std::max_align_t);
 #else
@@ -408,13 +429,114 @@ export namespace au::memory
   // count is atomic because handles, unlike the arena itself, may be copied and
   // destroyed on any thread. Release builds carry no count and AllocatorRef
   // stays a plain pointer.
-  struct ArenaAllocator
+#if !defined(NDEBUG)
+  namespace detail
   {
-    u8 *buffer = nullptr;
-    usize length = 0;
-    usize offset = 0;
+    // Counts the handles of an arena, except those in its own buffer.
+    class AU_SEND("the count is atomic") AU_SYNC("the count is atomic") HandleCount
+    {
+  public:
+      auto watch(std::span<const u8> buffer) noexcept -> void
+      {
+        // SAFETY: the address is only compared.
+        AU_UNSAFE m_base = reinterpret_cast<uintptr_t>(buffer.data());
+        m_length = buffer.size();
+      }
 
-    ArenaAllocator() noexcept = default;
+      [[nodiscard]] auto live() const noexcept -> usize
+      {
+        // SAFETY: the count is atomic.
+        AU_UNSAFE return m_live.load(std::memory_order_acquire);
+      }
+
+  private:
+      friend class HandleTicket;
+
+      uintptr_t m_base = 0;
+      usize m_length = 0;
+      // SAFETY: atomic.
+      AU_UNSAFE mutable std::atomic<usize> m_live{0};
+    };
+
+    // Part of a handle. Counts it for as long as it lives.
+    class AU_LIFETIME(count) HandleTicket
+    {
+  public:
+      AU_NEEDS_TRUSTED("handles is null, or outlives every copy of this ticket")
+
+      explicit HandleTicket(const HandleCount *AU_IN(count) handles) noexcept : m_count(handles)
+      {
+        enter();
+      }
+
+      HandleTicket(const HandleTicket AU_IN(count) & other) noexcept : m_count(other.m_count)
+      {
+        enter();
+      }
+
+      auto operator=(const HandleTicket AU_IN(count) & other) noexcept -> HandleTicket AU_IN(count) &
+      {
+        if (m_count != other.m_count)
+        {
+          leave();
+          m_count = other.m_count;
+          enter();
+        }
+        return *this;
+      }
+
+      ~HandleTicket()
+      {
+        leave();
+      }
+
+  private:
+      auto enter() noexcept -> void
+      {
+        m_counted = false;
+        if (!m_count)
+          return;
+        // SAFETY: the address is only compared, and the count outlives this ticket.
+        AU_UNSAFE
+        {
+          const uintptr_t self = reinterpret_cast<uintptr_t>(this);
+          m_counted = self < m_count->m_base || self - m_count->m_base >= m_count->m_length;
+          if (m_counted)
+            m_count->m_live.fetch_add(1, std::memory_order_relaxed);
+        }
+      }
+
+      auto leave() noexcept -> void
+      {
+        // SAFETY: the count outlives this ticket.
+        AU_UNSAFE if (m_counted) m_count->m_live.fetch_sub(1, std::memory_order_release);
+        m_counted = false;
+      }
+
+      // SAFETY: the constructor requires that it lives long enough.
+      AU_UNSAFE const HandleCount *AU_IN(count) m_count;
+      bool m_counted = false;
+    };
+  } // namespace detail
+#endif
+
+  class AU_LIFETIME(memory) ArenaAllocator final : public AllocatorBase
+  {
+public:
+    // Empty: every allocation fails until init().
+    // SAFETY: blocks lie in the buffer, one after the other, and clear() needs every handle to be gone.
+    AU_UNSAFE ArenaAllocator() noexcept
+    {
+    }
+
+    // Hands out memory from this buffer, which has to outlive the arena.
+    // SAFETY: as above.
+    AU_UNSAFE explicit ArenaAllocator(std::span<u8> AU_IN(memory) buffer) noexcept : m_buffer(buffer)
+    {
+#if !defined(NDEBUG)
+      m_handles.watch(buffer);
+#endif
+    }
 
     ArenaAllocator(const ArenaAllocator &) = delete;
     auto operator=(const ArenaAllocator &) -> ArenaAllocator & = delete;
@@ -428,48 +550,35 @@ export namespace au::memory
         panic_at("ArenaAllocator destroyed while AllocatorRef handles are still alive", __FILE__, __LINE__);
     }
 
-    // Returns whether the handle at `handle` was counted; only a counted handle
-    // is released.
-    [[nodiscard]] auto debug_retain_handle(const void *handle) noexcept -> bool
-    {
-      // SAFETY: the addresses are only compared.
-      AU_UNSAFE const uintptr_t base = reinterpret_cast<uintptr_t>(buffer);
-      // SAFETY: the addresses are only compared.
-      AU_UNSAFE const uintptr_t addr = reinterpret_cast<uintptr_t>(handle);
-      if (addr >= base && addr - base < length)
-        return false;
-      m_live_handles.fetch_add(1, std::memory_order_relaxed);
-      return true;
-    }
-
-    auto debug_release_handle() noexcept -> void
-    {
-      m_live_handles.fetch_sub(1, std::memory_order_release);
-    }
-
     [[nodiscard]] auto debug_live_handles() const noexcept -> usize
     {
-      return m_live_handles.load(std::memory_order_acquire);
+      return m_handles.live();
+    }
+
+    [[nodiscard]] auto debug_handles() const noexcept -> const detail::HandleCount &
+    {
+      return m_handles;
     }
 #endif
 
-    auto init(u8 *buf, usize len) -> void
+    // Starts again with this buffer, which has to outlive the arena.
+    auto init(std::span<u8> AU_IN(memory) buffer) -> void
     {
 #if !defined(NDEBUG)
       if (debug_live_handles() != 0)
         panic_at("ArenaAllocator::init: AllocatorRef handles are still alive", __FILE__, __LINE__);
+      m_handles.watch(buffer);
 #endif
-      buffer = buf;
-      length = len;
-      offset = 0;
+      m_buffer = std::move(buffer);
+      set_used(0);
     }
 
-    [[nodiscard]] inline auto alloc(usize size) -> void *
+    [[nodiscard]] inline auto alloc(usize size) const -> void *AU_IN(memory)
     {
       return alloc(size, 8);
     }
 
-    [[nodiscard]] inline auto alloc(usize size, usize align) -> void *
+    [[nodiscard]] inline auto alloc(usize size, usize align) const -> void *AU_IN(memory)
     {
       void *p = try_alloc(size, align);
       if (!p)
@@ -477,52 +586,52 @@ export namespace au::memory
       return p;
     }
 
-    [[nodiscard]] inline auto try_alloc(usize size) -> void *
+    [[nodiscard]] inline auto try_alloc(usize size) const -> void *AU_IN(memory)
     {
       return try_alloc(size, 8);
     }
 
-    [[nodiscard]] inline auto try_alloc(usize size, usize align) -> void *
+    [[nodiscard]] inline auto try_alloc(usize size, usize align) const -> void *AU_IN(memory)
     {
+      const usize taken = used();
       // SAFETY: the address is only used to compute the padding.
-      AU_UNSAFE uintptr_t curr_addr = reinterpret_cast<uintptr_t>(buffer) + offset;
-      uintptr_t misalignment = curr_addr & (align - 1);
-      usize padding = (align - misalignment) & (align - 1);
-
-      if (offset > length || padding > length - offset || size > length - offset - padding)
+      AU_UNSAFE const uintptr_t next = reinterpret_cast<uintptr_t>(m_buffer.data()) + taken;
+      const usize padding = (align - (next & (align - 1))) & (align - 1);
+      const usize left = m_buffer.size() - taken;
+      if (padding > left || size > left - padding)
         return nullptr;
 
+      set_used(taken + padding + size);
       // SAFETY: the check above keeps this and the size bytes after it inside the buffer.
-      AU_UNSAFE void *ptr = buffer + offset + padding;
-      offset += padding + size;
-      return ptr;
+      AU_UNSAFE return m_buffer.data() + taken + padding;
     }
 
-    // The most recent allocation ends exactly at `offset`, so it grows or shrinks
+    // The most recent allocation ends exactly at the end of what is taken, so it grows or shrinks
     // in place when the buffer has room. Any other block shrinks in place (its
     // tail is not reclaimed) and is copied into a fresh allocation to grow; the
     // old block stays where it is (arenas never free individually). A block not
     // aligned to `align` is always copied. Panics on exhaustion, like alloc().
     AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
 
-    [[nodiscard]] inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
+    [[nodiscard]] inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) const
+        -> void *AU_IN(memory)
     {
       if (!ptr)
         return alloc(new_size, align);
 
       // SAFETY: the addresses are only compared.
-      AU_UNSAFE const uintptr_t base = reinterpret_cast<uintptr_t>(buffer);
+      AU_UNSAFE const uintptr_t base = reinterpret_cast<uintptr_t>(m_buffer.data());
       // SAFETY: the addresses are only compared.
       AU_UNSAFE const uintptr_t addr = reinterpret_cast<uintptr_t>(ptr);
-      const bool is_last = addr >= base && addr + old_size == base + offset;
+      const bool is_last = addr >= base && addr + old_size == base + used();
       if ((addr & (align - 1)) == 0)
       {
         if (is_last)
         {
           const usize start = static_cast<usize>(addr - base);
-          if (new_size <= length - start)
+          if (new_size <= m_buffer.size() - start)
           {
-            offset = start + new_size;
+            set_used(start + new_size);
             // SAFETY: the same block, still inside the arena.
             AU_UNSAFE return ptr;
           }
@@ -540,7 +649,7 @@ export namespace au::memory
       return fresh;
     }
 
-    inline auto free(void *ptr, usize size, usize align) -> void
+    inline auto free(void *ptr, usize size, usize align) const -> void
     {
       AU_UNUSED(ptr);
       AU_UNUSED(size);
@@ -553,17 +662,33 @@ export namespace au::memory
       if (debug_live_handles() != 0)
         panic_at("ArenaAllocator::clear: AllocatorRef handles are still alive", __FILE__, __LINE__);
 #endif
-      offset = 0;
+      set_used(0);
+    }
+
+    // How much of the buffer is taken, padding included.
+    [[nodiscard]] auto used() const noexcept -> usize
+    {
+      // SAFETY: a copy, and the arena stays on one thread.
+      AU_UNSAFE return m_offset;
     }
 
     [[nodiscard]] friend auto operator==(const ArenaAllocator &a, const ArenaAllocator &b) noexcept -> bool
     {
-      return a.buffer == b.buffer;
+      return a.m_buffer.data() == b.m_buffer.data();
     }
 
-#if !defined(NDEBUG)
 private:
-    std::atomic<usize> m_live_handles{0};
+    auto set_used(usize offset) const noexcept -> void
+    {
+      // SAFETY: nobody borrows the offset, and the arena stays on one thread.
+      AU_UNSAFE m_offset = offset;
+    }
+
+    std::span<u8> AU_IN(memory) m_buffer;
+    // SAFETY: the handles change it through a shared arena, always on the same thread. Never above the size.
+    AU_UNSAFE mutable usize m_offset = 0;
+#if !defined(NDEBUG)
+    detail::HandleCount m_handles;
 #endif
   };
 
@@ -581,42 +706,20 @@ export namespace au::memory
   // registers its address with allocators that track handles (ArenaAllocator),
   // so it must not be relocated bytewise; in release builds it is a trivially
   // copyable pointer.
-  template<AllocatorType A> class AllocatorRef
+  template<AllocatorType A> class AU_LIFETIME(shared) AllocatorRef final : public AllocatorBase
   {
 public:
     using allocator_type = A;
 
-#if defined(NDEBUG)
-    constexpr explicit AllocatorRef(A &alloc) noexcept : m_alloc(&alloc)
-    {
-    }
-#else
-    explicit AllocatorRef(A &alloc) noexcept : m_alloc(&alloc)
-    {
-      retain();
-    }
-
-    AllocatorRef(const AllocatorRef &other) noexcept : m_alloc(other.m_alloc)
-    {
-      retain();
-    }
-
-    auto operator=(const AllocatorRef &other) noexcept -> AllocatorRef &
-    {
-      if (m_alloc != other.m_alloc)
-      {
-        release();
-        m_alloc = other.m_alloc;
-        retain();
-      }
-      return *this;
-    }
-
-    ~AllocatorRef()
-    {
-      release();
-    }
+    // SAFETY: passes everything on to an allocator that keeps the promise.
+    AU_UNSAFE constexpr explicit AllocatorRef(const A &AU_IN(shared) alloc) noexcept
+        : m_alloc(&alloc)
+#if !defined(NDEBUG)
+          ,
+          m_ticket(count_of(alloc))
 #endif
+    {
+    }
 
     [[nodiscard]] inline auto alloc(usize size) const -> void *
     {
@@ -631,7 +734,7 @@ public:
     }
 
     [[nodiscard]] inline auto try_alloc(usize size) const -> void *
-      requires requires(A &a, usize s) {
+      requires requires(const A &a, usize s) {
         { a.try_alloc(s) } -> std::same_as<void *>;
       }
     {
@@ -640,7 +743,7 @@ public:
     }
 
     [[nodiscard]] inline auto try_alloc(usize size, usize align) const -> void *
-      requires requires(A &a, usize s) {
+      requires requires(const A &a, usize s) {
         { a.try_alloc(s, s) } -> std::same_as<void *>;
       }
     {
@@ -664,7 +767,7 @@ public:
       AU_UNSAFE m_alloc->free(ptr, size, align);
     }
 
-    [[nodiscard]] constexpr auto get() const noexcept -> A &
+    [[nodiscard]] constexpr auto get() const noexcept -> const A &AU_IN(shared)
     {
       // SAFETY: m_alloc is never null, and the allocator outlives every handle (see above).
       AU_UNSAFE return *m_alloc;
@@ -677,33 +780,20 @@ public:
 
 private:
 #if !defined(NDEBUG)
-    static constexpr bool TRACKS_HANDLES = requires(A &a, const void *handle) {
-      { a.debug_retain_handle(handle) } -> std::same_as<bool>;
-      a.debug_release_handle();
-    };
-
-    auto retain() noexcept -> void
+    [[nodiscard]] static constexpr auto count_of(const A &alloc) noexcept -> const detail::HandleCount *
     {
-      if constexpr (TRACKS_HANDLES)
-        // SAFETY: m_alloc is never null, and the allocator outlives every handle (see above).
-        AU_UNSAFE m_counted = m_alloc->debug_retain_handle(this);
+      if constexpr (requires { alloc.debug_handles(); })
+        return &alloc.debug_handles();
+      else
+        return nullptr;
     }
-
-    auto release() noexcept -> void
-    {
-      if constexpr (TRACKS_HANDLES)
-      {
-        if (m_counted)
-          // SAFETY: m_alloc is never null, and the allocator outlives every handle (see above).
-          AU_UNSAFE m_alloc->debug_release_handle();
-        m_counted = false;
-      }
-    }
-
-    bool m_counted = false;
 #endif
 
-    A *m_alloc;
+    // SAFETY: set by the constructor, to an allocator that outlives the handle.
+    AU_UNSAFE const A *AU_IN(shared) m_alloc;
+#if !defined(NDEBUG)
+    detail::HandleTicket AU_IN(shared) m_ticket;
+#endif
   };
 
   static_assert(AllocatorHandle<AllocatorRef<ArenaAllocator>>, "AllocatorRef must be a copyable allocator");
@@ -799,6 +889,9 @@ private:
 
 export namespace au::memory
 {
+  // Far below where the count would start again at zero, so that threads that pass it at the same time still stop.
+  inline constexpr u32 MAX_OWNERS = static_cast<u32>(-1) / 2;
+
   // Shares one value between owners, also on several threads. The value is const while it is shared, because
   // another owner could read it at the same time. To change it, put it in a Mutex: Arc<Mutex<T>>.
   template<typename T, AllocatorHandle Allocator = HeapAllocator>
@@ -915,6 +1008,8 @@ public:
       return m_block == nullptr;
     }
 
+    AU_NEEDS_TRUSTED("cb is null, or a block from alloc with a reference that becomes this Arc's")
+
     constexpr Arc(ControlBlock *cb, Allocator alloc) noexcept : m_block(cb), m_alloc(alloc)
     {
     }
@@ -933,7 +1028,8 @@ private:
     auto retain() const noexcept -> void
     {
       // SAFETY: m_block is null or a block this Arc, or the one it was copied from, holds a reference to.
-      AU_UNSAFE if (m_block) m_block->refs.fetch_add(1, std::memory_order_relaxed);
+      AU_UNSAFE if (m_block && m_block->refs.fetch_add(1, std::memory_order_relaxed) > MAX_OWNERS)
+          panic_at("Arc: too many owners", __FILE__, __LINE__);
     }
 
     auto release() noexcept -> void
@@ -962,7 +1058,8 @@ private:
       panic_at("make_arc: allocation failed", __FILE__, __LINE__);
     // SAFETY: mem is fresh, not null, and has the size and alignment of CB.
     AU_UNSAFE auto *cb = new (mem) CB(std::forward<Args>(args)...);
-    return Arc<T, Allocator>(cb, alloc);
+    // SAFETY: the new block, with its first reference.
+    AU_UNSAFE return Arc<T, Allocator>(cb, alloc);
   }
 
   template<typename T, typename... Args>
@@ -991,7 +1088,8 @@ private:
       panic_at("make_arc_protected: allocation failed", __FILE__, __LINE__);
     // SAFETY: mem is fresh, not null, and has the size and alignment of CB.
     AU_UNSAFE auto *cb = new (mem) CB(Enabler(std::forward<Args>(args)...));
-    return Arc<T, Allocator>(cb, alloc);
+    // SAFETY: the new block, with its first reference.
+    AU_UNSAFE return Arc<T, Allocator>(cb, alloc);
   }
 
   template<typename T, typename... Args>
@@ -1015,11 +1113,16 @@ public:
       return *this;
     }
 
+    AU_NEEDS_TRUSTED("arc_release() is called once for it")
+
     auto arc_retain() const noexcept -> void
     {
       // SAFETY: the count is atomic.
-      AU_UNSAFE m_refs.fetch_add(1, std::memory_order_relaxed);
+      AU_UNSAFE if (m_refs.fetch_add(1, std::memory_order_relaxed) > MAX_OWNERS)
+          panic_at("IntrusiveArc: too many owners", __FILE__, __LINE__);
     }
+
+    AU_NEEDS_TRUSTED("the caller gives up a reference that it has, and frees the object if this is true")
 
     [[nodiscard]] auto arc_release() const noexcept -> bool
     {
