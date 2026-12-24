@@ -2892,6 +2892,7 @@ export namespace au
   template<typename T, memory::AllocatorHandle A = memory::HeapAllocator>
   using Vec = containers::CompactVecBase<T, usize, A>;
 #else
+  // This is std::vector, with all of its members, and with Auxid's allocator.
   template<typename T, memory::AllocatorHandle A = memory::HeapAllocator>
   using Vec = std::vector<T, memory::StdAllocatorAdapter<T, A>>;
 #endif
