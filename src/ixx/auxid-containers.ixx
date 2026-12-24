@@ -2120,6 +2120,7 @@ export namespace au
   template<typename T>
   concept CheckedInteger = std::integral<T> && !std::same_as<std::remove_cv_t<T>, bool>;
 
+  // a + b in the type of a, or an error if it does not fit.
   template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_add(T a, U b) -> Result<T>
   {
     T out{};
@@ -2128,6 +2129,7 @@ export namespace au
     return out;
   }
 
+  // a - b in the type of a, or an error if it does not fit.
   template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_sub(T a, U b) -> Result<T>
   {
     T out{};
@@ -2136,6 +2138,7 @@ export namespace au
     return out;
   }
 
+  // a * b in the type of a, or an error if it does not fit.
   template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_mul(T a, U b) -> Result<T>
   {
     T out{};
@@ -2168,7 +2171,7 @@ export namespace au
     }
   }
 
-  // The divisor has to fit in the type of the first number.
+  // a / b, or an error if b is 0 or does not fit in the type of a, or if the result does not fit.
   template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_div(T a, U b) -> Result<T>
   {
     const T divisor = AU_TRY(checked_cast<T>(b));
@@ -2180,6 +2183,7 @@ export namespace au
     return static_cast<T>(a / divisor);
   }
 
+  // The remainder of a / b, or an error if b is 0 or does not fit in the type of a.
   template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_rem(T a, U b) -> Result<T>
   {
     const T divisor = AU_TRY(checked_cast<T>(b));

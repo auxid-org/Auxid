@@ -987,6 +987,8 @@ export namespace au
     };
   } // namespace detail
 
+  template<typename Signature> class Function;
+
   // Owns something to call, such as a lambda with what it captured. It can be moved, but not copied, and is only empty
   // after a move. What it calls returns exactly R, or anything if R is void.
   //
@@ -995,8 +997,6 @@ export namespace au
   //
   // Captures cannot borrow from a variable that ends, because the type does not say so. Take a template parameter
   // instead where a function is only called and not kept.
-  template<typename Signature> class Function;
-
   template<typename R, typename... Args> class Function<auto(Args...)->R>
   {
 public:
@@ -1085,9 +1085,9 @@ private:
     const Table *AU_IN(static) m_table;
   };
 
-  // A Function that may go to another thread, so everything in it has to be able to.
   template<typename Signature> class SendFunction;
 
+  // A Function that may go to another thread, so everything in it has to be able to.
   template<typename R, typename... Args>
   class AU_SEND("the constructor only takes what may go to another thread") SendFunction<auto(Args...)->R>
   {
