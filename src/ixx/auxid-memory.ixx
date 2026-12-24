@@ -880,6 +880,7 @@ private:
   template<typename T, AllocatorHandle Allocator = HeapAllocator, typename... Args>
   [[nodiscard]] auto make_box(Allocator alloc, Args &&...args) -> Box<T, AuxidDeleter<T, Allocator>>
   {
+    AU_ENSURES(box, box != nullptr);
     void *mem = alloc.alloc(sizeof(T), alignof(T));
     if (!mem)
       panic_at("make_box: allocation failed", __FILE__, __LINE__);
@@ -899,6 +900,7 @@ private:
   template<typename T, AllocatorHandle Allocator = HeapAllocator, typename... Args>
   [[nodiscard]] auto make_box_protected(Allocator alloc, Args &&...args) -> Box<T, AuxidDeleter<T, Allocator>>
   {
+    AU_ENSURES(box, box != nullptr);
     struct Enabler : public T
     {
       explicit Enabler(Args &&...a) : T(std::forward<Args>(a)...)
