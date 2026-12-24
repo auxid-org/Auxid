@@ -1,4 +1,4 @@
-// auvld: the macros that C++ code uses to talk to the validator.
+// auxid-validator: the macros that C++ code uses to talk to the validator.
 //
 // Copyright (C) 2026 I-A-S (ias@iasoft.dev)
 // Copyright (C) 2026 IASoft (PVT) LTD (contact@iasoft.dev)
@@ -96,7 +96,7 @@ namespace au::validator
 
 #  if defined(RIGID_RUNTIME_VALIDATION)
 // What a false AU_REQUIRES or AU_ASSERT does. Define it before including this header to call your own panic.
-// `auvld check --sanitize` understands "file:line: panic: message", and a stack trace after it.
+// `auxid-validator check --sanitize` understands "file:line: panic: message", and a stack trace after it.
 #    if !defined(AU_VALIDATOR_PANIC)
 #      include <cstdio>
 #      include <cstdlib>
@@ -132,16 +132,16 @@ namespace au::validator
                                       : static_cast<void>(AU_VALIDATOR_PANIC(name " failed: " #__VA_ARGS__)))
 #    define AU_REQUIRES(...) AU_VALIDATOR_CHECK("AU_REQUIRES", __VA_ARGS__)
 #    define AU_ASSERT(...) AU_VALIDATOR_CHECK("AU_ASSERT", __VA_ARGS__)
-// Nothing calls this by itself. `auvld check --sanitize` compiles copies of the files in which every public function
-// that can change the object starts with an invariant_, which calls it at the end.
+// Nothing calls this by itself. `auxid-validator check --sanitize` compiles copies of the files in which every public
+// function that can change the object starts with an invariant_, which calls it at the end.
 #    define AU_INVARIANT(...)                                                                                          \
       auto AU_VALIDATOR_CONCAT(au_invariant_, __LINE__)() const -> void                                                \
       {                                                                                                                \
         AU_VALIDATOR_CHECK("AU_INVARIANT", __VA_ARGS__);                                                               \
       }                                                                                                                \
       static_assert(true, "")
-// AU_ENSURES cannot see the result by itself. `auvld check --sanitize` compiles copies of the files in which it is
-// AU_VALIDATOR_PROMISE, and the body of the function is given to ensured_.
+// AU_ENSURES cannot see the result by itself. `auxid-validator check --sanitize` compiles copies of the files in which it
+// is AU_VALIDATOR_PROMISE, and the body of the function is given to ensured_.
 #    define AU_VALIDATOR_UNWRAP(...) __VA_ARGS__
 #    define AU_VALIDATOR_PROMISE(name, copies, result, ...)                                                            \
       const auto name = [&AU_VALIDATOR_UNWRAP copies](const auto &result) -> void {                                    \
