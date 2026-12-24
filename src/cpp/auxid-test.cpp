@@ -11,7 +11,10 @@ module;
 
 #include <auxid/macros.hpp>
 
+#include <algorithm>
 #include <auxid/format.hpp>
+#include <cstdlib>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -60,6 +63,40 @@ namespace au::test::impl
   {
     // SAFETY: fmt checked the arguments against the format string when this compiled, and only reads them.
     AU_UNSAFE detail::write_stdout(fmt::format("{}  Testing {}...\n{}", console::YELLOW, name, console::RESET));
+  }
+
+  AUXID_API auto print_test_failed(std::string_view block, std::string_view name) -> void
+  {
+    // SAFETY: fmt checked the arguments against the format string when this compiled, and only reads them.
+    AU_UNSAFE detail::write_stdout(fmt::format("{}  FAILED: {}::{}{}\n", console::RED, block, name, console::RESET));
+  }
+
+  AUXID_API auto is_wanted(std::string_view block, std::string_view name) -> bool
+  {
+    // SAFETY: getenv gives null or a null-terminated string, which stays while nobody changes the environment. Tests
+    // that do so change it back.
+    AU_UNSAFE const char *text = std::getenv("AUXID_TEST");
+    if (text == nullptr)
+      return true;
+    // SAFETY: as above. It is copied, so nothing depends on the environment after this.
+    AU_UNSAFE const std::string wanted(text);
+    std::string full(block);
+    full += "::";
+    full += name;
+    bool any = false; // Only commas name nothing, and leave nothing out.
+    for (std::size_t at = 0; at <= wanted.size();)
+    {
+      const std::size_t end = std::min(wanted.find(',', at), wanted.size());
+      const std::string part = wanted.substr(at, end - at);
+      if (!part.empty())
+      {
+        any = true;
+        if (full.find(part) != std::string::npos)
+          return true;
+      }
+      at = end + 1;
+    }
+    return !any;
   }
 
   AUXID_API auto print_blank_line() -> void

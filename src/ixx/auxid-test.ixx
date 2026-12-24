@@ -283,6 +283,10 @@ private:
   {
     AUXID_API auto print_block_header(std::string_view name) -> void;
     AUXID_API auto print_test_progress(std::string_view name) -> void;
+    AUXID_API auto print_test_failed(std::string_view block, std::string_view name) -> void;
+    // Whether to run this test. The environment variable AUXID_TEST can name parts of `block::name`, with commas
+    // between them. Without it, every test runs.
+    AUXID_API auto is_wanted(std::string_view block, std::string_view name) -> bool;
     AUXID_API auto print_blank_line() -> void;
     AUXID_API auto print_discovered(usize count) -> void;
     AUXID_API auto print_summary(usize fail_count, usize test_count, usize block_count) -> void;
@@ -325,17 +329,25 @@ private:
     requires ValidBlockClass<BlockClass>
   auto Runner<StopOnFail, IsVerbose>::test_block() -> void
   {
-    m_block_count++;
     BlockClass b;
     b.declare_tests();
+    const String block(b.get_name());
 
-    // SAFETY: get_name returns a null-terminated string.
-    AU_UNSAFE impl::print_block_header(std::string_view(b.get_name()));
-
+    bool started = false;
     Vec<TestUnit> &units = b.units();
     for (usize i = 0; i < units.size(); ++i)
     {
       TestUnit &v = units[i];
+      // SAFETY: the chars and the length of one string.
+      AU_UNSAFE if (!impl::is_wanted(std::string_view(block.data(), block.size()),
+                                     std::string_view(v.name.data(), v.name.size()))) continue;
+      if (!started)
+      {
+        started = true;
+        m_block_count++;
+        // SAFETY: the chars and the length of one string.
+        AU_UNSAFE impl::print_block_header(std::string_view(block.data(), block.size()));
+      }
       m_test_count++;
       if constexpr (IsVerbose)
       {
@@ -348,6 +360,9 @@ private:
       if (!result)
       {
         m_fail_count++;
+        // SAFETY: the chars and the length of one string.
+        AU_UNSAFE impl::print_test_failed(std::string_view(block.data(), block.size()),
+                                          std::string_view(v.name.data(), v.name.size()));
         if constexpr (StopOnFail)
         {
           summarize();
@@ -355,7 +370,8 @@ private:
         }
       }
     }
-    impl::print_blank_line();
+    if (started)
+      impl::print_blank_line();
   }
 
   template<bool StopOnFail, bool IsVerbose> auto Runner<StopOnFail, IsVerbose>::summarize() -> void

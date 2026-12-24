@@ -162,7 +162,7 @@ The buffer, the arena and its handles have lifetimes, so the validator refuses c
 | [`auxid.ipc`](src/ixx/auxid-ipc.ixx) | Pipes, `Channel`, `ChannelListener`, `InstanceLock` |
 | [`auxid.proc`](src/ixx/auxid-proc.ixx) | `spawn`, `Process`, and `LifetimeGroup`, which ends child processes when it closes |
 | [`auxid.dl`](src/ixx/auxid-dl.ixx) | `Library`: open, look up a symbol, close |
-| [`auxid.test`](src/ixx/auxid-test.ixx) | The small test framework Auxid uses for its own tests |
+| [`auxid.test`](src/ixx/auxid-test.ixx) | A small test framework, which Auxid uses itself. With the environment variable `AUXID_TEST=HashMap,string::find`, only tests with one of these in their name run |
 
 Interfaces are in `src/ixx`, implementations in `src/cpp`, and the public headers (`api.hpp`, `macros.hpp`, `validator.hpp`, `freestanding.hpp` and `format.hpp`) in `include/auxid`. rpmalloc and wyhash are vendored under `src/c/vendor` and `src/h/vendor`, and {fmt} under `include/auxid/vendor`.
 
