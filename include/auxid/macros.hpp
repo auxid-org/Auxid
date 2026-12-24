@@ -103,7 +103,7 @@
 // AU_IMPLICIT marks a constructor or conversion that is implicit on purpose.
 //
 // auxid/validator.hpp has the other macros for the validator, such as AU_IN, AU_NEEDS_TRUSTED and AU_REQUIRES, and
-// says what each of them means. It is a copy of the file in auxid-org/Validator, so change it there.
+// says what each of them means. It is a copy of the file in auxid-org/auxid-cli, so change it there.
 // If RIGID_RUNTIME_VALIDATION is defined, a false AU_REQUIRES stops the program, and without an operating system it
 // does that through the hook that every panic uses.
 #if defined(RIGID_RUNTIME_VALIDATION) && defined(AUXID_FREESTANDING) && AUXID_FREESTANDING &&                          \
