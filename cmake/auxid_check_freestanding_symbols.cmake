@@ -14,7 +14,7 @@
 # up here.
 #
 # Constructors of globals and thread-local variables can leave only a section behind, and no
-# symbol. With AUXID_OBJDUMP, those sections are refused too (ELF, Mach-O and WebAssembly).
+# symbol. With AUXID_OBJDUMP, those sections are refused too (ELF and Mach-O; WebAssembly has no such sections).
 #
 #   -DAUXID_NM=<nm>                  nm or llvm-nm
 #   -DAUXID_OBJDUMP=<objdump>        optional, objdump or llvm-objdump

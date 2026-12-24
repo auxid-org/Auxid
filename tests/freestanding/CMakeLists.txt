@@ -43,11 +43,16 @@ if(NOT AUXID_SANITIZER OR AUXID_SANITIZER STREQUAL "OFF")
         else()
             set(_auxid_strip_underscore OFF)
         endif()
+        # A system objdump cannot read WebAssembly, which has no sections to look for.
+        set(_auxid_objdump "")
+        if(CMAKE_OBJDUMP AND NOT EMSCRIPTEN)
+            set(_auxid_objdump "${CMAKE_OBJDUMP}")
+        endif()
         add_test(
             NAME FreestandingSymbols
             COMMAND ${CMAKE_COMMAND}
                     "-DAUXID_NM=${CMAKE_NM}"
-                    "-DAUXID_OBJDUMP=$<$<BOOL:${CMAKE_OBJDUMP}>:${CMAKE_OBJDUMP}>"
+                    "-DAUXID_OBJDUMP=${_auxid_objdump}"
                     "-DAUXID_OBJECTS=$<JOIN:$<TARGET_OBJECTS:auxid_core_smoke_obj>,|>|$<TARGET_FILE:libauxid-core>"
                     "-DAUXID_STRIP_UNDERSCORE=${_auxid_strip_underscore}"
                     -P "${AUXID_ROOT}/cmake/auxid_check_freestanding_symbols.cmake"
