@@ -208,7 +208,7 @@ public:
     AU_UNSAFE static auto create(AU_NEEDS_SEND F AU_IN(static) && f, AU_NEEDS_SEND Args AU_IN(static) && ...args)
         -> Result<ThreadT>
     {
-      struct Invoker
+      struct AU_TRUSTED("the thread owns it, and create() lets nothing in that could end before") Invoker
       {
         std::decay_t<F> func;
         std::tuple<std::decay_t<Args>...> tup;

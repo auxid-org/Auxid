@@ -331,7 +331,8 @@ private:
   {
     BlockClass b;
     b.declare_tests();
-    const String block(b.get_name());
+    // SAFETY: the name is a literal in the test's block.
+    AU_UNSAFE const String block(b.get_name());
 
     bool started = false;
     Vec<TestUnit> &units = b.units();
@@ -339,8 +340,10 @@ private:
     {
       TestUnit &v = units[i];
       // SAFETY: the chars and the length of one string.
-      AU_UNSAFE if (!impl::is_wanted(std::string_view(block.data(), block.size()),
-                                     std::string_view(v.name.data(), v.name.size()))) continue;
+      AU_UNSAFE const bool wanted =
+          impl::is_wanted(std::string_view(block.data(), block.size()), std::string_view(v.name.data(), v.name.size()));
+      if (!wanted)
+        continue;
       if (!started)
       {
         started = true;

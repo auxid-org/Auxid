@@ -849,24 +849,27 @@ public:
 
     [[nodiscard]] auto load() const -> T
     {
-      return m_value.load();
+      // SAFETY: safe from any thread.
+      AU_UNSAFE return m_value.load();
     }
 
     auto store(T value) const -> void
     {
-      // SAFETY: safe from any thread, here and below.
+      // SAFETY: safe from any thread.
       AU_UNSAFE m_value.store(value);
     }
 
     // The value before.
     auto exchange(T value) const -> T
     {
+      // SAFETY: safe from any thread.
       AU_UNSAFE return m_value.exchange(value);
     }
 
     // Writes `wanted` if the value is `expected`, and says if it was.
     [[nodiscard]] auto compare_exchange(T expected, T wanted) const -> bool
     {
+      // SAFETY: safe from any thread.
       AU_UNSAFE return m_value.compare_exchange_strong(expected, wanted);
     }
 
@@ -874,12 +877,14 @@ public:
     auto fetch_add(T by) const -> T
       requires(std::is_integral_v<T> && !std::is_same_v<T, bool>)
     {
+      // SAFETY: safe from any thread.
       AU_UNSAFE return m_value.fetch_add(by);
     }
 
     auto fetch_sub(T by) const -> T
       requires(std::is_integral_v<T> && !std::is_same_v<T, bool>)
     {
+      // SAFETY: safe from any thread.
       AU_UNSAFE return m_value.fetch_sub(by);
     }
 

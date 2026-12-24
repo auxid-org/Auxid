@@ -930,7 +930,8 @@ public:
         if (!memory::same_allocator(m_allocator, other.m_allocator))
         {
           destroy();
-          m_allocator = other.m_allocator;
+          // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+          AU_UNSAFE m_allocator = other.m_allocator;
         }
         assign(StringView(other));
       }
@@ -1902,7 +1903,7 @@ public:
     {
     }
 
-    [[nodiscard]] constexpr auto get() -> T &AU_IN(a)
+    [[nodiscard]] constexpr auto get() -> T &
     {
       return m_value;
     }
@@ -2508,7 +2509,8 @@ public:
     // takes it and copy assignment switches to it (releasing the old buffer
     // through the old allocator first). When both sides already share one
     // allocator the buffer is kept and reused.
-    CompactVecBase(const CompactVecBase &other) : m_allocator(other.m_allocator)
+    // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+    AU_UNSAFE CompactVecBase(const CompactVecBase &other) : m_allocator(other.m_allocator)
     {
       reserve_exact(other.m_size);
       if constexpr (std::is_trivially_copyable_v<T>)
@@ -2536,7 +2538,8 @@ public:
           AU_UNSAFE if (m_data) m_allocator.free(m_data, m_capacity * sizeof(T), alignof(T));
           m_data = nullptr;
           m_capacity = 0;
-          m_allocator = other.m_allocator;
+          // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+          AU_UNSAFE m_allocator = other.m_allocator;
         }
         reserve_exact(other.m_size);
         if constexpr (std::is_trivially_copyable_v<T>)
@@ -2961,14 +2964,15 @@ export namespace au
 
   namespace detail
   {
-    template<typename T, typename Before> auto merge_sort(std::span<T> items, Before &before) -> void
+    // SAFETY: at() checks every index. Elements are only moved to other places, and each place has one again before
+    // the comparison sees it or this returns. items is the only borrow of them.
+    template<typename T, typename Before> AU_UNSAFE auto merge_sort(std::span<T> items, Before &before) -> void
     {
       constexpr usize RUN = 12; // Short parts are sorted by moving each element to its place.
       const auto at = [items](usize i) -> T & {
         if (i >= items.size())
           compiler::trap();
-        // SAFETY: i was just checked.
-        AU_UNSAFE return items.data()[i];
+        return items.data()[i];
       };
       for (usize start = 0; start < items.size(); start += RUN)
         for (usize i = start + 1; i < items.size() && i < start + RUN; ++i)
@@ -3015,7 +3019,8 @@ export namespace au
   template<typename C, typename Before>
     requires Sortable<C> &&
              std::predicate<Before &, const std::ranges::range_value_t<C> &, const std::ranges::range_value_t<C> &>
-  auto sort_by(C &&items, Before before) -> void
+  // SAFETY: items may be a span itself. It is only used during this call.
+  AU_UNSAFE auto sort_by(C &&items, Before before) -> void
   {
     detail::merge_sort(std::span<std::ranges::range_value_t<C>>(items), before);
   }
@@ -3025,7 +3030,8 @@ export namespace au
   //   sort(task.dependencies);
   template<typename C>
     requires Sortable<C> && std::totally_ordered<std::ranges::range_value_t<C>>
-  auto sort(C &&items) -> void
+  // SAFETY: as above.
+  AU_UNSAFE auto sort(C &&items) -> void
   {
     using T = std::ranges::range_value_t<C>;
     const auto before = [](const T &a, const T &b) -> bool { return a < b; };
@@ -3045,7 +3051,8 @@ export namespace au
       if (kept == 0 || !(items[i] == items[kept - 1]))
       {
         if (i != kept)
-          items[kept] = std::move(items[i]);
+          // SAFETY: two different elements. What stays behind gets a new value or is removed below.
+          AU_UNSAFE items[kept] = std::move(items[i]);
         ++kept;
       }
     while (items.size() > kept)
@@ -3980,12 +3987,9 @@ public:
       if (slots > m_capacity)
       {
         // SAFETY: slots is a power of two and at least one group.
-        AU_UNSAFE void *raw = try_buffer(slots);
-        if (raw == nullptr)
+        AU_UNSAFE const bool replaced = try_replace_buffer(slots);
+        if (!replaced)
           return fail(Error::out_of_memory());
-        free_buffer();
-        // SAFETY: the block that try_buffer made for this number of slots.
-        AU_UNSAFE use_buffer(raw, slots);
         place_all();
       }
       else if (new_cap + m_tombstones > max_load_for(m_capacity))
@@ -4029,7 +4033,8 @@ public:
     {
       if (Entry *old = find_entry(m_key_of(entry)))
       {
-        old->second = std::move(entry.second);
+        // SAFETY: an entry of this table, which nothing changed since.
+        AU_UNSAFE old->second = std::move(entry.second);
         return false;
       }
       insert_unique(std::move(entry));
@@ -4244,16 +4249,30 @@ private:
     {
       if (n_slots > static_cast<size_type>(-1) / 2 / buffer_size(1))
         return nullptr;
-      AllocatorT alloc = m_entries.get_allocator();
+      // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+      AU_UNSAFE AllocatorT alloc = m_entries.get_allocator();
       return alloc.try_alloc(buffer_size(n_slots), kCtrlAlign);
     }
 
     auto allocate_buffer(size_type n_slots) -> void
     {
-      AllocatorT alloc = m_entries.get_allocator();
+      // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+      AU_UNSAFE AllocatorT alloc = m_entries.get_allocator();
       void *raw = alloc.alloc(buffer_size(n_slots), kCtrlAlign);
       // SAFETY: the block just made for this number of slots.
       AU_UNSAFE use_buffer(raw, n_slots);
+    }
+
+    // False if there is no memory for it, and then the old buffer stays.
+    // SAFETY: the new block does not lie in the old one, which nobody uses any more when it is freed.
+    AU_UNSAFE [[nodiscard]] auto try_replace_buffer(size_type n_slots) -> bool
+    {
+      void *raw = try_buffer(n_slots);
+      if (raw == nullptr)
+        return false;
+      free_buffer();
+      use_buffer(raw, n_slots);
+      return true;
     }
 
     // SAFETY: raw is a new block of buffer_size(n_slots) bytes from the allocator, and the table has no buffer.
@@ -4275,7 +4294,8 @@ private:
     {
       if (!m_ctrl)
         return;
-      AllocatorT alloc = m_entries.get_allocator();
+      // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+      AU_UNSAFE AllocatorT alloc = m_entries.get_allocator();
       // SAFETY: m_ctrl came from this allocator with this size, and is cleared below.
       AU_UNSAFE alloc.free(m_ctrl, buffer_size(m_capacity), kCtrlAlign);
       m_ctrl = nullptr;
@@ -5048,7 +5068,8 @@ public:
       requires std::default_initializable<AllocatorT>
     = default;
 
-    explicit SlotMap(AllocatorT alloc) : m_slots(alloc), m_dense(alloc), m_dense_to_slot(std::move(alloc))
+    // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+    AU_UNSAFE explicit SlotMap(AllocatorT alloc) : m_slots(alloc), m_dense(alloc), m_dense_to_slot(std::move(alloc))
     {
     }
 

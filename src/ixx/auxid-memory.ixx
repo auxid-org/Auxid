@@ -130,16 +130,20 @@ public:
     = default;
 
     // Implicit, so a Vec can be built straight from a handle: Vec<T, A> v(handle).
-    AU_IMPLICIT constexpr StdAllocatorAdapter(A alloc) noexcept : m_alloc(alloc)
+    // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+    AU_UNSAFE AU_IMPLICIT constexpr StdAllocatorAdapter(A alloc) noexcept : m_alloc(alloc)
     {
     }
 
+    // SAFETY: handles to one allocator may be copied, and free nothing themselves.
     template<typename U>
-    AU_IMPLICIT constexpr StdAllocatorAdapter(const StdAllocatorAdapter<U, A> &other) noexcept : m_alloc(other.inner())
+    AU_UNSAFE AU_IMPLICIT constexpr StdAllocatorAdapter(const StdAllocatorAdapter<U, A> &other) noexcept
+        : m_alloc(other.inner())
     {
     }
 
-    [[nodiscard]] constexpr auto select_on_container_copy_construction() const noexcept -> StdAllocatorAdapter
+    // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+    AU_UNSAFE [[nodiscard]] constexpr auto select_on_container_copy_construction() const noexcept -> StdAllocatorAdapter
     {
       return *this;
     }
@@ -1015,7 +1019,9 @@ public:
     Function(const Function &) = delete;
     auto operator=(const Function &) -> Function & = delete;
 
-    Function(Function &&other) noexcept : m_object(std::exchange(other.m_object, nullptr)), m_table(other.m_table)
+    // SAFETY: only one Function has the object afterwards.
+    AU_UNSAFE Function(Function &&other) noexcept
+        : m_object(std::exchange(other.m_object, nullptr)), m_table(other.m_table)
     {
     }
 
@@ -1025,7 +1031,9 @@ public:
       {
         // The old one goes last, because `other` may be inside it.
         Function old(std::move(*this));
-        m_object = std::exchange(other.m_object, nullptr);
+        // SAFETY: old has the old object now, and only this one gets the new one.
+        AU_UNSAFE void *object = std::exchange(other.m_object, nullptr);
+        m_object = object;
         m_table = other.m_table;
       }
       return *this;
@@ -1054,16 +1062,13 @@ private:
 
     template<typename F>
     AU_NEEDS_TRUSTED("object is a live F")
-    static auto call_object(void *object, Args &&...args) -> R
+    // SAFETY: the caller promises that this is a live F.
+    AU_UNSAFE static auto call_object(void *object, Args &&...args) -> R
     {
-      // SAFETY: the caller promises that this is a live F.
-      AU_UNSAFE
-      {
-        if constexpr (std::is_void_v<R>)
-          static_cast<void>((*static_cast<F *>(object))(static_cast<Args &&>(args)...));
-        else
-          return (*static_cast<F *>(object))(static_cast<Args &&>(args)...);
-      }
+      if constexpr (std::is_void_v<R>)
+        static_cast<void>((*static_cast<F *>(object))(static_cast<Args &&>(args)...));
+      else
+        return (*static_cast<F *>(object))(static_cast<Args &&>(args)...);
     }
 
     template<typename F>
@@ -1078,7 +1083,8 @@ private:
       }
     }
 
-    template<typename F> static constexpr Table TABLE{&call_object<F>, &drop_object<F>};
+    // SAFETY: only used together with an object of the same F.
+    template<typename F> AU_UNSAFE static constexpr Table TABLE{&call_object<F>, &drop_object<F>};
 
     // SAFETY: the object that the constructor made, or null after a move.
     AU_UNSAFE void *m_object;
@@ -1518,7 +1524,8 @@ private:
       }
     }
 
-    T *m_ptr = nullptr;
+    // SAFETY: shared by all copies of this IntrusiveArc, and the last one frees it.
+    AU_UNSAFE T *m_ptr = nullptr;
     AUXID_NO_UNIQUE_ADDRESS Allocator m_alloc{};
   };
 
