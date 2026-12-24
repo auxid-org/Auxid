@@ -30,9 +30,25 @@ namespace
       add_test("arena_basic_string", [this] { return arena_basic_string(); });
       add_test("arena_string_grows", [this] { return arena_string_grows(); });
       add_test("arena_string_copy_assign", [this] { return arena_string_copy_assign(); });
+      add_test("like_a_view", [this] { return like_a_view(); });
       add_test("append_itself", [this] { return append_itself(); });
       add_test("assign_part_of_itself", [this] { return assign_part_of_itself(); });
       add_test("find_needle_longer_than_haystack", [this] { return find_needle_longer_than_haystack(); });
+    }
+
+    auto like_a_view() -> bool
+    {
+      const String text(" a=1, b=22 ");
+      usize parts = 0;
+      for (const StringView part : text.split(","))
+        parts += part.trim().size();
+      return check_eq(parts, 7u, "split") && check_eq(text.trim(), StringView("a=1, b=22"), "trim") &&
+             check(String().trim().empty(), "trim nothing") &&
+             check(text.starts_with(" a") && !text.starts_with("a") && text.ends_with("2 "), "both ends") &&
+             check(text.contains('=') && text.contains("b=2") && !text.contains("c"), "contains") &&
+             check_eq(text.find_first_of("=,"), 2u, "first of") && check_eq(text.find_last_of("=,"), 7u, "last of") &&
+             check_eq(text.find_first_not_of(" "), 1u, "first not of") &&
+             check_eq(text.find_last_not_of(" "), 9u, "last not of");
     }
 
     auto append_itself() -> bool

@@ -270,7 +270,8 @@ namespace au
 
 export namespace au
 {
-  struct AU_SEND("reads characters that nobody changes") AU_SYNC("reads characters that nobody changes") StringView
+  struct AU_SEND("reads characters that nobody changes") AU_SYNC("reads characters that nobody changes")
+      AU_SORTABLE("compares bytes from the first to the last") StringView
   {
     static constexpr usize npos = static_cast<usize>(-1);
 
@@ -413,6 +414,14 @@ public:
         return false;
       // SAFETY: both views have m_len chars.
       AU_UNSAFE return internal::compare(m_ptr, other.m_ptr, m_len) == 0;
+    }
+
+    // By the values of the bytes, as unsigned numbers. A text comes before a longer one that starts with it.
+    constexpr auto operator<=>(StringView other) const -> std::strong_ordering
+    {
+      // SAFETY: both views have at least that many chars.
+      AU_UNSAFE const int order = internal::compare(m_ptr, other.m_ptr, m_len < other.m_len ? m_len : other.m_len);
+      return order != 0 ? order <=> 0 : m_len <=> other.m_len;
     }
 
     AU_IMPLICIT constexpr operator containers::Span<const char>() const
@@ -673,7 +682,8 @@ export namespace au
 export namespace au::containers
 {
   template<memory::AllocatorHandle A = memory::HeapAllocator>
-  struct AU_SEND("owns its characters", send) AU_SYNC("const functions only read", sync) BasicString
+  struct AU_SEND("owns its characters", send) AU_SYNC("const functions only read", sync)
+      AU_SORTABLE("compares bytes from the first to the last") BasicString
   {
     static constexpr usize npos = StringView::npos;
 
@@ -1264,6 +1274,46 @@ public:
       return StringView(*this).find(StringView(s), pos);
     }
 
+    [[nodiscard]] auto find_first_of(StringView set, usize pos = 0) const -> usize
+    {
+      return StringView(*this).find_first_of(set, pos);
+    }
+
+    [[nodiscard]] auto find_first_not_of(StringView set, usize pos = 0) const -> usize
+    {
+      return StringView(*this).find_first_not_of(set, pos);
+    }
+
+    [[nodiscard]] auto find_last_of(StringView set, usize pos = npos) const -> usize
+    {
+      return StringView(*this).find_last_of(set, pos);
+    }
+
+    [[nodiscard]] auto find_last_not_of(StringView set, usize pos = npos) const -> usize
+    {
+      return StringView(*this).find_last_not_of(set, pos);
+    }
+
+    [[nodiscard]] auto starts_with(StringView prefix) const -> bool
+    {
+      return StringView(*this).starts_with(prefix);
+    }
+
+    [[nodiscard]] auto ends_with(StringView suffix) const -> bool
+    {
+      return StringView(*this).ends_with(suffix);
+    }
+
+    [[nodiscard]] auto contains(char c) const -> bool
+    {
+      return StringView(*this).contains(c);
+    }
+
+    [[nodiscard]] auto contains(StringView v) const -> bool
+    {
+      return StringView(*this).contains(v);
+    }
+
     auto operator+=(StringView other) -> void
     {
       append(other);
@@ -1283,6 +1333,18 @@ public:
     [[nodiscard]] auto substr(usize pos, usize count = npos) const -> StringView
     {
       return StringView(*this).substr(pos, count);
+    }
+
+    // The part without leading and trailing chars from set (by default ASCII whitespace).
+    [[nodiscard]] auto trim(StringView set = " \t\n\v\f\r") const -> StringView
+    {
+      return StringView(*this).trim(set);
+    }
+
+    // The tokens between chars of delimiters, as views into this one, like StringView::split.
+    [[nodiscard]] auto split(StringView delimiters, SplitMode mode = SplitMode::SkipEmpty) const -> SplitView
+    {
+      return StringView(*this).split(delimiters, mode);
     }
 
     // Formatting uses the vendored {fmt}, in both libraries: fmt's format syntax, and a type of
@@ -1410,6 +1472,23 @@ export namespace au::containers
   template<class A> inline auto operator==(AU_NULL_TERMINATED const char *lhs, const BasicString<A> &rhs) -> bool
   {
     return StringView(lhs) == StringView(rhs);
+  }
+
+  template<class A1, class A2>
+  inline auto operator<=>(const BasicString<A1> &lhs, const BasicString<A2> &rhs) -> std::strong_ordering
+  {
+    return StringView(lhs) <=> StringView(rhs);
+  }
+
+  template<class A> inline auto operator<=>(const BasicString<A> &lhs, StringView rhs) -> std::strong_ordering
+  {
+    return StringView(lhs) <=> rhs;
+  }
+
+  template<class A>
+  inline auto operator<=>(const BasicString<A> &lhs, AU_NULL_TERMINATED const char *rhs) -> std::strong_ordering
+  {
+    return StringView(lhs) <=> StringView(rhs);
   }
 
   template<class A> inline auto operator+(const BasicString<A> &lhs, StringView rhs) -> BasicString<A>
@@ -1794,6 +1873,7 @@ private:
 export namespace au
 {
   template<typename T> using Option = containers::Option<T>;
+  using containers::nullopt;
   template<typename T> using Ref = containers::Ref<T>;
   template<typename T> using MutRef = containers::MutRef<T>;
 } // namespace au
@@ -2143,6 +2223,39 @@ export namespace au
   {
     T out{};
     if (__builtin_mul_overflow(a, b, &out))
+      return fail(Error::arithmetic());
+    return out;
+  }
+
+  // The number that a text says, such as "42" or "-7". Anything else in the text is an error, also a space or a '+',
+  // and so is a number that does not fit.
+  //
+  //   const u16 port = AU_TRY(parse_int<u16>(text));
+  template<CheckedInteger T> [[nodiscard]] auto parse_int(StringView text, u32 base = 10) -> Result<T>
+  {
+    AU_REQUIRES(base >= 2 && base <= 36);
+    const bool negative = std::is_signed_v<T> && text.starts_with("-");
+    const StringView digits = text.substr(negative ? 1 : 0);
+    if (digits.empty())
+      return fail(Error(ErrorDomain::Parse, 0, "not a number"));
+    T out{};
+    bool fits = true;
+    for (const char c : digits)
+    {
+      u32 digit = base;
+      if (c >= '0' && c <= '9')
+        digit = static_cast<u32>(c - '0');
+      else if (c >= 'a' && c <= 'z')
+        digit = static_cast<u32>(c - 'a') + 10;
+      else if (c >= 'A' && c <= 'Z')
+        digit = static_cast<u32>(c - 'A') + 10;
+      if (digit >= base)
+        return fail(Error(ErrorDomain::Parse, 0, "not a number"));
+      // Below 0 from the start, because there is one more number there.
+      fits = fits && !__builtin_mul_overflow(out, base, &out) &&
+             !(negative ? __builtin_sub_overflow(out, digit, &out) : __builtin_add_overflow(out, digit, &out));
+    }
+    if (!fits)
       return fail(Error::arithmetic());
     return out;
   }
@@ -3819,7 +3932,8 @@ public:
 
     [[nodiscard]] auto end() noexcept -> iterator
     {
-      return m_entries.end();
+      // SAFETY: the end of what begin() starts.
+      AU_UNSAFE return m_entries.end();
     }
 
     [[nodiscard]] auto begin() const noexcept -> const_iterator
@@ -3829,7 +3943,8 @@ public:
 
     [[nodiscard]] auto end() const noexcept -> const_iterator
     {
-      return m_entries.end();
+      // SAFETY: the end of what begin() starts.
+      AU_UNSAFE return m_entries.end();
     }
 
     [[nodiscard]] auto cbegin() const noexcept -> const_iterator
@@ -4429,7 +4544,8 @@ public:
 
     [[nodiscard]] auto end() noexcept -> iterator
     {
-      return m_table.end();
+      // SAFETY: the end of what begin() starts.
+      AU_UNSAFE return m_table.end();
     }
 
     [[nodiscard]] auto begin() const noexcept -> const_iterator
@@ -4439,7 +4555,8 @@ public:
 
     [[nodiscard]] auto end() const noexcept -> const_iterator
     {
-      return m_table.end();
+      // SAFETY: the end of what begin() starts.
+      AU_UNSAFE return m_table.end();
     }
 
     [[nodiscard]] auto cbegin() const noexcept -> const_iterator
@@ -4627,7 +4744,8 @@ public:
 
     [[nodiscard]] auto end() noexcept -> iterator
     {
-      return m_table.end();
+      // SAFETY: the end of what begin() starts.
+      AU_UNSAFE return m_table.end();
     }
 
     [[nodiscard]] auto begin() const noexcept -> const_iterator
@@ -4637,7 +4755,8 @@ public:
 
     [[nodiscard]] auto end() const noexcept -> const_iterator
     {
-      return m_table.end();
+      // SAFETY: the end of what begin() starts.
+      AU_UNSAFE return m_table.end();
     }
 
     [[nodiscard]] auto cbegin() const noexcept -> const_iterator
@@ -4895,7 +5014,8 @@ public:
 
     [[nodiscard]] auto end() noexcept -> iterator
     {
-      return m_dense.end();
+      // SAFETY: the end of what begin() starts.
+      AU_UNSAFE return m_dense.end();
     }
 
     [[nodiscard]] auto begin() const noexcept -> const_iterator
@@ -4905,7 +5025,8 @@ public:
 
     [[nodiscard]] auto end() const noexcept -> const_iterator
     {
-      return m_dense.end();
+      // SAFETY: the end of what begin() starts.
+      AU_UNSAFE return m_dense.end();
     }
 
     [[nodiscard]] auto cbegin() const noexcept -> const_iterator

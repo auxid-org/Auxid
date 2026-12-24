@@ -159,7 +159,7 @@ The buffer, the arena and its handles have lifetimes, so the validator refuses c
 | [`auxid.memory`](src/ixx/auxid-memory.ixx) | `HeapAllocator`, `ArenaAllocator`, `AllocatorRef`, `StdAllocatorAdapter`, `Box`, `DynBox`, `Arc`, `IntrusiveArc`, `Function`, `SendFunction`, `constant_time_equal`, `secure_zero` |
 | [`auxid.containers`](src/ixx/auxid-containers.ixx) | Strings, vectors, hash containers, `SlotMap`, `Option`, `Pair`, `Span`, `SpscQueue`, `Error`, `checked_add` and the like, `Guid`, `ascii` |
 | [`auxid.thread`](src/ixx/auxid-thread.ixx) | `Thread`, `JThread`, `LockGuard`, `Logger`, thread setup |
-| [`auxid.fs`](src/ixx/auxid-fs.ixx) | `std::filesystem` calls that return `Result` |
+| [`auxid.fs`](src/ixx/auxid-fs.ixx) | `std::filesystem` calls that return `Result`, and `read_file`, `write_file` and `append_file` |
 | [`auxid.time`](src/ixx/auxid-time.ixx) | `monotonic_ns`, `wall_unix_ms`, `sleep_ms` |
 | [`auxid.env`](src/ixx/auxid-env.ixx) | Environment variables, `arguments`, `executable_path`, standard directories |
 | [`auxid.io`](src/ixx/auxid-io.ixx) | Standard input and output: `print`, `print_error`, `flush`, `read_line`, `read_all` |

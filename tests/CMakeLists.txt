@@ -9,6 +9,7 @@ set(SRC_FILES
     "cpp/memory/secure.cpp"
     "cpp/os/time.cpp"
     "cpp/os/env.cpp"
+    "cpp/os/fs.cpp"
     "cpp/os/ipc.cpp"
     "cpp/os/proc.cpp"
     "cpp/os/dl.cpp"

@@ -7,6 +7,7 @@
 // This source code is licensed under the Apache License, Version 2.0, or the MIT License, at your option.
 // Copies of both licenses are in the LICENSE-APACHE and LICENSE-MIT files at the root of this project.
 
+#include <auxid/macros.hpp>
 #include <iterator>
 #include <ranges>
 
@@ -59,6 +60,7 @@ namespace
     auto declare_tests() -> void override
     {
       add_test("find_of_sets", [this] { return find_of_sets(); });
+      add_test("order", [this] { return order(); });
       add_test("trim", [this] { return trim(); });
       add_test("split_skip_empty", [this] { return split_skip_empty(); });
       add_test("split_keep_empty", [this] { return split_keep_empty(); });
@@ -79,6 +81,21 @@ namespace
              check_eq(StringView("xxxx").find_first_not_of("x"), StringView::npos, "all in set") &&
              check_eq(StringView("").find_last_of("x"), StringView::npos, "empty view") &&
              check_eq(StringView("abc").find_first_of("c", 10), StringView::npos, "pos past the end");
+    }
+
+    auto order() -> bool
+    {
+      // SAFETY: the array has two chars.
+      AU_UNSAFE const StringView with_null("a\0", 2);
+      const StringView sorted[] = {"", "A", "a", with_null, "ab", "b", "\x7f", "\x80", "\xff"};
+      for (usize i = 0; i < 9; ++i)
+        for (usize j = 0; j < 9; ++j)
+          if ((sorted[i] < sorted[j]) != (i < j) || (sorted[i] >= sorted[j]) != (i >= j) ||
+              (String(sorted[i]) < String(sorted[j])) != (i < j) || (String(sorted[i]) > sorted[j]) != (i > j) ||
+              (sorted[i] <= String(sorted[j])) != (i <= j))
+            return check(false, "by the bytes");
+      static_assert(StringView("a") < StringView("b"));
+      return check(String("a") < "b" && "b" > String("a"), "with a literal");
     }
 
     auto trim() -> bool

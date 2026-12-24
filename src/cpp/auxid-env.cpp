@@ -81,20 +81,6 @@ namespace au::env
     }
 
 #endif
-
-    [[nodiscard]] auto path_from_utf8(StringView sv) -> filesystem::Path
-    {
-#if AU_PLATFORM_WINDOWS
-      const Vec<wchar_t> wide = utf8_to_wide(sv);
-      return filesystem::Path(std::wstring_view(wide.data(), wide.size() - 1)); // without the terminator
-#else
-      // POSIX paths ARE bytes; plain chars pass through untranslated. (Also
-      // sidesteps a Homebrew LLVM 22.1.8 codegen crash in the char8_t
-      // conversion machinery observed on macOS CI.)
-      // SAFETY: the chars and the length of one view.
-      AU_UNSAFE return filesystem::Path(std::string_view(sv.data(), sv.size()));
-#endif
-    }
   } // namespace
 
 #if AU_PLATFORM_WINDOWS
@@ -342,7 +328,7 @@ namespace au::env
     if (status != 0)
       return fail("env::executable_path: _NSGetExecutablePath failed after sizing");
     // SAFETY: the call above wrote null-terminated text.
-    AU_UNSAFE return path_from_utf8(StringView(buffer.data(), compiler::strlen(buffer.data())));
+    AU_UNSAFE return filesystem::make_path(StringView(buffer.data(), compiler::strlen(buffer.data())));
 #  else
     Vec<char> buffer(1024);
     for (int attempt = 0; attempt < 8; attempt++)
@@ -353,7 +339,7 @@ namespace au::env
         return fail(Error::os_last().ctx("env::executable_path"));
       if (static_cast<usize>(written) < buffer.size())
         // SAFETY: readlink wrote that many bytes.
-        AU_UNSAFE return path_from_utf8(StringView(buffer.data(), static_cast<usize>(written)));
+        AU_UNSAFE return filesystem::make_path(StringView(buffer.data(), static_cast<usize>(written)));
       buffer.resize(buffer.size() * 2);
     }
     return fail("env::executable_path: path length is unreasonable");
@@ -520,6 +506,6 @@ namespace au::env
 #endif
 
     auto final_path = AU_TRY(std::move(resolved));
-    return path_from_utf8(final_path);
+    return filesystem::make_path(final_path);
   }
 } // namespace au::env

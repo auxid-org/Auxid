@@ -190,6 +190,7 @@ set(AUXID_IMPL_MODULES
     cpp/auxid-thread.cpp
     cpp/auxid-time.cpp
     cpp/auxid-env.cpp
+    cpp/auxid-fs.cpp
     cpp/auxid-io.cpp
     cpp/auxid-ipc.cpp
     cpp/auxid-proc.cpp

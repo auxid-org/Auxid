@@ -90,6 +90,41 @@ namespace au::filesystem::_internal
 
 export namespace au::filesystem
 {
+  // A path from UTF-8 text, such as a String.
+  AUXID_API [[nodiscard]] auto make_path(StringView text) -> Path;
+
+  // A larger file is an error, unless the caller asks for another limit.
+  inline constexpr usize K_DEFAULT_LIMIT = usize{1} << 30;
+
+  // Everything in a file, byte for byte. It need not be text.
+  AUXID_API [[nodiscard]] auto read_file(const Path &p, usize limit = K_DEFAULT_LIMIT) -> Result<String>;
+  AUXID_API [[nodiscard]] auto read_file(StringView path, usize limit = K_DEFAULT_LIMIT) -> Result<String>;
+
+  // Makes the file if there is none. What was in it before is gone, also if this fails.
+  AUXID_API auto write_file(const Path &p, StringView data) -> Result<void>;
+  AUXID_API auto write_file(StringView path, StringView data) -> Result<void>;
+
+  // Makes the file if there is none, and writes at its end.
+  AUXID_API auto append_file(const Path &p, StringView data) -> Result<void>;
+  AUXID_API auto append_file(StringView path, StringView data) -> Result<void>;
+
+  // A literal could be both of the above.
+  [[nodiscard]] inline auto read_file(AU_NULL_TERMINATED const char *path, usize limit = K_DEFAULT_LIMIT)
+      -> Result<String>
+  {
+    return read_file(StringView(path), limit);
+  }
+
+  inline auto write_file(AU_NULL_TERMINATED const char *path, StringView data) -> Result<void>
+  {
+    return write_file(StringView(path), data);
+  }
+
+  inline auto append_file(AU_NULL_TERMINATED const char *path, StringView data) -> Result<void>
+  {
+    return append_file(StringView(path), data);
+  }
+
   [[nodiscard]] inline auto absolute(const Path &p) -> Result<Path>
   {
     std::error_code ec;

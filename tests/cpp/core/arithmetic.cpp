@@ -41,6 +41,36 @@ namespace
       add_test("limits", [this] { return limits(); });
       add_test("casts", [this] { return casts(); });
       add_test("error", [this] { return error(); });
+      add_test("numbers_in_texts", [this] { return numbers_in_texts(); });
+    }
+
+    auto numbers_in_texts() -> bool
+    {
+      const auto wrong = [](const auto &r) -> bool {
+        return r.is_err() && r.unwrap_err().domain == ErrorDomain::Parse;
+      };
+      for (i32 i = -1000; i <= 1000; ++i)
+      {
+        const String text = String::format("{}", i);
+        const auto small = parse_int<i8>(text);
+        const auto byte = parse_int<u8>(text);
+        if (!is(parse_int<i32>(text), i) || (i >= -128 && i <= 127 ? !is(small, static_cast<i8>(i)) : !fails(small)))
+          return check(false, "every small number");
+        if (i < 0 ? !wrong(byte) : i <= 255 ? !is(byte, static_cast<u8>(i)) : !fails(byte))
+          return check(false, "every small number without a sign");
+      }
+      for (const StringView text :
+           {"", "-", "+1", " 1", "1 ", "1.5", "0x10", "--1", "1-", "a", "99999999999999999999x"})
+        if (!wrong(parse_int<i64>(text)))
+          return check(false, "not a number");
+      return check(is(parse_int<i64>("-9223372036854775808"), std::numeric_limits<i64>::min()), "the smallest") &&
+             check(is(parse_int<i64>("9223372036854775807"), std::numeric_limits<i64>::max()), "the largest") &&
+             check(fails(parse_int<i64>("9223372036854775808")) && fails(parse_int<i64>("-9223372036854775809")),
+                   "one too many") &&
+             check(is(parse_int<u64>("18446744073709551615"), std::numeric_limits<u64>::max()), "the largest u64") &&
+             check(fails(parse_int<u64>("18446744073709551616")), "too large for u64") &&
+             check(is(parse_int<u32>("fF", 16), 255u) && is(parse_int<u32>("101", 2), 5u), "other bases") &&
+             check(wrong(parse_int<u32>("12", 2)), "a digit that the base does not have");
     }
 
     template<typename T, typename U> auto pairs() -> bool

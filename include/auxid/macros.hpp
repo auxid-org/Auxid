@@ -140,7 +140,7 @@
 //
 // It can stand inside a larger expression, but which other parts of that expression have run when
 // it returns is not defined. Give a value that owns something a variable of its own first.
-// A Result<void> has no value: use AU_TRY_DISCARD.
+// With a Result<void> it only does the second part: AU_TRY(io::flush());
 #define AU_TRY_IMPL(expr, res_name)                                                                                    \
   __extension__({                                                                                                      \
     auto res_name = (expr);                                                                                            \
@@ -148,7 +148,7 @@
     {                                                                                                                  \
       return au::fail(std::move(res_name.unwrap_err()));                                                               \
     }                                                                                                                  \
-    std::move(res_name.unwrap());                                                                                      \
+    std::move(res_name).unwrap();                                                                                      \
   })
 
 #define AU_TRY(expr) AU_TRY_IMPL(expr, AU_UNIQUE_NAME(_au_try_res_))
@@ -156,7 +156,7 @@
 // The older spelling of `auto name = AU_TRY(expr)`.
 #define AU_TRY_VAR(name, expr) auto name = AU_TRY(expr)
 
-// Like AU_TRY, for a Result<void>, or a value that nobody needs. Also an expression, so that an `else` can follow.
+// Like AU_TRY, for a value that nobody needs. Also an expression, so that an `else` can follow.
 #define AU_TRY_DISCARD_IMPL(expr, res_name)                                                                            \
   __extension__({                                                                                                      \
     auto res_name = (expr);                                                                                            \

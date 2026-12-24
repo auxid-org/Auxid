@@ -19,6 +19,8 @@
 //   class AU_SEND("reason") T              T may go to another thread, though trusted code or a pointer in it hides that.
 //   class AU_SYNC("reason") T              Several threads may use one const T at the same time.
 //   class AU_SYNC("reason", send) T        Its type arguments only need to be send. Or sync, or any. The default is both.
+//   class AU_SORTABLE("reason") T          Its == and < agree and never contradict themselves, and a copy or move has the
+//                                          same value. So std::sort may be used with it.
 //   AU_NEEDS_SEND F f                      A parameter that goes to another thread. On a function: its object does.
 //   AU_NEEDS_SYNC const T &x               A parameter that several threads use at the same time.
 //   AU_CALLED_LATER F f                    A function that is called later, by code that only sees the types it works with.
@@ -66,6 +68,7 @@ namespace au::validator
 #  define AU_TRUSTED(reason) [[clang::suppress("au::trusted", reason)]]
 #  define AU_SEND(reason, ...) [[clang::annotate("au::send", reason, #__VA_ARGS__)]]
 #  define AU_SYNC(reason, ...) [[clang::annotate("au::sync", reason, #__VA_ARGS__)]]
+#  define AU_SORTABLE(reason) [[clang::annotate("au::sortable", reason)]]
 #  define AU_NEEDS_SEND [[clang::annotate("au::needs_send")]]
 #  define AU_NEEDS_SYNC [[clang::annotate("au::needs_sync")]]
 #  define AU_CALLED_LATER [[clang::annotate("au::called_later")]]
@@ -92,6 +95,7 @@ namespace au::validator
 #  define AU_TRUSTED(reason)
 #  define AU_SEND(...)
 #  define AU_SYNC(...)
+#  define AU_SORTABLE(...)
 #  define AU_NEEDS_SEND
 #  define AU_NEEDS_SYNC
 #  define AU_CALLED_LATER
