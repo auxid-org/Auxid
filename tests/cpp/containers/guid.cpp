@@ -138,11 +138,11 @@ namespace
     auto hash_map_key() -> bool
     {
       HashMap<Guid, i32> map;
-      map.insert(LOADED_IMAGE, 1);
-      map.insert(Guid{}, 2);
+      map.insert_or_assign(LOADED_IMAGE, 1);
+      map.insert_or_assign(Guid{}, 2);
       for (i32 i = 0; i < 100; ++i)
       {
-        map.insert(Guid::generate(), i);
+        map.insert_or_assign(Guid::generate(), i);
       }
       const i32 *found = map.find(LOADED_IMAGE);
       return check_eq(map.size(), usize{102}, "102 distinct keys") && check(found && *found == 1, "lookup by Guid");

@@ -528,7 +528,7 @@ namespace
 
       ArenaHashMap map(ref);
       for (i32 i = 0; i < 300; ++i)
-        map.insert(i, i * 10);
+        map.insert_or_assign(i, i * 10);
       if (!check(arena.used() > 0u, "map allocates from the arena"))
         return false;
       if (!check(map.get_allocator() == ref, "map holds the handle"))

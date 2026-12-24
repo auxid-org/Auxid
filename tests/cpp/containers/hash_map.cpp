@@ -39,7 +39,7 @@ namespace
     auto get_lends_the_value() -> bool
     {
       HashMap<i32, String> map;
-      map.insert(1, String("one"));
+      map.insert_or_assign(1, String("one"));
       if (auto name = map.get_mut(1))
         name->get() = String("changed");
       const auto name = map.get(1);
@@ -61,6 +61,11 @@ namespace
       if (!check_eq(*map.find(1), "One", "*map.find(1) == \"One\""))
         return false;
 
+      if (!check_not(map.insert_or_assign(1, "Uno"), "insert_or_assign says that the key was there") ||
+          !check_eq(map.get(1)->get(), "Uno", "and replaces the value") ||
+          !check(map.insert_or_assign(3, "Three") && map.erase(3), "and adds a new one") ||
+          !check_not(map.insert_or_assign(1, "One"), "and back"))
+        return false;
       if (!check_not(map.insert(1, "Duplicate"), "duplicate insert returns false"))
         return false;
       return check_eq(map.size(), 2u, "map.size() == 2");
@@ -69,8 +74,8 @@ namespace
     auto erase_() -> bool
     {
       HashMap<i32, i32> map;
-      map.insert(10, 100);
-      map.insert(20, 200);
+      map.insert_or_assign(10, 100);
+      map.insert_or_assign(20, 200);
 
       if (!check(map.erase(10), "erase(10)"))
         return false;
@@ -96,9 +101,9 @@ namespace
     auto transparent_lookup() -> bool
     {
       HashMap<String, i32> map;
-      map.insert(String("alpha"), 1);
-      map.insert(String("beta"), 2);
-      map.insert(String("gamma"), 3);
+      map.insert_or_assign(String("alpha"), 1);
+      map.insert_or_assign(String("beta"), 2);
+      map.insert_or_assign(String("gamma"), 3);
 
       if (!check(map.contains(StringView("alpha")), "contains(StringView)"))
         return false;
@@ -189,7 +194,7 @@ namespace
       HashMap<i32, i32> map(64, 0xA55A55A55A55A55AULL);
       for (i32 i = 0; i < 4096; ++i)
       {
-        map.insert(i, i);
+        map.insert_or_assign(i, i);
         if (i >= 64)
         {
           if (!check(map.erase(i - 64), "erase(i - 64) succeeds"))
@@ -218,7 +223,7 @@ namespace
     {
       HashMap<i32, i32> map;
       for (i32 i = 0; i < 1024; ++i)
-        map.insert(i, i * 3);
+        map.insert_or_assign(i, i * 3);
       for (i32 i = 0; i < 1024; i += 2)
         (void) map.erase(i);
       if (!check_eq(map.size(), static_cast<usize>(512), "size after half-erase"))
@@ -246,7 +251,7 @@ namespace
       constexpr i32 kN = 16384;
       HashMap<i32, i32> map;
       for (i32 i = 0; i < kN; ++i)
-        map.insert(i, i ^ 0x55AA);
+        map.insert_or_assign(i, i ^ 0x55AA);
       if (!check_eq(map.size(), static_cast<usize>(kN), "all keys inserted"))
         return false;
       for (i32 i = 0; i < kN; ++i)

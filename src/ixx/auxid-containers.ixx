@@ -3866,6 +3866,18 @@ public:
       return true;
     }
 
+    // Only for a map, where an entry has a key and a value.
+    auto insert_or_assign(Entry &&entry) -> bool
+    {
+      if (Entry *old = find_entry(m_key_of(entry)))
+      {
+        old->second = std::move(entry.second);
+        return false;
+      }
+      insert_unique(std::move(entry));
+      return true;
+    }
+
     auto try_insert(const Entry &entry) -> bool
     {
       Entry copy = entry;
@@ -4431,12 +4443,22 @@ public:
       return m_table.find_or_emplace(key, [&key]() { return value_type{key, V{}}; }).second;
     }
 
-    auto insert(const K &key, const V &val) -> bool
+    // Adds an entry, and returns true. If the key is there already, nothing changes, and the result is false.
+    [[nodiscard("a key that is there keeps its value. insert_or_assign() replaces it")]] auto insert(const K &key,
+                                                                                                     const V &val)
+        -> bool
     {
       return m_table.try_insert(value_type{key, val});
     }
 
-    auto insert(const K &key, V &&val) -> bool
+    // Adds an entry, or gives the one with this key a new value. True if the entry is new.
+    auto insert_or_assign(const K &key, V val) -> bool
+    {
+      return m_table.insert_or_assign(value_type{key, std::move(val)});
+    }
+
+    [[nodiscard("a key that is there keeps its value. insert_or_assign() replaces it")]] auto insert(const K &key,
+                                                                                                     V &&val) -> bool
     {
       return m_table.try_insert(value_type{key, std::move(val)});
     }

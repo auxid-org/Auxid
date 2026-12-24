@@ -31,7 +31,7 @@ namespace
     }
     else
     {
-      map.insert(key, val);
+      map.insert_or_assign(key, val);
     }
   }
 
@@ -112,7 +112,7 @@ namespace
       }
       for (usize i = 0; i < n; ++i)
       {
-        map.insert(keys[i], static_cast<i32>(i));
+        map.insert_or_assign(keys[i], static_cast<i32>(i));
       }
       benchmark::DoNotOptimize(map);
       benchmark::ClobberMemory();
@@ -210,7 +210,7 @@ namespace
     map.reserve(n);
     for (usize i = 0; i < n; ++i)
     {
-      map.insert(keys[i], static_cast<i32>(i));
+      map.insert_or_assign(keys[i], static_cast<i32>(i));
     }
 
     run_batched_lookup(state, map, keys, miss_keys, plan, [](const HashMap<i32, i32> &m, const i32 &k) -> i64 {
@@ -274,7 +274,7 @@ public:
       map.reserve(n);
       for (usize i = 0; i < n; ++i)
       {
-        map.insert(keys[i], static_cast<i32>(i));
+        map.insert_or_assign(keys[i], static_cast<i32>(i));
       }
 
       const auto start = std::chrono::steady_clock::now();
@@ -388,7 +388,7 @@ public:
       map.reserve(n / 2);
       for (usize i = 0; i < n; ++i)
       {
-        map.insert(keys[i], static_cast<i32>(i));
+        map.insert_or_assign(keys[i], static_cast<i32>(i));
         if ((i & 0x3u) == 0x3u && i >= 4)
         {
           const bool ok = map.erase(keys[i - 4]);
@@ -466,7 +466,7 @@ public:
     map.reserve(n);
     for (usize i = 0; i < n; ++i)
     {
-      map.insert(keys[i], static_cast<i32>(i));
+      map.insert_or_assign(keys[i], static_cast<i32>(i));
     }
 
     for (auto _ : state)
@@ -524,7 +524,7 @@ public:
     map.reserve(n);
     for (usize i = 0; i < n; ++i)
     {
-      map.insert(keys[i], static_cast<i32>(i));
+      map.insert_or_assign(keys[i], static_cast<i32>(i));
     }
 
     run_batched_lookup(state, map, keys, miss_keys, plan, [](const HashMap<u64, i32> &m, const u64 &k) -> i64 {
@@ -598,7 +598,7 @@ public:
       }
       for (usize i = 0; i < n; ++i)
       {
-        map.insert(keys[i], static_cast<i32>(i));
+        map.insert_or_assign(keys[i], static_cast<i32>(i));
       }
       benchmark::DoNotOptimize(map);
       benchmark::ClobberMemory();
@@ -696,7 +696,7 @@ public:
     map.reserve(n);
     for (usize i = 0; i < n; ++i)
     {
-      map.insert(keys[i], static_cast<i32>(i));
+      map.insert_or_assign(keys[i], static_cast<i32>(i));
     }
 
     run_batched_lookup(state, map, keys, miss_keys, plan, [](const HashMap<String, i32> &m, const String &k) -> i64 {

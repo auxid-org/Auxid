@@ -50,7 +50,7 @@ namespace
 
         HashMap<i32, i32> map;
         for (i32 i = 0; i < 256; i++)
-          map.insert(i, i * 2);
+          map.insert_or_assign(i, i * 2);
 
         const i32 *probe = map.find(128);
         allocated_ok = local.size() > String::SSO_CAPACITY && probe != nullptr && *probe == 256;
