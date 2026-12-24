@@ -152,7 +152,7 @@ export namespace au
   struct StringView;
   class SplitView;
 
-  // What StringView's split(), split_any(), words() and lines() look for.
+  // What StringView's split(), split_at_any_of(), split_whitespace() and lines() look for.
   enum class SplitAt : u8
   {
     Text,
@@ -517,11 +517,11 @@ public:
     //   for (const StringView field : line.split(",")) ...
     [[nodiscard]] constexpr auto split(StringView separator) const -> SplitView;
 
-    // As split(), but each of these characters is a separator: "a=1;b".split_any("=;") gives "a", "1", "b".
-    [[nodiscard]] constexpr auto split_any(StringView separators) const -> SplitView;
+    // As split(), but each of these characters is a separator: "a=1;b".split_at_any_of("=;") gives "a", "1", "b".
+    [[nodiscard]] constexpr auto split_at_any_of(StringView separators) const -> SplitView;
 
     // The parts between spaces, tabs and line breaks. None of them is empty: "  a  b " gives "a", "b".
-    [[nodiscard]] constexpr auto words() const -> SplitView;
+    [[nodiscard]] constexpr auto split_whitespace() const -> SplitView;
 
     // The lines, without their line breaks, which are "\n" or "\r\n". Empty lines are there too, but nothing comes
     // after the last line break: "a\n\nb\n" gives "a", "", "b".
@@ -539,8 +539,8 @@ template<> inline constexpr bool std::ranges::enable_borrowed_range<au::StringVi
 export namespace au
 {
 
-  // The result of StringView's split(), split_any(), words() and lines(): a forward range of StringView, ending at
-  // std::default_sentinel.
+  // The result of StringView's split(), split_at_any_of(), split_whitespace() and lines(): a forward range of
+  // StringView, ending at std::default_sentinel.
   class AU_SEND("reads characters that nobody changes") AU_SYNC("reads characters that nobody changes") SplitView
   {
 public:
@@ -646,12 +646,12 @@ private:
     return SplitView(*this, separator, SplitAt::Text);
   }
 
-  constexpr auto StringView::split_any(StringView separators) const -> SplitView
+  constexpr auto StringView::split_at_any_of(StringView separators) const -> SplitView
   {
     return SplitView(*this, separators, SplitAt::AnyChar);
   }
 
-  constexpr auto StringView::words() const -> SplitView
+  constexpr auto StringView::split_whitespace() const -> SplitView
   {
     return SplitView(*this, " \t\n\v\f\r", SplitAt::Space);
   }
@@ -1372,14 +1372,14 @@ public:
       return StringView(*this).split(separator);
     }
 
-    [[nodiscard]] auto split_any(StringView separators) const -> SplitView
+    [[nodiscard]] auto split_at_any_of(StringView separators) const -> SplitView
     {
-      return StringView(*this).split_any(separators);
+      return StringView(*this).split_at_any_of(separators);
     }
 
-    [[nodiscard]] auto words() const -> SplitView
+    [[nodiscard]] auto split_whitespace() const -> SplitView
     {
-      return StringView(*this).words();
+      return StringView(*this).split_whitespace();
     }
 
     [[nodiscard]] auto lines() const -> SplitView
@@ -4476,8 +4476,8 @@ public:
       return m_table.try_reserve(new_cap);
     }
 
-    // Like insert(), and an error if there is not enough memory. The contents are unchanged then.
-    [[nodiscard]] auto try_insert(K key, V val) -> Result<bool>
+    // Like insert_if_absent(), and an error if there is not enough memory. The contents are unchanged then.
+    [[nodiscard]] auto try_insert_if_absent(K key, V val) -> Result<bool>
       requires memory::FallibleAllocator<AllocatorT>
     {
       return m_table.try_insert_entry(value_type{std::move(key), std::move(val)});
@@ -4493,24 +4493,25 @@ public:
       return m_table.find_or_emplace(key, [&key]() { return value_type{key, V{}}; }).second;
     }
 
-    // Adds an entry, and returns true. If the key is there already, nothing changes, and the result is false.
-    [[nodiscard("a key that is there keeps its value. insert_or_assign() replaces it")]] auto insert(const K &key,
-                                                                                                     const V &val)
-        -> bool
-    {
-      return m_table.try_insert(value_type{key, val});
-    }
-
     // Adds an entry, or gives the one with this key a new value. True if the entry is new.
     auto insert_or_assign(const K &key, V val) -> bool
     {
       return m_table.insert_or_assign(value_type{key, std::move(val)});
     }
 
-    [[nodiscard("a key that is there keeps its value. insert_or_assign() replaces it")]] auto insert(const K &key,
-                                                                                                     V &&val) -> bool
+    // Adds an entry, and returns true. If the key is there already, it keeps its value, and the result is false.
+    auto insert_if_absent(const K &key, V val) -> bool
     {
       return m_table.try_insert(value_type{key, std::move(val)});
+    }
+
+    // Other languages disagree about what it does with a key that is there.
+    template<typename... Args> auto insert(Args &&...) -> bool
+    {
+      static_assert(sizeof...(Args) == 0 && sizeof...(Args) == 1,
+                    "HashMap has no insert(). insert_or_assign() replaces the value of a key that is there, and "
+                    "insert_if_absent() keeps it");
+      return false;
     }
 
     [[nodiscard]] auto find(const K &key) -> V *

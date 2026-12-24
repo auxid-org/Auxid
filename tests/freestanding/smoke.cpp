@@ -88,7 +88,7 @@ namespace
   {
     usize fields = 0;
     bool found_root = false;
-    for (const StringView field : StringView("  console=ttyS0  ROOT=/dev/sda1 quiet ").words())
+    for (const StringView field : StringView("  console=ttyS0  ROOT=/dev/sda1 quiet ").split_whitespace())
     {
       ++fields;
       const usize eq = field.find('=');
@@ -183,7 +183,7 @@ namespace
   {
     HashMap<u32, String> names;
     for (u32 i = 0; i < 300; ++i)
-      check(names.insert(i, String("value")));
+      check(names.insert_if_absent(i, String("value")));
     check(names.size() == 300);
     check(names.contains(42));
     check(names.erase(42));

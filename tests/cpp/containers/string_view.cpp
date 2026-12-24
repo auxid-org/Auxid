@@ -27,7 +27,7 @@ namespace
   static_assert(StringView("a=b;c").find_first_of(";=") == 1 && StringView("  x").find_first_not_of(" ") == 2);
   static_assert(StringView("  padded \t\n").trim() == StringView("padded"));
   static_assert(StringView("a,b").contains(',') && !StringView("a,b").contains("ba"));
-  static_assert(std::ranges::distance(StringView("a b  c").words()) == 3);
+  static_assert(std::ranges::distance(StringView("a b  c").split_whitespace()) == 3);
   static_assert(std::input_iterator<SplitView::Iterator>);
 
   // The tokens of a split, collected.
@@ -124,16 +124,20 @@ namespace
 
     auto split_at_any() -> bool
     {
-      return check(same(tokens(StringView("a=1;;b").split_any("=;")), {"a", "1", "", "b"}), "several separators") &&
-             check(same(tokens(StringView("").split_any("=;")), {""}), "empty text") &&
-             check(same(tokens(StringView("ab").split_any("")), {"ab"}), "no separators");
+      return check(same(tokens(StringView("a=1;;b").split_at_any_of("=;")), {"a", "1", "", "b"}),
+                   "several separators") &&
+             check(same(tokens(StringView("").split_at_any_of("=;")), {""}), "empty text") &&
+             check(same(tokens(StringView("ab").split_at_any_of("")), {"ab"}), "no separators");
     }
 
     auto words() -> bool
     {
-      return check(same(tokens(StringView("  one two\t\r\nthree ").words()), {"one", "two", "three"}), "words") &&
-             check(same(tokens(StringView("solo").words()), {"solo"}), "one word") &&
-             check(tokens(StringView("").words()).empty() && tokens(StringView(" \t \n").words()).empty(), "no word");
+      return check(same(tokens(StringView("  one two\t\r\nthree ").split_whitespace()), {"one", "two", "three"}),
+                   "words") &&
+             check(same(tokens(StringView("solo").split_whitespace()), {"solo"}), "one word") &&
+             check(tokens(StringView("").split_whitespace()).empty() &&
+                       tokens(StringView(" \t \n").split_whitespace()).empty(),
+                   "no word");
     }
 
     auto lines() -> bool

@@ -251,14 +251,14 @@ namespace
       return with_every_limit(16, [this](const Limited &memory, bool &everything) {
         Map m{Handle(memory)};
         i32 added = 0;
-        while (added < 120 && m.try_insert(added, added * 3).is_ok())
+        while (added < 120 && m.try_insert_if_absent(added, added * 3).is_ok())
           ++added;
         everything = added == 120;
-        if (!everything && !is_memory(m.try_insert(added, 0)))
+        if (!everything && !is_memory(m.try_insert_if_absent(added, 0)))
           return false;
         if (added > 0)
         {
-          const Result<bool> again = m.try_insert(0, 99);
+          const Result<bool> again = m.try_insert_if_absent(0, 99);
           if (!check(again.is_ok() && !again.unwrap(), "a key that is there needs no memory"))
             return false;
         }
@@ -310,10 +310,10 @@ namespace
       for (i32 round = 0; round < 50; ++round)
       {
         m.erase(13);
-        if (!check(m.try_insert(13, 39).is_ok(), "there is still room for 14"))
+        if (!check(m.try_insert_if_absent(13, 39).is_ok(), "there is still room for 14"))
           return false;
       }
-      return map_is_right(m, 14) && is_memory(m.try_insert(14, 0)) && map_is_right(m, 14);
+      return map_is_right(m, 14) && is_memory(m.try_insert_if_absent(14, 0)) && map_is_right(m, 14);
     }
 
     auto hash_set() -> bool

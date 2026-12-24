@@ -993,7 +993,7 @@ export namespace au
   // after a move. What it calls returns exactly R, or anything if R is void.
   //
   //   HashMap<String, Function<auto(StringView)->bool>> commands;
-  //   commands.insert(String("quit"), [](StringView) -> bool { return false; });
+  //   commands.insert_or_assign(String("quit"), [](StringView) -> bool { return false; });
   //
   // Captures cannot borrow from a variable that ends, because the type does not say so. Take a template parameter
   // instead where a function is only called and not kept.

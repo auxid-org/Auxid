@@ -51,9 +51,9 @@ namespace
     auto insert_and_find() -> bool
     {
       HashMap<i32, String> map;
-      if (!check(map.insert(1, "One"), "insert(1, \"One\")"))
+      if (!check(map.insert_if_absent(1, "One"), "insert(1, \"One\")"))
         return false;
-      if (!check(map.insert(2, "Two"), "insert(2, \"Two\")"))
+      if (!check(map.insert_if_absent(2, "Two"), "insert(2, \"Two\")"))
         return false;
 
       if (!check(map.contains(1), "map.contains(1)"))
@@ -66,7 +66,7 @@ namespace
           !check(map.insert_or_assign(3, "Three") && map.erase(3), "and adds a new one") ||
           !check_not(map.insert_or_assign(1, "One"), "and back"))
         return false;
-      if (!check_not(map.insert(1, "Duplicate"), "duplicate insert returns false"))
+      if (!check_not(map.insert_if_absent(1, "Duplicate"), "duplicate insert returns false"))
         return false;
       return check_eq(map.size(), 2u, "map.size() == 2");
     }
@@ -172,7 +172,7 @@ namespace
       for (i32 i = 0; i < kN; ++i)
       {
         const u64 key = static_cast<u64>(i) * 0x9E3779B97F4A7C15ULL;
-        if (!check(map.insert(key, i), "insert distinct key"))
+        if (!check(map.insert_if_absent(key, i), "insert distinct key"))
           return false;
       }
       if (!check_eq(map.size(), static_cast<usize>(kN), "all kN keys present"))
