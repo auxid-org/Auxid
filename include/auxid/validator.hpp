@@ -10,14 +10,15 @@
 // An ordinary compiler sees nothing here: every macro expands to nothing, or to a statement that
 // does nothing. The validator defines __auxid_validator__ and reads the attributes and calls below.
 //
+// clang-format off
 //   AU_PROFILE(strict);                    The rule profile of this file: strict, standard, legacy or trusted.
 //   AU_PROFILE(trusted, "reason");         Trusted files say why.
 //   class AU_LIFETIME(a) T                 T holds borrows with lifetime a.
-//   StringView AU_IN(a) x                  x borrows with lifetime a. AU_IN(self): from the object. AU_IN(static):
-//   forever. AU_TRUSTED("reason") { ... }           A block, or a function, that the borrow checker does not check.
-//   class AU_SEND("reason") T              T may go to another thread, though trusted code or a pointer in it hides
-//   that. class AU_SYNC("reason") T              Several threads may use one const T at the same time. class
-//   AU_SYNC("reason", send) T        Its type arguments only need to be send. Or sync, or any. The default is both.
+//   StringView AU_IN(a) x                  x borrows with lifetime a. AU_IN(self): from the object. AU_IN(static): forever.
+//   AU_TRUSTED("reason") { ... }           A block, or a function, that the borrow checker does not check.
+//   class AU_SEND("reason") T              T may go to another thread, though trusted code or a pointer in it hides that.
+//   class AU_SYNC("reason") T              Several threads may use one const T at the same time.
+//   class AU_SYNC("reason", send) T        Its type arguments only need to be send. Or sync, or any. The default is both.
 //   AU_NEEDS_SEND F f                      A parameter that goes to another thread. On a function: its object does.
 //   AU_NEEDS_SYNC const T &x               A parameter that several threads use at the same time.
 //   AU_NEEDS_TRUSTED("i < size()") f(i)    Only trusted code may call f, because nothing checks what it needs.
@@ -25,9 +26,10 @@
 //                                          On a function: its result is.
 //   AU_REQUIRES(condition);                What the function needs. Checked on entry under RIGID_RUNTIME_VALIDATION.
 //   AU_ENSURES(result, condition);         What the function promises about its result. Checked by check --sanitize.
-//   AU_INVARIANT(condition);               In a class: what is true of each object between calls. Checked by check
-//   --sanitize. AU_ASSERT(condition);                  What is true here. Checked under RIGID_RUNTIME_VALIDATION too.
+//   AU_INVARIANT(condition);               In a class: what is true of each object between calls. Checked by check --sanitize.
+//   AU_ASSERT(condition);                  What is true here. Checked under RIGID_RUNTIME_VALIDATION too.
 //   AU_PROVEN;                             The promise must be proven in Lean.
+// clang-format on
 
 #pragma once
 
