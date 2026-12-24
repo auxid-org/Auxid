@@ -67,6 +67,13 @@ protected:
         { v.free(ptr, size, align) } -> std::same_as<void>;
       };
 
+  // An allocator that can say that it has no memory left, instead of ending the program. The try_ functions of the
+  // containers need one.
+  template<typename T>
+  concept FallibleAllocator = AllocatorType<T> && requires(T v, usize size, usize align) {
+    { v.try_alloc(size, align) } -> std::same_as<void *>;
+  };
+
   // An allocator that containers may hold by value and copy freely: every copy
   // must allocate from the same place. Stateless allocators (HeapAllocator)
   // qualify directly; stateful ones such as ArenaAllocator are non-copyable and
@@ -232,12 +239,21 @@ export namespace au::memory
       return alloc(size, natural_align);
     }
 
+    // Like realloc, but returns null if there is no memory. The old block is unchanged then.
+    AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
+
+    [[nodiscard]] static inline auto try_realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
+    {
+      // SAFETY: ptr came from this allocator, or is null.
+      AU_UNSAFE return ::auxid_heap_realloc(ptr, old_size, new_size, align < natural_align ? natural_align : align);
+    }
+
     AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
 
     [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
     {
-      // SAFETY: ptr came from this allocator, or is null.
-      AU_UNSAFE void *p = ::auxid_heap_realloc(ptr, old_size, new_size, align < natural_align ? natural_align : align);
+      // SAFETY: the caller keeps the promise above.
+      AU_UNSAFE void *p = try_realloc(ptr, old_size, new_size, align);
       if (!p)
         panic_at("HeapAllocator::realloc: out of memory", __FILE__, __LINE__);
       // SAFETY: the resized block, which belongs to the caller.
@@ -311,26 +327,36 @@ public:
       return sys_aligned_alloc(size, align);
     }
 
+    // Like realloc, but returns null if there is no memory. The old block is unchanged then.
     AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
 
-    [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
+    [[nodiscard]] static inline auto try_realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
     {
       if (align <= SYSTEM_MALLOC_NATURAL_ALIGN)
       {
         // SAFETY: ptr came from std::malloc, because the alignment is not extended, or is null.
-        AU_UNSAFE void *p = std::realloc(ptr, new_size);
-        if (!p)
-          panic_at("HeapAllocator::realloc: out of memory", __FILE__, __LINE__);
-        return p;
+        AU_UNSAFE return std::realloc(ptr, new_size);
       }
-      void *fresh = alloc(new_size, align);
-      if (ptr)
+      void *fresh = try_alloc(new_size, align);
+      if (fresh && ptr)
       {
         // SAFETY: both blocks hold at least that many bytes, and fresh is a new block.
         AU_UNSAFE compiler::memcpy(fresh, ptr, old_size < new_size ? old_size : new_size);
         sys_aligned_free(ptr);
       }
       return fresh;
+    }
+
+    AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
+
+    [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
+    {
+      // SAFETY: the caller keeps the promise above.
+      AU_UNSAFE void *p = try_realloc(ptr, old_size, new_size, align);
+      if (!p)
+        panic_at("HeapAllocator::realloc: out of memory", __FILE__, __LINE__);
+      // SAFETY: the resized block, which belongs to the caller.
+      AU_UNSAFE return p;
     }
 
     AU_NEEDS_TRUSTED("ptr is null, or a block from this allocator that nobody uses again")
@@ -373,12 +399,21 @@ public:
       AU_UNSAFE return (align <= RPMALLOC_NATURAL_ALIGN) ? ::rpmalloc(size) : ::rpaligned_alloc(align, size);
     }
 
+    // Like realloc, but returns null if there is no memory. The old block is unchanged then.
+    AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
+
+    [[nodiscard]] static inline auto try_realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
+    {
+      // SAFETY: ptr came from this allocator, or is null.
+      AU_UNSAFE return ::rpaligned_realloc(ptr, align, new_size, old_size, 0);
+    }
+
     AU_NEEDS_TRUSTED("ptr is null, or a block of old_size bytes from this allocator")
 
     [[nodiscard]] static inline auto realloc(void *ptr, usize old_size, usize new_size, usize align) -> void *
     {
-      // SAFETY: ptr came from this allocator, or is null.
-      AU_UNSAFE void *p = ::rpaligned_realloc(ptr, align, new_size, old_size, 0);
+      // SAFETY: the caller keeps the promise above.
+      AU_UNSAFE void *p = try_realloc(ptr, old_size, new_size, align);
       if (!p)
         panic_at("HeapAllocator::realloc: out of memory", __FILE__, __LINE__);
       // SAFETY: the resized block, which belongs to the caller.

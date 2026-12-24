@@ -664,6 +664,11 @@ namespace au::detail
 #endif
 } // namespace au::detail
 
+export namespace au
+{
+  class Error;
+}
+
 export namespace au::containers
 {
   template<memory::AllocatorHandle A = memory::HeapAllocator>
@@ -754,6 +759,12 @@ private:
     {
       // SAFETY: writing the flag makes the long layout the live one; the callers also set its other members.
       AU_UNSAFE m_storage.l.cap_flagged = (cap << 1) | 1;
+    }
+
+    [[nodiscard]] static auto view_of(const char &AU_IN(a) c) -> StringView AU_IN(a)
+    {
+      // SAFETY: one char.
+      AU_UNSAFE return StringView(&c, 1);
     }
 
     // Reserves, and returns `from` moved along with the buffer if it points into this string.
@@ -969,6 +980,19 @@ public:
         }
       }
     }
+
+    // The functions that start with try_ return ErrorDomain::Memory if there is not enough memory, and the string is
+    // unchanged then.
+
+    // Makes room for new_cap chars in total. Until there are that many, appending needs no memory.
+    [[nodiscard]] auto try_reserve(usize new_cap) -> ResultT<void, Error>
+      requires memory::FallibleAllocator<A>;
+
+    [[nodiscard]] auto try_append(StringView text) -> ResultT<void, Error>
+      requires memory::FallibleAllocator<A>;
+
+    [[nodiscard]] auto try_push_back(char c) -> ResultT<void, Error>
+      requires memory::FallibleAllocator<A>;
 
     auto assign(StringView sv) -> void
     {
@@ -1924,7 +1948,8 @@ export namespace au
     Fs,      // filesystem ops; code is the platform error value
     Net,     // reserved for IANet interop
     Parse,
-    App, // product-defined codes
+    App,    // product-defined codes
+    Memory, // there is not enough memory
   };
 
   class AUXID_API AU_SEND("owns its text") AU_SYNC("const functions only read") Error
@@ -1974,6 +1999,12 @@ public:
       return Error(ErrorDomain::App, err_code, String(msg));
     }
 
+    // What the try_ functions of the containers return. Has no text, because that could need memory.
+    [[nodiscard]] static auto out_of_memory() noexcept -> Error
+    {
+      return Error(ErrorDomain::Memory, 0);
+    }
+
     // Context chaining, outermost first: open(path).ctx("loading config")
     // describes as "fs/2: loading config: open: ...". Allocates only when
     // called — the plain error path stays allocation-free.
@@ -2012,6 +2043,8 @@ public:
         return "parse";
       case ErrorDomain::App:
         return "app";
+      case ErrorDomain::Memory:
+        return "memory";
       }
       return "unknown";
     }
@@ -2059,6 +2092,77 @@ public:
     }
   };
 } // namespace au
+
+export namespace au
+{
+  // D-008: the default error type is the structured au::Error. ResultT<T, E>
+  // stays fully generic for callers that want their own E.
+  template<typename T> using Result = ResultT<T, Error>;
+} // namespace au
+
+export namespace au::containers
+{
+  template<typename T> using Result = ::au::ResultT<T, ::au::Error>;
+
+  template<memory::AllocatorHandle A>
+  auto BasicString<A>::try_reserve(usize new_cap) -> ResultT<void, Error>
+    requires memory::FallibleAllocator<A>
+  {
+    const usize old_cap = get_capacity();
+    if (new_cap <= old_cap)
+      return {};
+    if (new_cap > static_cast<usize>(-1) / 4)
+      return fail(Error::out_of_memory());
+
+    const usize len = get_size();
+    // SAFETY: the new block is larger than the old one, so the chars and their terminator fit. The old one came from
+    // m_allocator with this size, and is_short() says if there is one.
+    AU_UNSAFE
+    {
+      char *fresh = static_cast<char *>(m_allocator.try_alloc(new_cap + 1, 1));
+      if (!fresh)
+        return fail(Error::out_of_memory());
+      compiler::memcpy(fresh, get_data(), len + 1);
+      if (!is_short())
+        m_allocator.free(m_storage.l.ptr, old_cap + 1, 1);
+      m_storage.l.ptr = fresh;
+      m_storage.l.size = len;
+      set_long_capacity(new_cap);
+    }
+    return {};
+  }
+
+  template<memory::AllocatorHandle A>
+  auto BasicString<A>::try_append(StringView text) -> ResultT<void, Error>
+    requires memory::FallibleAllocator<A>
+  {
+    const usize len = get_size();
+    if (text.size() > get_capacity() - len)
+    {
+      if (text.size() > static_cast<usize>(-1) / 4 - len)
+        return fail(Error::out_of_memory());
+      // text may be a part of this string, so the old buffer stays until everything is copied.
+      const usize wanted = len + text.size();
+      const usize twice = get_capacity() * 2;
+      BasicString larger(m_allocator);
+      if (twice <= wanted || larger.try_reserve(twice).is_err())
+        AU_TRY_DISCARD(larger.try_reserve(wanted));
+      larger.append(StringView(*this));
+      larger.append(text);
+      *this = std::move(larger);
+      return {};
+    }
+    append(text);
+    return {};
+  }
+
+  template<memory::AllocatorHandle A>
+  auto BasicString<A>::try_push_back(char c) -> ResultT<void, Error>
+    requires memory::FallibleAllocator<A>
+  {
+    return try_append(view_of(c));
+  }
+} // namespace au::containers
 
 export namespace au::containers
 {
@@ -2455,9 +2559,62 @@ public:
       return std::span<const T>(m_data, m_size);
     }
 
+    // The functions that start with try_ return ErrorDomain::Memory if there is not enough memory, and the vector is
+    // unchanged then. Only the memory of the vector itself is meant: copying an element may need more.
+
+    // Makes room for new_cap elements in total. Until there are that many, adding elements needs no memory.
+    [[nodiscard]] auto try_reserve(size_type new_cap) -> Result<void>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      if (new_cap <= m_capacity)
+        return {};
+      const size_type more = static_cast<size_type>(m_capacity / 2 + 1);
+      const size_type geom = m_capacity == 0                 ? static_cast<size_type>(8)
+                             : MAX_SIZE - m_capacity >= more ? static_cast<size_type>(m_capacity + more)
+                                                             : static_cast<size_type>(MAX_SIZE);
+      // SAFETY: both capacities are larger than the one of now, and so than m_size.
+      AU_UNSAFE if ((geom > new_cap && try_reallocate(geom)) || try_reallocate(new_cap)) return {};
+      return fail(Error::out_of_memory());
+    }
+
+    [[nodiscard]] auto try_push_back(T value) -> Result<void>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      if (m_size == MAX_SIZE)
+        return fail(Error::out_of_memory());
+      AU_TRY_DISCARD(try_reserve(static_cast<size_type>(m_size + 1)));
+      push_back(std::move(value));
+      return {};
+    }
+
 private:
-    // SAFETY: new_cap is larger than m_size, and each block has the size and alignment for its elements. Every element
-    // moves to the new block and is destroyed once in the old one, which is freed with the size it had.
+    // SAFETY: as for reallocate below. If it returns false, nothing has changed.
+    AU_UNSAFE [[nodiscard]] auto try_reallocate(size_type new_cap) -> bool
+    {
+      if (new_cap > static_cast<usize>(-1) / 2 / sizeof(T))
+        return false;
+      const usize bytes = static_cast<usize>(new_cap) * sizeof(T);
+      if constexpr (std::is_trivially_copyable_v<T> &&
+                    requires { m_allocator.try_realloc(nullptr, usize{0}, usize{0}, usize{0}); })
+      {
+        if (m_data)
+        {
+          void *larger = m_allocator.try_realloc(m_data, m_capacity * sizeof(T), bytes, alignof(T));
+          if (!larger)
+            return false;
+          m_data = static_cast<T *>(larger);
+          m_capacity = new_cap;
+          return true;
+        }
+      }
+      void *fresh = m_allocator.try_alloc(bytes, alignof(T));
+      if (!fresh)
+        return false;
+      move_to(static_cast<T *>(fresh), new_cap);
+      return true;
+    }
+
+    // SAFETY: new_cap is larger than m_size, and each block has the size and alignment for its elements.
     AU_UNSAFE auto reallocate(size_type new_cap) -> void
     {
       if constexpr (std::is_trivially_copyable_v<T>)
@@ -2470,7 +2627,13 @@ private:
           return;
         }
       }
-      T *new_data = static_cast<T *>(m_allocator.alloc(new_cap * sizeof(T), alignof(T)));
+      move_to(static_cast<T *>(m_allocator.alloc(new_cap * sizeof(T), alignof(T))), new_cap);
+    }
+
+    // SAFETY: new_data is a new block for new_cap elements, which is more than m_size. Every element moves there and is
+    // destroyed once in the old block, which is freed with the size it had.
+    AU_UNSAFE auto move_to(T *new_data, size_type new_cap) -> void
+    {
       if (m_data)
       {
         if constexpr (std::is_trivially_copyable_v<T>)
@@ -3428,6 +3591,55 @@ public:
       reserve_at_least(new_cap);
     }
 
+    // Room for new_cap entries. Until there are that many, inserting needs no memory, unless something is erased.
+    [[nodiscard]] auto try_reserve(size_type new_cap) -> Result<void>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      if (new_cap <= m_entries.size())
+        return {};
+      // Entries are counted with 32 bits.
+      if (new_cap >= INDEX_INVALID)
+        return fail(Error::out_of_memory());
+      AU_TRY_DISCARD(m_entries.try_reserve(new_cap));
+
+      size_type slots = kGroupWidth;
+      while (max_load_for(slots) < new_cap)
+      {
+        if (slots > static_cast<size_type>(-1) / 2)
+          return fail(Error::out_of_memory());
+        slots <<= 1;
+      }
+      if (slots > m_capacity)
+      {
+        // SAFETY: slots is a power of two and at least one group.
+        AU_UNSAFE void *raw = try_buffer(slots);
+        if (raw == nullptr)
+          return fail(Error::out_of_memory());
+        free_buffer();
+        // SAFETY: the block that try_buffer made for this number of slots.
+        AU_UNSAFE use_buffer(raw, slots);
+        place_all();
+      }
+      else if (new_cap + m_tombstones > max_load_for(m_capacity))
+      {
+        // Erased entries still take slots. Without this, the table would grow although there is room.
+        drop_deleted_in_place();
+      }
+      return {};
+    }
+
+    // True if the entry is new.
+    [[nodiscard]] auto try_insert_entry(Entry entry) -> Result<bool>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      if (contains(m_key_of(entry)))
+        return false;
+      if (m_entries.size() == m_entries.capacity() || !has_room_for_one())
+        AU_TRY_DISCARD(try_grow());
+      insert_unique(std::move(entry));
+      return true;
+    }
+
     auto clear() -> void
     {
       m_entries.clear();
@@ -3625,20 +3837,50 @@ private:
         rehash_to(m_capacity * 2);
     }
 
+    // Room for one more entry. Doubles if it can, because dropping erased entries again and again is slow in a table
+    // that is almost full.
+    [[nodiscard]] auto try_grow() -> Result<void>
+    {
+      const size_type wanted = m_entries.size() + 1;
+      const bool mostly_erased = wanted * 2 <= m_capacity;
+      if (!has_room_for_one() && !mostly_erased && m_capacity != 0)
+      {
+        if (try_reserve(max_load_for(m_capacity) + 1).is_ok())
+          return {};
+      }
+      return try_reserve(wanted);
+    }
+
+    // Control bytes, then indices.
+    [[nodiscard]] static constexpr auto buffer_size(size_type n_slots) noexcept -> size_type
+    {
+      return n_slots * sizeof(ctrl_t) + n_slots * sizeof(u32);
+    }
+
+    AU_UNSAFE [[nodiscard]] auto try_buffer(size_type n_slots) const -> void *
+    {
+      if (n_slots > static_cast<size_type>(-1) / 2 / buffer_size(1))
+        return nullptr;
+      AllocatorT alloc = m_entries.get_allocator();
+      return alloc.try_alloc(buffer_size(n_slots), kCtrlAlign);
+    }
+
     auto allocate_buffer(size_type n_slots) -> void
     {
-      const size_type ctrl_bytes = n_slots * sizeof(ctrl_t);
-      constexpr size_type idx_align = alignof(u32);
-      const size_type ctrl_padded = (ctrl_bytes + idx_align - 1) & ~(idx_align - 1);
-      const size_type idx_bytes = n_slots * sizeof(u32);
-      const size_type total = ctrl_padded + idx_bytes;
-
       AllocatorT alloc = m_entries.get_allocator();
-      void *raw = alloc.alloc(total, kCtrlAlign);
+      void *raw = alloc.alloc(buffer_size(n_slots), kCtrlAlign);
+      // SAFETY: the block just made for this number of slots.
+      AU_UNSAFE use_buffer(raw, n_slots);
+    }
+
+    // SAFETY: raw is a new block of buffer_size(n_slots) bytes from the allocator, and the table has no buffer.
+    AU_UNSAFE auto use_buffer(void *raw, size_type n_slots) -> void
+    {
+      const size_type ctrl_bytes = n_slots * sizeof(ctrl_t);
       // SAFETY: the block starts with the control bytes, and any address is aligned for them.
       AU_UNSAFE m_ctrl = static_cast<ctrl_t *>(raw);
-      // SAFETY: the index array follows, ctrl_padded keeps it aligned, and total covers it.
-      AU_UNSAFE m_index = reinterpret_cast<u32 *>(static_cast<u8 *>(raw) + ctrl_padded);
+      // SAFETY: the index array follows, which is aligned because n_slots is a multiple of 16.
+      AU_UNSAFE m_index = reinterpret_cast<u32 *>(static_cast<u8 *>(raw) + ctrl_bytes);
       // SAFETY: m_ctrl points at ctrl_bytes bytes.
       AU_UNSAFE compiler::memset(m_ctrl, swiss::kEmpty, ctrl_bytes);
       m_capacity = n_slots;
@@ -3650,14 +3892,9 @@ private:
     {
       if (!m_ctrl)
         return;
-      const size_type ctrl_bytes = m_capacity * sizeof(ctrl_t);
-      constexpr size_type idx_align = alignof(u32);
-      const size_type ctrl_padded = (ctrl_bytes + idx_align - 1) & ~(idx_align - 1);
-      const size_type idx_bytes = m_capacity * sizeof(u32);
-      const size_type total = ctrl_padded + idx_bytes;
       AllocatorT alloc = m_entries.get_allocator();
       // SAFETY: m_ctrl came from this allocator with this size, and is cleared below.
-      AU_UNSAFE alloc.free(m_ctrl, total, kCtrlAlign);
+      AU_UNSAFE alloc.free(m_ctrl, buffer_size(m_capacity), kCtrlAlign);
       m_ctrl = nullptr;
       m_index = nullptr;
       m_capacity = 0;
@@ -3669,8 +3906,7 @@ private:
     {
       free_buffer();
       allocate_buffer(new_n_slots);
-      for (u32 i = 0; i < static_cast<u32>(m_entries.size()); ++i)
-        place_unique(i);
+      place_all();
     }
 
     auto drop_deleted_in_place() -> void
@@ -3680,6 +3916,11 @@ private:
       // SAFETY: m_ctrl points at m_capacity control bytes.
       AU_UNSAFE compiler::memset(m_ctrl, swiss::kEmpty, m_capacity);
       m_tombstones = 0;
+      place_all();
+    }
+
+    auto place_all() -> void
+    {
       for (u32 i = 0; i < static_cast<u32>(m_entries.size()); ++i)
         place_unique(i);
     }
@@ -3952,6 +4193,21 @@ public:
       m_table.reserve(new_cap);
     }
 
+    // Room for new_cap entries. Until there are that many, inserting needs no memory, unless something is erased.
+    // An error means that there is not enough memory. The contents are unchanged then.
+    [[nodiscard]] auto try_reserve(size_type new_cap) -> Result<void>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      return m_table.try_reserve(new_cap);
+    }
+
+    // Like insert(), and an error if there is not enough memory. The contents are unchanged then.
+    [[nodiscard]] auto try_insert(K key, V val) -> Result<bool>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      return m_table.try_insert_entry(value_type{std::move(key), std::move(val)});
+    }
+
     auto clear() -> void
     {
       m_table.clear();
@@ -4213,6 +4469,21 @@ public:
       m_table.reserve(new_cap);
     }
 
+    // Room for new_cap entries. Until there are that many, inserting needs no memory, unless something is erased.
+    // An error means that there is not enough memory. The contents are unchanged then.
+    [[nodiscard]] auto try_reserve(size_type new_cap) -> Result<void>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      return m_table.try_reserve(new_cap);
+    }
+
+    // Like insert(), and an error if there is not enough memory. The contents are unchanged then.
+    [[nodiscard]] auto try_insert(K key) -> Result<bool>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      return m_table.try_insert_entry(std::move(key));
+    }
+
     auto clear() -> void
     {
       m_table.clear();
@@ -4386,6 +4657,29 @@ public:
     [[nodiscard]] auto get_allocator() const noexcept -> const AllocatorT &
     {
       return m_dense.get_allocator();
+    }
+
+    // Room for new_cap values. Until there are that many, inserting needs no memory.
+    // An error means that there is not enough memory, and no value or key has changed.
+    [[nodiscard]] auto try_reserve(size_type new_cap) -> Result<void>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      if (new_cap <= m_dense.size())
+        return {};
+      // Every slot is in use or free, so one slot for each value is enough.
+      AU_TRY_DISCARD(m_slots.try_reserve(new_cap));
+      AU_TRY_DISCARD(m_dense_to_slot.try_reserve(new_cap));
+      return m_dense.try_reserve(new_cap);
+    }
+
+    // Like insert(), and an error if there is not enough memory.
+    [[nodiscard]] auto try_insert(T value) -> Result<Key>
+      requires memory::FallibleAllocator<AllocatorT>
+    {
+      if (m_dense.size() == FREE_SENTINEL)
+        return fail(Error::out_of_memory());
+      AU_TRY_DISCARD(try_reserve(m_dense.size() + 1));
+      return insert(std::move(value));
     }
 
     [[nodiscard]] auto insert(T value) -> Key
@@ -4904,21 +5198,12 @@ export namespace au::literals
 
 export namespace au
 {
-  // D-008: the default error type is the structured au::Error. ResultT<T, E>
-  // stays fully generic for callers that want their own E.
-  template<typename T> using Result = ResultT<T, Error>;
-
   template<typename... Args>
   [[nodiscard]] inline auto fail(StringView fmt, AU_NULL_TERMINATED Args &&...args) -> Unexpected<String>
   {
     return fail(String::format(fmt, std::forward<Args>(args)...));
   }
 } // namespace au
-
-export namespace au::containers
-{
-  template<typename T> using Result = ::au::ResultT<T, ::au::Error>;
-}
 
 // Auxid's strings format like string_view, width, fill and precision included, au::Guid as its
 // lowercase text form (likewise), and au::Error

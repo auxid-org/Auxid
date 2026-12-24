@@ -101,6 +101,10 @@ The `<new>` and `<vector>` includes are for GCC, which needs them next to the im
 
 **Errors.** Functions that can fail return `Result<T>`. Bugs call `panic()`, which prints the location and aborts. `Result` converts to and from `std::expected` when your standard library has it (C++23).
 
+**Running out of memory** ends the program, unless you use the functions that start with `try_`: `try_reserve`, `try_push_back`, `try_append` and `try_insert` return an error with `ErrorDomain::Memory`, and the container keeps its contents. After `try_reserve(n)`, the usual functions need no memory until there are `n` elements. `CompactVec`, `String`, `HashMap`, `HashSet` and `SlotMap` have them. `Vec` does not, because it is `std::vector`. Copying an element, or making a `String` from text, can still end the program. On Linux, a program can also be ended by the system later, when it first writes to memory that it was promised.
+
+**Text.** A `String` turns into a `StringView` by itself, so functions that only read text should take a `StringView`.
+
 **Threads.** An `Arc<T>` only gives `const` access, because another owner could be reading at the same time. To share something that changes, put it in a `Mutex<T>`, which gives out its value only while it is locked:
 
 ```cpp

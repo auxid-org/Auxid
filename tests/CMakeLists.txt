@@ -28,6 +28,7 @@ set(SRC_FILES
     "cpp/containers/guid.cpp"
     "cpp/containers/iterator_concepts.cpp"
     "cpp/containers/slot_map.cpp"
+    "cpp/containers/out_of_memory.cpp"
 )
 
 add_executable(TestSuite ${SRC_FILES})
