@@ -73,8 +73,9 @@ namespace au::validator
 #  define AU_ASSERT(...) ::au::validator::assert_([&]() -> bool { return static_cast<bool>(__VA_ARGS__); })
 #  define AU_ENSURES(result, ...)                                                                                      \
     ::au::validator::ensures_([&](const auto &result) -> bool { return static_cast<bool>(__VA_ARGS__); })
+// It is `inline` because the compiled form of a module may leave out other functions.
 #  define AU_INVARIANT(...)                                                                                            \
-    [[clang::annotate("au::invariant")]] auto AU_VALIDATOR_CONCAT(au_invariant_, __LINE__)() const -> bool             \
+    [[clang::annotate("au::invariant")]] inline auto AU_VALIDATOR_CONCAT(au_invariant_, __LINE__)() const -> bool      \
     {                                                                                                                  \
       return static_cast<bool>(__VA_ARGS__);                                                                           \
     }                                                                                                                  \
