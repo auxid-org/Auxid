@@ -1725,10 +1725,53 @@ public:
   };
 } // namespace au::containers
 
+export namespace au::containers
+{
+  // What a container lends: a reference that fits into an Option. Strict code may not follow the pointer that find()
+  // returns, because nothing says that it was checked. It may use this:
+  //
+  //   if (const auto name = names.get(id))
+  //     print(name->get());
+  template<typename T> class AU_LIFETIME(a) Ref
+  {
+public:
+    explicit constexpr Ref(const T &AU_IN(a) value) : m_value(value)
+    {
+    }
+
+    [[nodiscard]] constexpr auto get() const -> const T &AU_IN(a)
+    {
+      return m_value;
+    }
+
+private:
+    const T &AU_IN(a) m_value;
+  };
+
+  // The same for something that can be changed.
+  template<typename T> class AU_LIFETIME(a) MutRef
+  {
+public:
+    explicit constexpr MutRef(T &AU_IN(a) value) : m_value(value)
+    {
+    }
+
+    [[nodiscard]] constexpr auto get() -> T &AU_IN(a)
+    {
+      return m_value;
+    }
+
+private:
+    T &AU_IN(a) m_value;
+  };
+} // namespace au::containers
+
 export namespace au
 {
   template<typename T> using Option = containers::Option<T>;
-}
+  template<typename T> using Ref = containers::Ref<T>;
+  template<typename T> using MutRef = containers::MutRef<T>;
+} // namespace au
 
 // ASCII character classes and case folding, for parsing protocols, firmware tables, command
 // lines and config text. Bytes above 0x7f belong to no class and have no case, so UTF-8 text
@@ -3961,6 +4004,47 @@ public:
       AU_UNSAFE return entry ? &entry->second : nullptr;
     }
 
+    // Like find(), for Strict code: empty if there is no such key.
+    [[nodiscard]] auto get(const K &key) const -> Option<Ref<V>>
+    {
+      auto *entry = m_table.find_entry(key);
+      if (entry == nullptr)
+        return nullopt;
+      // SAFETY: find_entry returns null or an entry of the table.
+      AU_UNSAFE return Ref<V>(entry->second);
+    }
+
+    [[nodiscard]] auto get_mut(const K &key) -> Option<MutRef<V>>
+    {
+      auto *entry = m_table.find_entry(key);
+      if (entry == nullptr)
+        return nullopt;
+      // SAFETY: find_entry returns null or an entry of the table.
+      AU_UNSAFE return MutRef<V>(entry->second);
+    }
+
+    template<class K2>
+      requires TransparentLookup<Hasher, KeyEq, K, K2>
+    [[nodiscard]] auto get(AU_NULL_TERMINATED const K2 &key) const -> Option<Ref<V>>
+    {
+      auto *entry = m_table.find_entry(key);
+      if (entry == nullptr)
+        return nullopt;
+      // SAFETY: find_entry returns null or an entry of the table.
+      AU_UNSAFE return Ref<V>(entry->second);
+    }
+
+    template<class K2>
+      requires TransparentLookup<Hasher, KeyEq, K, K2>
+    [[nodiscard]] auto get_mut(AU_NULL_TERMINATED const K2 &key) -> Option<MutRef<V>>
+    {
+      auto *entry = m_table.find_entry(key);
+      if (entry == nullptr)
+        return nullopt;
+      // SAFETY: find_entry returns null or an entry of the table.
+      AU_UNSAFE return MutRef<V>(entry->second);
+    }
+
     [[nodiscard]] auto contains(const K &key) const -> bool
     {
       return m_table.contains(key);
@@ -4328,7 +4412,7 @@ public:
 
     auto erase(Key k) -> bool
     {
-      const u32 dense_idx = find(k);
+      const u32 dense_idx = index_of(k);
       if (dense_idx == FREE_SENTINEL)
         return false;
 
@@ -4348,23 +4432,40 @@ public:
       return true;
     }
 
-    [[nodiscard]] auto get(Key k) -> T *
+    [[nodiscard]] auto find(Key k) -> T *
     {
-      const u32 dense_idx = find(k);
-      // SAFETY: find() only returns an index below size().
+      const u32 dense_idx = index_of(k);
+      // SAFETY: index_of() only returns an index below size().
       AU_UNSAFE return dense_idx == FREE_SENTINEL ? nullptr : &m_dense.get_unchecked(dense_idx);
     }
 
-    [[nodiscard]] auto get(Key k) const -> const T *
+    [[nodiscard]] auto find(Key k) const -> const T *
     {
-      const u32 dense_idx = find(k);
-      // SAFETY: find() only returns an index below size().
+      const u32 dense_idx = index_of(k);
+      // SAFETY: index_of() only returns an index below size().
       AU_UNSAFE return dense_idx == FREE_SENTINEL ? nullptr : &m_dense.get_unchecked(dense_idx);
+    }
+
+    // Like find(), for Strict code: empty if the key is not valid any more.
+    [[nodiscard]] auto get(Key k) const -> Option<Ref<T>>
+    {
+      const u32 dense_idx = index_of(k);
+      if (dense_idx == FREE_SENTINEL)
+        return nullopt;
+      return Ref<T>(m_dense[dense_idx]);
+    }
+
+    [[nodiscard]] auto get_mut(Key k) -> Option<MutRef<T>>
+    {
+      const u32 dense_idx = index_of(k);
+      if (dense_idx == FREE_SENTINEL)
+        return nullopt;
+      return MutRef<T>(m_dense[dense_idx]);
     }
 
     [[nodiscard]] auto contains(Key k) const -> bool
     {
-      return get(k) != nullptr;
+      return index_of(k) != FREE_SENTINEL;
     }
 
     [[nodiscard]] auto size() const noexcept -> size_type
@@ -4459,7 +4560,7 @@ public:
 private:
     // Where the value of this key is, or FREE_SENTINEL. Anybody can make up a key, so a slot that is free now may
     // have its generation too.
-    [[nodiscard]] auto find(Key k) const -> u32
+    [[nodiscard]] auto index_of(Key k) const -> u32
     {
       if (k.idx >= m_slots.size())
         return FREE_SENTINEL;

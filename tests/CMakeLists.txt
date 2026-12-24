@@ -64,3 +64,13 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_link_options(TestSuite PRIVATE "LINKER:--allow-multiple-definition")
 endif()
 add_test(NAME TestSuite COMMAND TestSuite)
+
+# Threads that use the heap for the first time at the same moment. In the directory of TestSuite, next to its DLLs.
+add_executable(HeapStart "cpp/heap_start/main.cpp")
+target_link_libraries(HeapStart PRIVATE libauxid)
+set_target_properties(HeapStart PROPERTIES CXX_SCAN_FOR_MODULES ON)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_link_options(HeapStart PRIVATE "LINKER:--allow-multiple-definition")
+endif()
+add_dependencies(HeapStart TestSuite)
+add_test(NAME HeapStart COMMAND HeapStart)

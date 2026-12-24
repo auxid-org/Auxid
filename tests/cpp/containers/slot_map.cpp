@@ -30,6 +30,7 @@ namespace
 
     auto declare_tests() -> void override
     {
+      add_test("get_lends_the_value", [this] { return get_lends_the_value(); });
       add_test("insert_and_get", [this] { return insert_and_get(); });
       add_test("erase_invalidates_key", [this] { return erase_invalidates_key(); });
       add_test("generation_distinguishes_reused_slot", [this] { return generation_distinguishes_reused_slot(); });
@@ -38,6 +39,19 @@ namespace
       add_test("clear_resets_all", [this] { return clear_resets_all(); });
       add_test("old_keys_find_nothing_after_clear", [this] { return old_keys_find_nothing_after_clear(); });
       add_test("made_up_keys_find_nothing", [this] { return made_up_keys_find_nothing(); });
+    }
+
+    auto get_lends_the_value() -> bool
+    {
+      SlotMap<i32> sm;
+      const auto a = sm.insert(1);
+      const auto b = sm.insert(2);
+      if (auto value = sm.get_mut(a))
+        value->get() = 5;
+      sm.erase(b);
+      const auto value = sm.get(a);
+      return check(value.has_value() && value->get() == 5, "the value was changed") &&
+             check(!sm.get(b).has_value() && !sm.get_mut(b).has_value(), "an erased key finds nothing");
     }
 
     auto old_keys_find_nothing_after_clear() -> bool
@@ -49,8 +63,8 @@ namespace
       const auto c = sm.insert(3);
       const auto d = sm.insert(4);
       return check_not(sm.contains(a) || sm.contains(b), "keys from before clear") &&
-             check_not(sm.erase(a) || sm.erase(b), "nor can they erase") && check_eq(*sm.get(c), 3, "c") &&
-             check_eq(*sm.get(d), 4, "d") && check_eq(sm.size(), 2u, "size");
+             check_not(sm.erase(a) || sm.erase(b), "nor can they erase") && check_eq(*sm.find(c), 3, "c") &&
+             check_eq(*sm.find(d), 4, "d") && check_eq(sm.size(), 2u, "size");
     }
 
     auto made_up_keys_find_nothing() -> bool
@@ -64,7 +78,7 @@ namespace
       using Key = SlotMap<i32>::Key;
       return check_not(sm.contains(Key{a.idx, a.gen + 1}), "a free slot with its next generation") &&
              check_not(sm.erase(Key{a.idx, a.gen + 1}), "nor can it be erased") && check_eq(sm.size(), 1u, "size") &&
-             check_eq(*sm.get(c), 3, "c");
+             check_eq(*sm.find(c), 3, "c");
     }
 
     auto insert_and_get() -> bool
@@ -76,11 +90,11 @@ namespace
 
       if (!check_eq(sm.size(), 3u, "size after 3 inserts"))
         return false;
-      if (!check_eq(*sm.get(k1), 10, "get(k1) == 10"))
+      if (!check_eq(*sm.find(k1), 10, "find(k1) == 10"))
         return false;
-      if (!check_eq(*sm.get(k2), 20, "get(k2) == 20"))
+      if (!check_eq(*sm.find(k2), 20, "find(k2) == 20"))
         return false;
-      return check_eq(*sm.get(k3), 30, "get(k3) == 30");
+      return check_eq(*sm.find(k3), 30, "find(k3) == 30");
     }
 
     auto erase_invalidates_key() -> bool
@@ -91,11 +105,11 @@ namespace
 
       if (!check(sm.erase(k1), "erase(k1) returns true"))
         return false;
-      if (!check(sm.get(k1) == nullptr, "get(k1) returns nullptr after erase"))
+      if (!check(sm.find(k1) == nullptr, "find(k1) returns nullptr after erase"))
         return false;
       if (!check_not(sm.erase(k1), "double-erase returns false"))
         return false;
-      return check_eq(*sm.get(k2), 200, "k2 survives erase of k1");
+      return check_eq(*sm.find(k2), 200, "k2 survives erase of k1");
     }
 
     auto generation_distinguishes_reused_slot() -> bool
@@ -112,9 +126,9 @@ namespace
         return false;
       if (!check(k2.gen != k1.gen, "generation differs after reuse"))
         return false;
-      if (!check(sm.get(k1) == nullptr, "stale key still returns nullptr"))
+      if (!check(sm.find(k1) == nullptr, "stale key still returns nullptr"))
         return false;
-      return check_eq(*sm.get(k2), 42, "fresh key returns new value");
+      return check_eq(*sm.find(k2), 42, "fresh key returns new value");
     }
 
     auto dense_iteration() -> bool
@@ -169,7 +183,7 @@ namespace
         return false;
       if (!check_eq(sm.size(), 0u, "size == 0 after clear"))
         return false;
-      return check(sm.get(k1) == nullptr, "old keys invalid after clear");
+      return check(sm.find(k1) == nullptr, "old keys invalid after clear");
     }
   };
 

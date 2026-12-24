@@ -23,6 +23,7 @@ namespace
 
     auto declare_tests() -> void override
     {
+      add_test("get_lends_the_value", [this] { return get_lends_the_value(); });
       add_test("insert_and_find", [this] { return insert_and_find(); });
       add_test("erase", [this] { return erase_(); });
       add_test("operator_brackets", [this] { return operator_brackets(); });
@@ -33,6 +34,18 @@ namespace
       add_test("insert_erase_pingpong_compacts", [this] { return insert_erase_pingpong_compacts(); });
       add_test("iterate_after_many_erases", [this] { return iterate_after_many_erases(); });
       add_test("large_insert_and_lookup", [this] { return large_insert_and_lookup(); });
+    }
+
+    auto get_lends_the_value() -> bool
+    {
+      HashMap<i32, String> map;
+      map.insert(1, String("one"));
+      if (auto name = map.get_mut(1))
+        name->get() = String("changed");
+      const auto name = map.get(1);
+      return check(name.has_value() && name->get() == "changed", "the value was changed") &&
+             check(!map.get(2).has_value() && !map.get_mut(2).has_value(), "no such key") &&
+             check_eq(map.size(), 1u, "looking adds nothing");
     }
 
     auto insert_and_find() -> bool

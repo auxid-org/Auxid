@@ -78,6 +78,16 @@ namespace
     return String("a label that is too long for the inline buffer");
   }
 
+  // An else can follow AU_TRY_DISCARD.
+  auto discard_in_if(bool first) -> Result<void>
+  {
+    if (first)
+      AU_TRY_DISCARD(Result<i32>(1));
+    else
+      AU_TRY_DISCARD(Result<i32>(fail("second")));
+    return {};
+  }
+
   // AU_TRY as an initial value, an argument, a condition, inside itself and with a member call.
   auto try_everywhere(i32 x) -> Result<i32>
   {
@@ -97,6 +107,9 @@ namespace
 
     auto declare_tests() -> void override
     {
+      add_test("discard_before_else", [this] {
+        return check(discard_in_if(true).is_ok() && discard_in_if(false).is_err(), "the right branch ran");
+      });
       add_test("ok", [this] { return ok(); });
       add_test("err", [this] { return err(); });
       add_test("error_type", [this] { return error_type(); });

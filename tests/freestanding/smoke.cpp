@@ -207,7 +207,7 @@ namespace
     auto b = slots.insert(20);
     check(slots.erase(a));
     check(!slots.contains(a));
-    check(*slots.get(b) == 20);
+    check(*slots.find(b) == 20);
 
     containers::SpscQueue<u32, 8> queue;
     check(queue.push(5));

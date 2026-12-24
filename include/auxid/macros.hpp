@@ -156,13 +156,15 @@
 // The older spelling of `auto name = AU_TRY(expr)`.
 #define AU_TRY_VAR(name, expr) auto name = AU_TRY(expr)
 
+// Like AU_TRY, for a Result<void>, or a value that nobody needs. Also an expression, so that an `else` can follow.
 #define AU_TRY_DISCARD_IMPL(expr, res_name)                                                                            \
-  {                                                                                                                    \
+  __extension__({                                                                                                      \
     auto res_name = (expr);                                                                                            \
     if (res_name.is_err())                                                                                             \
     {                                                                                                                  \
       return au::fail(std::move(res_name.unwrap_err()));                                                               \
     }                                                                                                                  \
-  }
+    static_cast<void>(0);                                                                                              \
+  })
 
 #define AU_TRY_DISCARD(expr) AU_TRY_DISCARD_IMPL(expr, AU_UNIQUE_NAME(_au_try_discard_res_))

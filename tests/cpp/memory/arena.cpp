@@ -562,7 +562,7 @@ namespace
 
       SlotMap<i32, ArenaRef> slots(ref);
       const auto key = slots.insert(5);
-      const i32 *value = slots.get(key);
+      const i32 *value = slots.find(key);
       return check(value != nullptr && *value == 5, "slot map stores the value") &&
              check(in_buffer(slots.data(), buffer, sizeof(buffer)), "slot map storage lives in the arena") &&
              check(slots.get_allocator() == ref, "slot map holds the handle");
