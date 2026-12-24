@@ -28,6 +28,7 @@ namespace
       add_test("lock_guard_and_try_lock", [this] { return lock_guard_and_try_lock(); });
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
       add_test("thread_execution", [this] { return thread_execution(); });
+      add_test("atomic_counts_every_step", [this] { return atomic_counts_every_step(); });
       add_test("mutex_keeps_threads_apart", [this] { return mutex_keeps_threads_apart(); });
       add_test("condition_variable_waits_for_value", [this] { return condition_variable_waits_for_value(); });
 #else
@@ -61,6 +62,39 @@ namespace
         return false;
 
       return check_eq(*shared->lock(), 42, "the thread changed the shared value");
+    }
+
+    auto atomic_counts_every_step() -> bool
+    {
+      const Atomic<i32> number(5);
+      if (!check(number.load() == 5 && number.exchange(7) == 5 && number.fetch_sub(1) == 7, "old values come back"))
+        return false;
+      if (!check(!number.compare_exchange(7, 1) && number.load() == 6 && number.compare_exchange(6, 1), "compare"))
+        return false;
+      number.store(-2);
+      const Atomic<bool> stop;
+      if (!check(number.load() == -2 && !stop.load() && !stop.exchange(true) && stop.load(), "store and bool"))
+        return false;
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+      const auto next = make_arc<Atomic<usize>>(0);
+      const auto sum = make_arc<Atomic<u64>>(0);
+      Vec<JThread> threads;
+      for (i32 i = 0; i < 4; ++i)
+      {
+        auto created = JThread::create([next, sum] {
+          for (usize at = next->fetch_add(1); at < 1000; at = next->fetch_add(1))
+            sum->fetch_add(at);
+        });
+        if (!check(created.is_ok(), "a thread starts"))
+          return false;
+        threads.push_back(std::move(created).unwrap());
+      }
+      for (JThread &thread : threads)
+        thread.join();
+      return check(next->load() == 1004 && sum->load() == 499500, "each number once");
+#else
+      return true;
+#endif
     }
 
     auto mutex_keeps_threads_apart() -> bool

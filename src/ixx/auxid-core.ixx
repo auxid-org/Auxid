@@ -826,6 +826,67 @@ private:
     std::atomic<std::thread::id> m_owner{};
   };
 
+  // A number, bool or enum that threads can change without a lock:
+  //   const auto next = make_arc<Atomic<usize>>(0);
+  //   const usize mine = next->fetch_add(1);
+  // Every function is const, so threads can share one through an Arc. All threads see all changes in one order. For
+  // values that belong together, take a Mutex.
+  template<typename T>
+    requires((std::is_integral_v<T> || std::is_enum_v<T>) && std::is_same_v<T, std::remove_cv_t<T>>)
+  class AU_SEND("made to be used by several threads") AU_SYNC("made to be used by several threads") Atomic
+  {
+public:
+    Atomic() = default;
+
+    explicit Atomic(T value) : m_value(value)
+    {
+    }
+
+    ~Atomic() = default;
+    Atomic(const Atomic &) = delete;
+    auto operator=(const Atomic &) -> Atomic & = delete;
+
+    [[nodiscard]] auto load() const -> T
+    {
+      return m_value.load();
+    }
+
+    auto store(T value) const -> void
+    {
+      // SAFETY: safe from any thread, here and below.
+      AU_UNSAFE m_value.store(value);
+    }
+
+    // The value before.
+    auto exchange(T value) const -> T
+    {
+      AU_UNSAFE return m_value.exchange(value);
+    }
+
+    // Writes `wanted` if the value is `expected`, and says if it was.
+    [[nodiscard]] auto compare_exchange(T expected, T wanted) const -> bool
+    {
+      AU_UNSAFE return m_value.compare_exchange_strong(expected, wanted);
+    }
+
+    // The value before. Unlike +, it starts again at the other end if the result does not fit.
+    auto fetch_add(T by) const -> T
+      requires(std::is_integral_v<T> && !std::is_same_v<T, bool>)
+    {
+      AU_UNSAFE return m_value.fetch_add(by);
+    }
+
+    auto fetch_sub(T by) const -> T
+      requires(std::is_integral_v<T> && !std::is_same_v<T, bool>)
+    {
+      AU_UNSAFE return m_value.fetch_sub(by);
+    }
+
+private:
+    // SAFETY: made to be changed by threads that share it.
+    AU_UNSAFE mutable std::atomic<T> m_value{};
+  };
+
   template<typename T> class Mutex;
 
   // The value of a locked Mutex. Unlocks it at the end of its scope, on the thread that locked it.

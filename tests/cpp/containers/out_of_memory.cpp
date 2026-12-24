@@ -276,7 +276,7 @@ namespace
           return false;
         const usize calls = memory.calls;
         for (i32 i = 0; i < count; ++i)
-          m.insert(i, i * 3);
+          m.insert_or_assign(i, i * 3);
         if (!check_eq(memory.calls, calls, "no memory was needed after try_reserve") || !map_is_right(m, count))
           return false;
       }
@@ -291,14 +291,14 @@ namespace
       if (!check(m.try_reserve(14).is_ok(), "there is memory"))
         return false;
       for (i32 i = 0; i < 14; ++i)
-        m.insert(i, i * 3);
+        m.insert_or_assign(i, i * 3);
       for (i32 round = 0; round < 50; ++round)
       {
         m.erase(13);
         if (!check(m.try_reserve(14).is_ok(), "there is room"))
           return false;
         const usize calls = memory.calls;
-        m.insert(13, 39);
+        m.insert_or_assign(13, 39);
         if (!check_eq(memory.calls, calls, "an erased entry does not make the table grow"))
           return false;
       }
@@ -373,7 +373,7 @@ namespace
       v.push_back(5);
       String s("some text that is too long for the string itself");
       HashMap<u64, u64> m;
-      m.insert(1, 2);
+      m.insert_or_assign(1, 2);
       constexpr usize all = static_cast<usize>(-1);
       return is_memory(v.try_reserve(all)) && is_memory(v.try_reserve(all / 8)) && is_memory(s.try_reserve(all)) &&
              is_memory(s.try_reserve(all / 2)) && is_memory(m.try_reserve(all)) && check_eq(v[0], 5u, "unchanged") &&

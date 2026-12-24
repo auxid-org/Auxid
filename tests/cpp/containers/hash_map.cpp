@@ -149,8 +149,8 @@ namespace
         return false;
       for (i32 i = 0; i < 256; ++i)
       {
-        a.insert(i, i * 2);
-        b.insert(i, i * 2);
+        a.insert_or_assign(i, i * 2);
+        b.insert_or_assign(i, i * 2);
       }
       for (i32 i = 0; i < 256; ++i)
       {

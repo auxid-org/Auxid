@@ -82,8 +82,8 @@ namespace
     auto hash_map_iteration() -> bool
     {
       HashMap<i32, i32> m;
-      m.insert(1, 10);
-      m.insert(2, 20);
+      m.insert_or_assign(1, 10);
+      m.insert_or_assign(2, 20);
       usize count = 0;
       for (auto &p : m)
       {
