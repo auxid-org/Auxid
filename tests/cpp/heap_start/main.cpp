@@ -8,15 +8,15 @@
 // Copies of both licenses are in the LICENSE-APACHE and LICENSE-MIT files at the root of this project.
 
 // Several threads use the heap for the first time at the same moment. A program of its own, because it only works if
-// nothing has used the heap before. ThreadSanitizer finds a race here even if nothing goes wrong.
+// nothing has used the heap before. It compiles the allocator itself instead of linking libauxid, which uses the
+// system's allocator in builds with ThreadSanitizer. And that is where a race is found even if nothing goes wrong.
 #include <atomic>
+#include <cstddef>
 #include <cstdio>
 #include <thread>
 #include <vector>
 
-import auxid;
-
-using namespace au;
+#include <rpmalloc/rpmalloc.h>
 
 namespace
 {
@@ -31,27 +31,30 @@ namespace
       std::this_thread::yield();
 
     // Small and huge blocks take different ways through the allocator.
-    const usize size = number % 2 == 0 ? 100 : 3'000'000;
-    auto *block = static_cast<u8 *>(memory::HeapAllocator::alloc(size));
-    block[0] = static_cast<u8>(number);
-    block[size - 1] = static_cast<u8>(number);
+    const std::size_t size = number % 2 == 0 ? 100 : 3'000'000;
+    auto *block = static_cast<unsigned char *>(rpmalloc(size));
+    if (block == nullptr)
+    {
+      ++g_wrong;
+      return;
+    }
+    block[0] = static_cast<unsigned char>(number);
+    block[size - 1] = static_cast<unsigned char>(number);
     std::this_thread::yield();
     if (block[0] != number || block[size - 1] != number)
       ++g_wrong;
-    memory::HeapAllocator::free(block);
+    rpfree(block);
   }
 } // namespace
 
 auto main() -> int
 {
-#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
   std::vector<std::thread> threads;
   for (int i = 0; i < K_THREADS; ++i)
     threads.emplace_back(first_use, i);
   for (std::thread &t : threads)
     t.join();
-#endif
   if (g_wrong != 0)
-    std::printf("%d threads found their block changed\n", g_wrong.load());
+    std::printf("%d threads have no block of their own\n", g_wrong.load());
   return g_wrong == 0 ? 0 : 1;
 }

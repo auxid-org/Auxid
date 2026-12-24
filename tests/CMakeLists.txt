@@ -65,12 +65,20 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 endif()
 add_test(NAME TestSuite COMMAND TestSuite)
 
-# Threads that use the heap for the first time at the same moment. In the directory of TestSuite, next to its DLLs.
-add_executable(HeapStart "cpp/heap_start/main.cpp")
-target_link_libraries(HeapStart PRIVATE libauxid)
-set_target_properties(HeapStart PROPERTIES CXX_SCAN_FOR_MODULES ON)
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    target_link_options(HeapStart PRIVATE "LINKER:--allow-multiple-definition")
+# Threads that use the heap for the first time at the same moment. WebAssembly builds do not have this allocator.
+if(NOT EMSCRIPTEN)
+    find_package(Threads REQUIRED)
+    add_executable(HeapStart
+        "cpp/heap_start/main.cpp"
+        "${PROJECT_SOURCE_DIR}/src/c/vendor/rpmalloc/rpmalloc.c"
+    )
+    target_include_directories(HeapStart PRIVATE "${PROJECT_SOURCE_DIR}/src/h/vendor")
+    # Does not take over malloc, which the threads themselves use before they start.
+    target_compile_definitions(HeapStart PRIVATE ENABLE_OVERRIDE=0)
+    target_link_libraries(HeapStart PRIVATE Threads::Threads)
+    set_target_properties(HeapStart PROPERTIES CXX_SCAN_FOR_MODULES OFF)
+    set_source_files_properties("${PROJECT_SOURCE_DIR}/src/c/vendor/rpmalloc/rpmalloc.c" PROPERTIES
+        COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/clang:-w,-w>"
+        COMPILE_DEFINITIONS "$<$<PLATFORM_ID:Linux>:_DEFAULT_SOURCE>;$<$<PLATFORM_ID:Linux>:_GNU_SOURCE>")
+    add_test(NAME HeapStart COMMAND HeapStart)
 endif()
-add_dependencies(HeapStart TestSuite)
-add_test(NAME HeapStart COMMAND HeapStart)
