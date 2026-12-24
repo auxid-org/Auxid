@@ -41,6 +41,6 @@ export namespace au::time
   [[nodiscard]] AUXID_API auto wall_unix_ms() -> i64;
 
   // Blocks the calling thread for AT LEAST the requested duration; the OS
-  // scheduler may add latency. sleep_ms(0) yields the remainder of the slice.
+  // scheduler may add latency. sleep_ms(0) lets other threads run first.
   AUXID_API auto sleep_ms(u32 milliseconds) -> void;
 } // namespace au::time

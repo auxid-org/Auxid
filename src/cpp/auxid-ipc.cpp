@@ -171,11 +171,52 @@ namespace au::ipc
       AU_UNSAFE ::close(fd);
     }
 
+    // Every descriptor made here is close-on-exec, so that a child process does not get a copy by accident.
+#  if !defined(AU_PLATFORM_LINUX)
+    // Without pipe2 and accept4, a child that another thread starts between the two calls still gets a copy.
+    [[nodiscard]] auto set_cloexec(int fd) noexcept -> bool
+    {
+      // SAFETY: takes and returns only integers.
+      AU_UNSAFE return ::fcntl(fd, F_SETFD, FD_CLOEXEC) == 0;
+    }
+
+    // fd, or -1 with errno set and fd closed.
+    [[nodiscard]] auto cloexec_or_close(int fd) noexcept -> int
+    {
+      if (fd < 0 || set_cloexec(fd))
+        return fd;
+      const int saved = last_errno();
+      close_raw(fd);
+      // SAFETY: errno is this thread's own.
+      AU_UNSAFE errno = saved;
+      return -1;
+    }
+#  endif
+
     // A new Unix socket, or -1 with errno set.
     [[nodiscard]] auto unix_socket() noexcept -> int
     {
+#  if defined(AU_PLATFORM_LINUX)
       // SAFETY: takes and returns only integers.
-      AU_UNSAFE return ::socket(AF_UNIX, SOCK_STREAM, 0);
+      AU_UNSAFE return ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+#  else
+      // SAFETY: takes and returns only integers.
+      AU_UNSAFE const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+      return cloexec_or_close(fd);
+#  endif
+    }
+
+    // The next client of a listening socket, or -1 with errno set.
+    [[nodiscard]] auto accept_client(int listener) noexcept -> int
+    {
+#  if defined(AU_PLATFORM_LINUX)
+      // SAFETY: null address and length ask for no address.
+      AU_UNSAFE return ::accept4(listener, nullptr, nullptr, SOCK_CLOEXEC);
+#  else
+      // SAFETY: null address and length ask for no address.
+      AU_UNSAFE const int fd = ::accept(listener, nullptr, nullptr);
+      return cloexec_or_close(fd);
+#  endif
     }
 
     auto set_nosigpipe(int fd) -> void
@@ -210,11 +251,19 @@ namespace au::ipc
       return ::connect(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) == 0;
     }
 
-    // SAFETY: as for connect_to.
+    // SAFETY: as for connect_to. The path is null-terminated.
     AU_UNSAFE [[nodiscard]] auto listen_on(int fd, const String &path) -> bool
     {
       const sockaddr_un addr = sockaddr_of(path);
-      return ::bind(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) == 0 && ::listen(fd, 8) == 0;
+      if (::bind(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) != 0)
+        return false;
+      // Owner-only before listen(): until then, nobody can connect.
+      if (::chmod(path.c_str(), 0600) == 0 && ::listen(fd, 8) == 0)
+        return true;
+      const int saved = errno;
+      ::unlink(path.c_str());
+      errno = saved;
+      return false;
     }
 
     [[nodiscard]] auto read_fd(i64 native, Span<u8> buffer, AU_NULL_TERMINATED const char *op) -> Result<usize>
@@ -510,10 +559,24 @@ namespace au::ipc
   AUXID_API auto pipe() -> Result<PipePair>
   {
     int fds[2] = {-1, -1};
+#  if defined(AU_PLATFORM_LINUX)
+    // SAFETY: writes the two descriptors into fds.
+    AU_UNSAFE const int status = ::pipe2(fds, O_CLOEXEC);
+#  else
     // SAFETY: writes the two descriptors into fds.
     AU_UNSAFE const int status = ::pipe(fds);
+#  endif
     if (status != 0)
       return fail(Error::os_last().ctx("ipc::pipe"));
+#  if !defined(AU_PLATFORM_LINUX)
+    if (!set_cloexec(fds[0]) || !set_cloexec(fds[1]))
+    {
+      const int saved = last_errno();
+      close_raw(fds[0]);
+      close_raw(fds[1]);
+      return fail(Error::os(saved).ctx("ipc::pipe"));
+    }
+#  endif
     return PipePair{PipeReader::adopt_native(fds[0]), PipeWriter::adopt_native(fds[1])};
   }
 
@@ -612,8 +675,6 @@ namespace au::ipc
       close_raw(fd);
       return fail(Error::os(saved).ctx("ipc::ChannelListener::bind"));
     }
-    // SAFETY: path is null-terminated.
-    AU_UNSAFE ::chmod(path.c_str(), 0600); // owner-only (contract)
 
     ChannelListener listener;
     listener.m_native = fd;
@@ -628,8 +689,7 @@ namespace au::ipc
 
     for (;;)
     {
-      // SAFETY: null address and length ask for no address.
-      AU_UNSAFE const int fd = ::accept(static_cast<int>(m_native), nullptr, nullptr);
+      const int fd = accept_client(static_cast<int>(m_native));
       if (fd >= 0)
       {
         set_nosigpipe(fd);
@@ -688,7 +748,7 @@ namespace au::ipc
 
   AUXID_API auto is_already_held(const Error &err) noexcept -> bool
   {
-    return err.domain == ErrorDomain::Os && (err.code == EWOULDBLOCK || err.code == EAGAIN || err.code == EACCES);
+    return err.domain == ErrorDomain::Os && (err.code == EWOULDBLOCK || err.code == EAGAIN);
   }
 
 #endif

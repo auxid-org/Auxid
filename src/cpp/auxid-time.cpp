@@ -35,6 +35,11 @@ namespace au::time
 
   AUXID_API auto sleep_ms(u32 milliseconds) -> void
   {
+    if (milliseconds == 0)
+    {
+      std::this_thread::yield(); // sleep_for may return at once
+      return;
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
   }
 } // namespace au::time

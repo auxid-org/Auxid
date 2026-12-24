@@ -47,6 +47,7 @@ if(NOT AUXID_SANITIZER OR AUXID_SANITIZER STREQUAL "OFF")
             NAME FreestandingSymbols
             COMMAND ${CMAKE_COMMAND}
                     "-DAUXID_NM=${CMAKE_NM}"
+                    "-DAUXID_OBJDUMP=$<$<BOOL:${CMAKE_OBJDUMP}>:${CMAKE_OBJDUMP}>"
                     "-DAUXID_OBJECTS=$<JOIN:$<TARGET_OBJECTS:auxid_core_smoke_obj>,|>|$<TARGET_FILE:libauxid-core>"
                     "-DAUXID_STRIP_UNDERSCORE=${_auxid_strip_underscore}"
                     -P "${AUXID_ROOT}/cmake/auxid_check_freestanding_symbols.cmake"

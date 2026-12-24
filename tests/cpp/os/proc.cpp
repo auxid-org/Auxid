@@ -14,6 +14,7 @@
 
 #include <csignal>
 #if !AU_PLATFORM_WINDOWS
+#  include <fcntl.h>
 #  include <unistd.h>
 #endif
 
@@ -42,6 +43,9 @@ namespace
       add_test("lifetime_group_kills", [this] { return lifetime_group_kills(); });
       add_test("lifetime_group_outlives_child", [this] { return lifetime_group_outlives_child(); });
       add_test("failed_spawn_closes_stdio", [this] { return failed_spawn_closes_stdio(); });
+#  if !AU_PLATFORM_WINDOWS
+      add_test("pipes_work_without_stdin", [this] { return pipes_work_without_stdin(); });
+#  endif
 #endif
     }
 
@@ -97,6 +101,39 @@ namespace
       return check_eq(status.unwrap().code, 42, "exit code observed") &&
              check_not(status.unwrap().abnormal, "normal exit");
     }
+
+#  if !AU_PLATFORM_WINDOWS
+    // With 0 closed, the next pipe gets that number.
+    auto pipes_work_without_stdin() -> bool
+    {
+      const int saved = ::fcntl(0, F_DUPFD_CLOEXEC, 10);
+      ::close(0);
+      auto opts = shell_opts("read line && echo got-$line");
+      opts.stdin_mode = proc::StdioMode::Piped;
+      opts.stdout_mode = proc::StdioMode::Piped;
+      opts.stderr_mode = proc::StdioMode::Null;
+      auto spawned = proc::spawn(shell_exe(), std::move(opts));
+      bool ok = check(spawned.is_ok(), "spawn ok");
+      if (ok)
+      {
+        auto process = std::move(spawned.unwrap());
+        const u8 text[] = {'h', 'i', '\n'};
+        ok = check(process.stdin_pipe().write_all(Span<const u8>(text)).is_ok(), "write to the child");
+        process.stdin_pipe().close();
+        u8 buffer[64] = {};
+        auto got = process.stdout_pipe().read(Span<u8>(buffer));
+        ok =
+            ok && check(got.is_ok(), "read from the child") && check_eq(got.unwrap(), usize{7}, "got-hi and a newline");
+        (void) process.wait();
+      }
+      if (saved >= 0)
+      {
+        ::dup2(saved, 0);
+        ::close(saved);
+      }
+      return ok;
+    }
+#  endif
 
     auto stdout_capture() -> bool
     {

@@ -42,7 +42,7 @@ Module status: `auxid.time` · `auxid.env` · `auxid.ipc` · `auxid.proc` ·
 |----|----------|
 | `monotonic_ns() -> u64` | Nanoseconds since an unspecified epoch. Never decreases within a process; unaffected by wall-clock adjustment; not comparable across processes or reboots. Cannot fail. |
 | `wall_unix_ms() -> i64` | Milliseconds since the Unix epoch, UTC. May jump (NTP, manual adjustment); never use for durations. Cannot fail. |
-| `sleep_ms(u32)` | Blocks the calling thread for **at least** the requested duration; scheduler latency may add more. `sleep_ms(0)` yields. |
+| `sleep_ms(u32)` | Blocks the calling thread for **at least** the requested duration; scheduler latency may add more. `sleep_ms(0)` lets other threads run first. |
 
 Platform notes: all three are `std::chrono`/`std::this_thread` on every
 platform (steady_clock is monotonic on all supported targets). No divergence.
@@ -84,7 +84,7 @@ Cross-platform failure conditions that products dispatch on are exposed as
 **classifier functions over raw codes** — `ipc::is_closed(err)` (peer gone:
 `ERROR_BROKEN_PIPE`/`ERROR_NO_DATA` vs `EPIPE`/`ECONNRESET`),
 `ipc::is_already_held(err)` (`ERROR_ALREADY_EXISTS` vs
-`EWOULDBLOCK`/`EACCES`). This refines the earlier "well-known constants"
+`EWOULDBLOCK`). This refines the earlier "well-known constants"
 plan: classifiers preserve the raw platform code in `Error::code` (which
 constants would have overwritten) while still giving portable dispatch. Raw
 codes remain the primary currency.
@@ -100,14 +100,14 @@ low-level seam `auxid.proc` will use for child stdio.
 
 | Op | Contract |
 |----|----------|
-| `pipe() -> Result<PipePair>` | Anonymous unidirectional pipe. `read` Ok(0) = all writers closed. |
+| `pipe() -> Result<PipePair>` | Anonymous unidirectional pipe. `read` Ok(0) = all writers closed. A child process does not inherit it, nor a channel or a lock. To hand one to a child on purpose, clear `FD_CLOEXEC` on the released descriptor (POSIX). On macOS there is a moment after creation when a child started by another thread still gets a copy. |
 | `PipeReader::read` / `PipeWriter::write` | Blocking; short writes possible; `write_all` loops. |
 | `ChannelListener::bind(name)` | Realization: `\\.\pipe\auxid.<name>` (Windows) / `<XDG_RUNTIME_DIR else /tmp>/auxid.<name>.sock` chmod 0600 (POSIX). POSIX stale-socket recovery: a connect probe that is refused marks the node stale and it is unlinked; a live owner yields an Err (`EADDRINUSE`), and so does a probe that fails in any other way; the node is then left alone. Socket node is unlinked on listener close. |
 | `ChannelListener::accept()` | Blocking; one `Channel` per client. Windows stages the next pipe instance before handing out the connected one; clients seeing `ERROR_PIPE_BUSY` wait-and-retry inside `connect`. |
 | `Channel::connect(name)` / `read` / `write` | Bidirectional byte stream. `read` Ok(0) = peer closed; `write` to a gone peer is an Err with `is_closed()` true. POSIX writes are SIGPIPE-safe (`MSG_NOSIGNAL` / `SO_NOSIGPIPE`). Caution: writing to a closed **anonymous pipe** on POSIX still raises SIGPIPE (no per-write suppression exists for pipes) — supervise child exit before writing, or ignore SIGPIPE at the application level. |
 | `InstanceLock::acquire(app_key)` | Named mutex `Local\auxid.<key>` (Windows) / `flock(LOCK_EX\|LOCK_NB)` on `<runtime>/auxid.<key>.lock` (POSIX). Losing to a live primary is an Err with `is_already_held()` true. The POSIX lock file is deliberately never unlinked (unlink-vs-flock races); the lock dies with the descriptor — including on crash, which is the point. |
 
-Security note (v1): channel/lock nodes are created owner-only on POSIX;
+Security note (v1): channel/lock nodes are owner-only on POSIX before anybody can connect;
 Windows named pipes currently use default OS ACLs — a hardening pass
 (explicit DACLs) is planned before any product ships multi-user.
 

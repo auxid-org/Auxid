@@ -256,6 +256,19 @@ namespace au::proc
       return static_cast<int>(end.get());
     }
 
+    // The child's end gets a number above 2. The child then cannot overwrite it while it sets up 0 to 2, and dup2
+    // always makes a real copy, which is what turns off close-on-exec.
+    [[nodiscard]] auto above_stdio(OwnedNative end) -> Result<OwnedNative>
+    {
+      if (fd_of(end) > 2)
+        return end;
+      // SAFETY: takes and returns only integers.
+      AU_UNSAFE const int fd = ::fcntl(fd_of(end), F_DUPFD_CLOEXEC, 3);
+      if (fd < 0)
+        return fail(Error::os_last().ctx("proc::spawn: preparing stdio"));
+      return OwnedNative(fd);
+    }
+
     [[nodiscard]] auto prepare_stdio(StdioMode mode, bool child_reads) -> Result<ChildStdio>
     {
       ChildStdio out;
@@ -268,12 +281,13 @@ namespace au::proc
         AU_UNSAFE const int null_fd = ::open("/dev/null", O_RDWR | O_CLOEXEC);
         if (null_fd < 0)
           return fail(Error::os_last().ctx("proc::spawn: opening /dev/null"));
-        out.child_end = OwnedNative(null_fd);
+        out.child_end = AU_TRY(above_stdio(OwnedNative(null_fd)));
         return out;
       }
       case StdioMode::Piped: {
         auto pair = AU_TRY(ipc::pipe());
-        out.child_end = OwnedNative(child_reads ? pair.reader.release_native() : pair.writer.release_native());
+        out.child_end =
+            AU_TRY(above_stdio(OwnedNative(child_reads ? pair.reader.release_native() : pair.writer.release_native())));
         out.parent_end = OwnedNative(child_reads ? pair.writer.release_native() : pair.reader.release_native());
         return out;
       }
@@ -688,13 +702,7 @@ namespace au::proc
         ::_exit(126);
       if (io_err.child_end.is_open() && ::dup2(fd_of(io_err.child_end), 2) < 0)
         ::_exit(126);
-      for (const ChildStdio *io : {&io_in, &io_out, &io_err})
-      {
-        if (fd_of(io->child_end) > 2)
-          ::close(fd_of(io->child_end));
-        if (io->parent_end.is_open())
-          ::close(fd_of(io->parent_end));
-      }
+      // The originals of these, and the ends of the parent, are close-on-exec.
       if (chdir_to != nullptr && ::chdir(chdir_to) != 0)
         ::_exit(126);
       if (opts.env.has_value())

@@ -13,7 +13,11 @@
 # runtime (operator new, __cxa_guard_acquire, __cxa_atexit, TLS) or the C library shows
 # up here.
 #
+# Constructors of globals and thread-local variables can leave only a section behind, and no
+# symbol. With AUXID_OBJDUMP, those sections are refused too (ELF, Mach-O and WebAssembly).
+#
 #   -DAUXID_NM=<nm>                  nm or llvm-nm
+#   -DAUXID_OBJDUMP=<objdump>        optional, objdump or llvm-objdump
 #   -DAUXID_OBJECTS=<a|b|...>        objects and archives, separated by '|'
 #   -DAUXID_STRIP_UNDERSCORE=ON|OFF  Mach-O prefixes every C symbol with '_'
 
@@ -92,6 +96,28 @@ foreach(_input IN LISTS _inputs)
         endif()
     endforeach()
 endforeach()
+
+if(AUXID_OBJDUMP)
+    foreach(_input IN LISTS _inputs)
+        execute_process(
+            COMMAND "${AUXID_OBJDUMP}" -h "${_input}"
+            OUTPUT_VARIABLE _out
+            ERROR_VARIABLE _err
+            RESULT_VARIABLE _rc
+        )
+        if(NOT _rc EQUAL 0)
+            message(FATAL_ERROR "auxid_check_freestanding_symbols: ${AUXID_OBJDUMP} failed on '${_input}':\n${_err}")
+        endif()
+        string(REGEX MATCHALL
+            "[ \t](\\.init_array|\\.fini_array|\\.ctors|\\.dtors|\\.tbss|\\.tdata|__mod_init_func|__init_offsets|__thread_[a-z]+)[^ \t\n]*"
+            _sections "${_out}")
+        if(_sections)
+            list(REMOVE_DUPLICATES _sections)
+            message(FATAL_ERROR
+                "auxid_check_freestanding_symbols: '${_input}' has a constructor of a global, or a thread-local variable:${_sections}")
+        endif()
+    endforeach()
+endif()
 
 list(REMOVE_DUPLICATES _undefined)
 set(_violations "")

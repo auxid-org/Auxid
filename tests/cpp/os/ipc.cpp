@@ -13,7 +13,9 @@
 
 #include <cstring>
 #if !AU_PLATFORM_WINDOWS
+#  include <fcntl.h>
 #  include <sys/stat.h>
+#  include <unistd.h>
 #endif
 
 import auxid;
@@ -52,6 +54,9 @@ namespace
       add_test("instance_lock", [this] { return instance_lock(); });
 #  if !AU_PLATFORM_WINDOWS
       add_test("bind_keeps_unreachable_socket", [this] { return bind_keeps_unreachable_socket(); });
+      add_test("socket_is_owner_only", [this] { return socket_is_owner_only(); });
+      add_test("no_descriptor_is_inherited", [this] { return no_descriptor_is_inherited(); });
+      add_test("no_access_is_not_held", [this] { return no_access_is_not_held(); });
 #  endif
 #endif
     }
@@ -70,6 +75,73 @@ namespace
 #else
 
 #  if !AU_PLATFORM_WINDOWS
+    [[nodiscard]] static auto node_path(const String &name, const char *suffix) -> String
+    {
+      String path = env::get_or("XDG_RUNTIME_DIR", "/tmp");
+      path.append("/auxid.");
+      path.append(name);
+      // SAFETY: each caller passes a literal.
+      AU_UNSAFE path.append(suffix);
+      return path;
+    }
+
+    auto socket_is_owner_only() -> bool
+    {
+      const String name = String::format("test-mode-{}", time::monotonic_ns());
+      auto listener = ipc::ChannelListener::bind(name);
+      if (!check(listener.is_ok(), "bind ok"))
+        return false;
+      struct stat info{};
+      return check(::stat(node_path(name, ".sock").c_str(), &info) == 0, "the node exists") &&
+             check_eq(static_cast<int>(info.st_mode & 0777), 0600, "only the owner may connect");
+    }
+
+    [[nodiscard]] static auto inheritable_descriptors() -> int
+    {
+      int count = 0;
+      for (int fd = 0; fd < 256; fd++)
+      {
+        const int flags = ::fcntl(fd, F_GETFD);
+        if (flags >= 0 && (flags & FD_CLOEXEC) == 0)
+          count++;
+      }
+      return count;
+    }
+
+    auto no_descriptor_is_inherited() -> bool
+    {
+      const int before = inheritable_descriptors();
+      const String name = String::format("test-exec-{}", time::monotonic_ns());
+      auto pair = ipc::pipe();
+      auto listener = ipc::ChannelListener::bind(name);
+      if (!check(pair.is_ok() && listener.is_ok(), "pipe and listener"))
+        return false;
+      auto client = ipc::Channel::connect(name);
+      if (!check(client.is_ok(), "connected"))
+        return false;
+      auto server = listener.unwrap().accept();
+      auto lock = ipc::InstanceLock::acquire(name);
+      return check(server.is_ok() && lock.is_ok(), "accepted, and locked") &&
+             check_eq(inheritable_descriptors(), before, "a child gets none of them");
+    }
+
+    auto no_access_is_not_held() -> bool
+    {
+      if (::geteuid() == 0)
+        return true; // root may open everything
+      const String key = String::format("test-noaccess-{}", time::monotonic_ns());
+      const String path = node_path(key, ".lock");
+      const int fd = ::open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0);
+      if (!check(fd >= 0, "made a lock file without access"))
+        return false;
+      ::close(fd);
+      auto lock = ipc::InstanceLock::acquire(key);
+      const bool ok = check(lock.is_err(), "acquire is an Err") &&
+                      check_not(ipc::is_already_held(lock.unwrap_err()), "but nobody holds the lock");
+      ::unlink(path.c_str());
+      return ok;
+    }
+
     auto bind_keeps_unreachable_socket() -> bool
     {
       const String name = String::format("test-bind-{}", time::monotonic_ns());
