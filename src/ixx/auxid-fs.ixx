@@ -91,14 +91,14 @@ namespace au::filesystem::_internal
 export namespace au::filesystem
 {
   // A path from UTF-8 text, such as a String.
-  AUXID_API [[nodiscard]] auto make_path(StringView text) -> Path;
+  [[nodiscard]] AUXID_API auto make_path(StringView text) -> Path;
 
   // A larger file is an error, unless the caller asks for another limit.
   inline constexpr usize K_DEFAULT_LIMIT = usize{1} << 30;
 
   // Everything in a file, byte for byte. It need not be text.
-  AUXID_API [[nodiscard]] auto read_file(const Path &p, usize limit = K_DEFAULT_LIMIT) -> Result<String>;
-  AUXID_API [[nodiscard]] auto read_file(StringView path, usize limit = K_DEFAULT_LIMIT) -> Result<String>;
+  [[nodiscard]] AUXID_API auto read_file(const Path &p, usize limit = K_DEFAULT_LIMIT) -> Result<String>;
+  [[nodiscard]] AUXID_API auto read_file(StringView path, usize limit = K_DEFAULT_LIMIT) -> Result<String>;
 
   // Makes the file if there is none. What was in it before is gone, also if this fails.
   AUXID_API auto write_file(const Path &p, StringView data) -> Result<void>;
