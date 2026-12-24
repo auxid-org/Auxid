@@ -288,9 +288,10 @@ export namespace au::detail
 {
   // Writes UTF-8 text to the standard streams, where C++23 code would use
   // std::print. A Windows console receives it as UTF-16, so it shows correctly
-  // whatever the active code page. Never allocates.
-  AUXID_API auto write_stdout(std::string_view text) noexcept -> void;
-  AUXID_API auto write_stderr(std::string_view text) noexcept -> void;
+  // whatever the active code page. Never allocates. False: not everything was written.
+  // Programs use au::io::print, which returns an error.
+  AUXID_API auto write_stdout(std::string_view text) noexcept -> bool;
+  AUXID_API auto write_stderr(std::string_view text) noexcept -> bool;
 } // namespace au::detail
 #endif
 

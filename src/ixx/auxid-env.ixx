@@ -50,6 +50,10 @@ export namespace au::env
 
   AUXID_API auto unset(StringView name) -> Result<void>;
 
+  // The program's command line, as main() gets it: the first element is the program. Always UTF-8, also on Windows,
+  // where main() gets the old code page. Not available in a WebAssembly sandbox.
+  AUXID_API auto arguments() -> Result<Vec<String>>;
+
   // Absolute path of the running executable image.
   AUXID_API auto executable_path() -> Result<filesystem::Path>;
 

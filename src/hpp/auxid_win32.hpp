@@ -42,6 +42,8 @@ extern "C"
   int __stdcall GetConsoleMode(void *handle, unsigned long *mode);
   int __stdcall WriteConsoleW(void *console, const void *text, unsigned long units, unsigned long *written,
                               void *reserved);
+  int __stdcall ReadConsoleW(void *console, void *text, unsigned long units, unsigned long *read, void *input_control);
+  wchar_t *__stdcall GetCommandLineW(void);
 
   // kernel32 — UTF-8 <-> UTF-16
   int __stdcall MultiByteToWideChar(unsigned int code_page, unsigned long flags, const char *multi_byte,

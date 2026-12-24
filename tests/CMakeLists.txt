@@ -82,3 +82,18 @@ if(NOT EMSCRIPTEN)
         COMPILE_DEFINITIONS "$<$<PLATFORM_ID:Linux>:_DEFAULT_SOURCE>;$<$<PLATFORM_ID:Linux>:_GNU_SOURCE>")
     add_test(NAME HeapStart COMMAND HeapStart)
 endif()
+
+# Arguments, standard input and standard output. In the directory of TestSuite, next to its DLLs.
+if(NOT EMSCRIPTEN)
+    add_executable(Console "cpp/console/main.cpp")
+    target_link_libraries(Console PRIVATE libauxid)
+    set_target_properties(Console PROPERTIES CXX_SCAN_FOR_MODULES ON)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_link_options(Console PRIVATE "LINKER:--allow-multiple-definition")
+    endif()
+    add_dependencies(Console TestSuite)
+    add_test(NAME Console COMMAND ${CMAKE_COMMAND}
+        "-DPROGRAM=$<TARGET_FILE:Console>"
+        "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/cpp/console/input.txt"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cpp/console/run.cmake")
+endif()

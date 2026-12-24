@@ -14,6 +14,7 @@ module;
 #include <auxid_win32.hpp>
 
 #include <cerrno>
+#include <cstdio>
 #include <cstdlib>
 // Textual <filesystem>: this TU does Path codegen; relying only on the
 // module-imported declarations ICEs Homebrew LLVM 22.1.8 on macOS
@@ -25,6 +26,7 @@ module;
 #if !AU_PLATFORM_WINDOWS
 #  include <unistd.h>
 #  if defined(AU_PLATFORM_APPLE)
+#    include <crt_externs.h>
 #    include <mach-o/dyld.h>
 #  endif
 #endif
@@ -133,6 +135,78 @@ namespace au::env
     return {};
   }
 
+  AUXID_API auto arguments() -> Result<Vec<String>>
+  {
+    // SAFETY: returns the null-terminated command line, which nothing changes while the program runs.
+    AU_UNSAFE const wchar_t *line = ::GetCommandLineW();
+    if (line == nullptr)
+      return fail("env::arguments: the program has no command line");
+    usize length = 0;
+    // SAFETY: stops at the terminator.
+    AU_UNSAFE while (line[length] != L'\0')++ length;
+    if (length > win32::MAX_TEXT_)
+      return fail("env::arguments: the command line is unreasonably long");
+    const String text = wide_to_utf8(line, length);
+
+    // The rules of Microsoft's C library.
+    Vec<String> result;
+    usize at = 0;
+    bool quoted = false;
+
+    // The program: quotes only group, and a backslash is a backslash.
+    String program;
+    for (; at < text.size() && (quoted || (text[at] != ' ' && text[at] != '\t')); ++at)
+    {
+      if (text[at] == '"')
+        quoted = !quoted;
+      else
+        program.push_back(text[at]);
+    }
+    result.push_back(std::move(program));
+
+    for (;;)
+    {
+      while (at < text.size() && (text[at] == ' ' || text[at] == '\t'))
+        ++at;
+      if (at >= text.size())
+        return result;
+
+      String argument;
+      quoted = false;
+      while (at < text.size() && (quoted || (text[at] != ' ' && text[at] != '\t')))
+      {
+        usize backslashes = 0;
+        for (; at < text.size() && text[at] == '\\'; ++at)
+          ++backslashes;
+        const bool quote = at < text.size() && text[at] == '"';
+        // Before a quote, two backslashes mean one, and a single one makes the quote a character.
+        for (usize i = 0; i < (quote ? backslashes / 2 : backslashes); ++i)
+          argument.push_back('\\');
+        if (!quote)
+        {
+          if (backslashes == 0)
+          {
+            argument.push_back(text[at]);
+            ++at;
+          }
+          continue;
+        }
+        ++at;
+        if (backslashes % 2 != 0)
+          argument.push_back('"');
+        else if (quoted && at < text.size() && text[at] == '"')
+        {
+          // Two quotes inside of quotes are one character.
+          argument.push_back('"');
+          ++at;
+        }
+        else
+          quoted = !quoted;
+      }
+      result.push_back(std::move(argument));
+    }
+  }
+
   AUXID_API auto unset(StringView name) -> Result<void>
   {
     const Vec<wchar_t> wname = utf8_to_wide(name);
@@ -192,6 +266,54 @@ namespace au::env
     if (status != 0)
       return fail(Error::os_last().ctx("env::set"));
     return {};
+  }
+
+  AUXID_API auto arguments() -> Result<Vec<String>>
+  {
+#  if defined(AU_PLATFORM_WASM)
+    return fail("env::arguments: not available in a wasm sandbox");
+#  elif defined(AU_PLATFORM_APPLE)
+    // SAFETY: both point to variables that exist as long as the program runs.
+    AU_UNSAFE const int count = *::_NSGetArgc();
+    // SAFETY: as above.
+    AU_UNSAFE char **const values = *::_NSGetArgv();
+    Vec<String> result;
+    for (int i = 0; i < count; ++i)
+    {
+      // SAFETY: argv holds count null-terminated strings.
+      AU_UNSAFE result.push_back(String(values[i]));
+    }
+    return result;
+#  else
+    // SAFETY: both strings are literals.
+    AU_UNSAFE std::FILE *file = std::fopen("/proc/self/cmdline", "rbe");
+    if (file == nullptr)
+      return fail(Error::os_last().ctx("env::arguments"));
+    // Every argument ends with a zero byte, also an empty one.
+    Vec<String> result;
+    String argument;
+    for (;;)
+    {
+      // SAFETY: file is open until the fclose below.
+      AU_UNSAFE const int c = std::getc(file);
+      if (c == EOF)
+        break;
+      if (c == 0)
+      {
+        result.push_back(std::move(argument));
+        argument = String();
+      }
+      else
+        argument.push_back(static_cast<char>(c));
+    }
+    // SAFETY: as above.
+    AU_UNSAFE const bool failed = std::ferror(file) != 0;
+    // SAFETY: opened above, and not used after this.
+    AU_UNSAFE std::fclose(file);
+    if (failed)
+      return fail("env::arguments: could not read /proc/self/cmdline");
+    return result;
+#  endif
   }
 
   AUXID_API auto unset(StringView name) -> Result<void>

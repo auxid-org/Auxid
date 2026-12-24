@@ -187,6 +187,7 @@ set(AUXID_IMPL_MODULES
     cpp/auxid-thread.cpp
     cpp/auxid-time.cpp
     cpp/auxid-env.cpp
+    cpp/auxid-io.cpp
     cpp/auxid-ipc.cpp
     cpp/auxid-proc.cpp
     cpp/auxid-dl.cpp
@@ -237,6 +238,7 @@ target_sources(libauxid
             "${AUXID_ROOT}/src/ixx/auxid-fs.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-time.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-env.ixx"
+            "${AUXID_ROOT}/src/ixx/auxid-io.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-ipc.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-proc.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-dl.ixx"

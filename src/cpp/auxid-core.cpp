@@ -34,7 +34,7 @@ namespace au::detail
 #  if AU_PLATFORM_WINDOWS
     // Splits on UTF-8 boundaries so a code point never straddles two chunks; a
     // chunk of N bytes never needs more than N UTF-16 units.
-    auto write_console(void *console, std::string_view text) noexcept -> void
+    auto write_console(void *console, std::string_view text) noexcept -> bool
     {
       constexpr usize chunk_size = 1024;
       wchar_t wide[chunk_size];
@@ -62,18 +62,19 @@ namespace au::detail
           // SAFETY: `at` has `left` converted units behind it.
           AU_UNSAFE const int done = ::WriteConsoleW(console, at, left, &written, nullptr);
           if (done == 0 || written == 0)
-            return;
+            return false;
           // SAFETY: written <= left, so `at` stays inside wide or one past the converted units.
           AU_UNSAFE at += written;
           left -= written;
         }
         text.remove_prefix(n);
       }
+      return true;
     }
 #  endif
 
     // SAFETY: the two callers below pass stdout or stderr, which stay open.
-    AU_UNSAFE auto write_text(std::FILE *stream, std::string_view text) noexcept -> void
+    AU_UNSAFE auto write_text(std::FILE *stream, std::string_view text) noexcept -> bool
     {
 #  if AU_PLATFORM_WINDOWS
       const int fd = ::_fileno(stream);
@@ -87,25 +88,24 @@ namespace au::detail
         if (is_console != 0)
         {
           std::fflush(stream);
-          write_console(handle, text);
-          return;
+          return write_console(handle, text);
         }
       }
 #  endif
-      std::fwrite(text.data(), 1, text.size(), stream);
+      return std::fwrite(text.data(), 1, text.size(), stream) == text.size();
     }
   } // namespace
 
-  AUXID_API auto write_stdout(std::string_view text) noexcept -> void
+  AUXID_API auto write_stdout(std::string_view text) noexcept -> bool
   {
     // SAFETY: the C library's stream, which locks itself.
-    AU_UNSAFE write_text(stdout, text);
+    AU_UNSAFE return write_text(stdout, text);
   }
 
-  AUXID_API auto write_stderr(std::string_view text) noexcept -> void
+  AUXID_API auto write_stderr(std::string_view text) noexcept -> bool
   {
     // SAFETY: the C library's stream, which locks itself.
-    AU_UNSAFE write_text(stderr, text);
+    AU_UNSAFE return write_text(stderr, text);
   }
 } // namespace au::detail
 

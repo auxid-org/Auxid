@@ -151,7 +151,8 @@ The buffer, the arena and its handles have lifetimes, so the validator refuses c
 | [`auxid.thread`](src/ixx/auxid-thread.ixx) | `Thread`, `JThread`, `LockGuard`, `Logger`, thread setup |
 | [`auxid.fs`](src/ixx/auxid-fs.ixx) | `std::filesystem` calls that return `Result` |
 | [`auxid.time`](src/ixx/auxid-time.ixx) | `monotonic_ns`, `wall_unix_ms`, `sleep_ms` |
-| [`auxid.env`](src/ixx/auxid-env.ixx) | Environment variables, `executable_path`, standard directories |
+| [`auxid.env`](src/ixx/auxid-env.ixx) | Environment variables, `arguments`, `executable_path`, standard directories |
+| [`auxid.io`](src/ixx/auxid-io.ixx) | Standard input and output: `print`, `print_error`, `flush`, `read_line`, `read_all` |
 | [`auxid.ipc`](src/ixx/auxid-ipc.ixx) | Pipes, `Channel`, `ChannelListener`, `InstanceLock` |
 | [`auxid.proc`](src/ixx/auxid-proc.ixx) | `spawn`, `Process`, and `LifetimeGroup`, which ends child processes when it closes |
 | [`auxid.dl`](src/ixx/auxid-dl.ixx) | `Library`: open, look up a symbol, close |
