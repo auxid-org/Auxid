@@ -136,16 +136,22 @@ protected:
         list.push_back(x);
         return static_cast<i32>(list.size());
       };
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
       auto thread = Thread::create([w = std::move(work)]() mutable -> void { static_cast<void>(w(3)); });
       if (!check(thread.is_ok(), "the thread starts"))
         return false;
       thread.unwrap().join();
       return true;
+#else
+      return check(work(3) == 3, "there are no threads here");
+#endif
     }
 
     auto dyn_box() -> bool
     {
+#if !defined(_WIN32)
       static_assert(sizeof(Box<Square>) == sizeof(void *), "a plain Box stays one pointer");
+#endif
       i32 gone = 0;
       {
         Vec<DynBox<Shape>> shapes;

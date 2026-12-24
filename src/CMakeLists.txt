@@ -35,6 +35,9 @@ include(GNUInstallDirs)
 function(_auxid_check_arithmetic target)
     if(AUXID_CHECKED_ARITHMETIC)
         set(kinds "signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,array-bounds")
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            string(REPLACE "array-bounds" "bounds" kinds "${kinds}") # GCC's name for it
+        endif()
         target_compile_options(${target} PUBLIC
             "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize=${kinds}>"
             "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize-trap=${kinds}>"
