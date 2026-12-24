@@ -88,7 +88,7 @@ namespace
   {
     usize fields = 0;
     bool found_root = false;
-    for (const StringView field : StringView("  console=ttyS0  ROOT=/dev/sda1 quiet ").split(" "))
+    for (const StringView field : StringView("  console=ttyS0  ROOT=/dev/sda1 quiet ").words())
     {
       ++fields;
       const usize eq = field.find('=');

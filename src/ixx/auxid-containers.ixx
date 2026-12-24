@@ -152,13 +152,13 @@ export namespace au
   struct StringView;
   class SplitView;
 
-  // How StringView::split treats empty tokens.
-  enum class SplitMode : u8
+  // What StringView's split(), split_any(), words() and lines() look for.
+  enum class SplitAt : u8
   {
-    // Runs of delimiters count as one, and no token is empty: "a,,b," gives "a", "b".
-    SkipEmpty,
-    // Every delimiter ends a token: "a,,b," gives "a", "", "b", "".
-    KeepEmpty,
+    Text,
+    AnyChar,
+    Space,
+    LineBreak,
   };
 } // namespace au
 
@@ -511,9 +511,21 @@ public:
       AU_UNSAFE return StringView(m_ptr + first, find_last_not_of(set) - first + 1);
     }
 
-    // The tokens between chars of delimiters, as views into this one, produced lazily:
-    //   for (StringView field : line.split(" \t")) ...
-    [[nodiscard]] constexpr auto split(StringView delimiters, SplitMode mode = SplitMode::SkipEmpty) const -> SplitView;
+    // The parts between the separators, also the empty ones: "a, b".split(", ") gives "a", "b", and
+    // "a,,b,".split(",") gives "a", "", "b", "". An empty separator is never found.
+    // Like the three below, it gives views into this text, one after the other:
+    //   for (const StringView field : line.split(",")) ...
+    [[nodiscard]] constexpr auto split(StringView separator) const -> SplitView;
+
+    // As split(), but each of these characters is a separator: "a=1;b".split_any("=;") gives "a", "1", "b".
+    [[nodiscard]] constexpr auto split_any(StringView separators) const -> SplitView;
+
+    // The parts between spaces, tabs and line breaks. None of them is empty: "  a  b " gives "a", "b".
+    [[nodiscard]] constexpr auto words() const -> SplitView;
+
+    // The lines, without their line breaks, which are "\n" or "\r\n". Empty lines are there too, but nothing comes
+    // after the last line break: "a\n\nb\n" gives "a", "", "b".
+    [[nodiscard]] constexpr auto lines() const -> SplitView;
 
 private:
     const char *m_ptr = nullptr;
@@ -527,7 +539,8 @@ template<> inline constexpr bool std::ranges::enable_borrowed_range<au::StringVi
 export namespace au
 {
 
-  // StringView::split's result: a forward range of StringView, ending at std::default_sentinel.
+  // The result of StringView's split(), split_any(), words() and lines(): a forward range of StringView, ending at
+  // std::default_sentinel.
   class AU_SEND("reads characters that nobody changes") AU_SYNC("reads characters that nobody changes") SplitView
   {
 public:
@@ -570,54 +583,51 @@ public:
   private:
       friend class SplitView;
 
-      constexpr Iterator(StringView text, StringView delimiters, SplitMode mode)
-          : m_text(text), m_delimiters(delimiters), m_mode(mode), m_done(false)
+      constexpr Iterator(StringView text, StringView separator, SplitAt at)
+          : m_text(text), m_separator(separator), m_at(at), m_done(false)
       {
         advance();
       }
 
       constexpr auto advance() -> void
       {
-        if (m_mode == SplitMode::SkipEmpty)
-        {
-          m_next = m_text.find_first_not_of(m_delimiters, m_next);
-          if (m_next == StringView::npos)
-          {
-            m_done = true;
-            return;
-          }
-        }
-        // m_next past the end: the token that ended the text has been given.
-        else if (m_next > m_text.size())
+        if (m_at == SplitAt::Space)
+          m_next = m_text.find_first_not_of(m_separator, m_next);
+        // Past the end, or npos: the part that ended the text has been given. A last line may also end at the end.
+        if (m_next > m_text.size() || (m_at == SplitAt::LineBreak && m_next == m_text.size()))
         {
           m_done = true;
           return;
         }
-        usize end = m_text.find_first_of(m_delimiters, m_next);
-        if (end == StringView::npos)
-          end = m_text.size();
+        const bool whole = m_at == SplitAt::Text || m_at == SplitAt::LineBreak;
+        const usize found = whole && m_separator.empty() ? StringView::npos
+                            : whole                      ? m_text.find(m_separator, m_next)
+                                                         : m_text.find_first_of(m_separator, m_next);
+        const usize end = found == StringView::npos ? m_text.size() : found;
         // SAFETY: m_next <= end <= m_text.size().
         AU_UNSAFE m_token = StringView(m_text.data() + m_next, end - m_next);
-        m_next = end + 1;
+        if (m_at == SplitAt::LineBreak && found != StringView::npos && m_token.ends_with("\r"))
+          m_token = m_token.substr(0, m_token.size() - 1);
+        m_next = end + (whole && found != StringView::npos ? m_separator.size() : 1);
       }
 
       StringView m_text;
-      StringView m_delimiters;
+      StringView m_separator;
       StringView m_token;
       usize m_next = 0;
-      SplitMode m_mode = SplitMode::SkipEmpty;
+      SplitAt m_at = SplitAt::Text;
       // Default-constructed iterators are past the end.
       bool m_done = true;
     };
 
-    constexpr SplitView(StringView text, StringView delimiters, SplitMode mode)
-        : m_text(text), m_delimiters(delimiters), m_mode(mode)
+    constexpr SplitView(StringView text, StringView separator, SplitAt at)
+        : m_text(text), m_separator(separator), m_at(at)
     {
     }
 
     [[nodiscard]] constexpr auto begin() const -> Iterator
     {
-      return Iterator(m_text, m_delimiters, m_mode);
+      return Iterator(m_text, m_separator, m_at);
     }
 
     [[nodiscard]] constexpr auto end() const -> std::default_sentinel_t
@@ -627,13 +637,28 @@ public:
 
 private:
     StringView m_text;
-    StringView m_delimiters;
-    SplitMode m_mode;
+    StringView m_separator;
+    SplitAt m_at;
   };
 
-  constexpr auto StringView::split(StringView delimiters, SplitMode mode) const -> SplitView
+  constexpr auto StringView::split(StringView separator) const -> SplitView
   {
-    return SplitView(*this, delimiters, mode);
+    return SplitView(*this, separator, SplitAt::Text);
+  }
+
+  constexpr auto StringView::split_any(StringView separators) const -> SplitView
+  {
+    return SplitView(*this, separators, SplitAt::AnyChar);
+  }
+
+  constexpr auto StringView::words() const -> SplitView
+  {
+    return SplitView(*this, " \t\n\v\f\r", SplitAt::Space);
+  }
+
+  constexpr auto StringView::lines() const -> SplitView
+  {
+    return SplitView(*this, "\n", SplitAt::LineBreak);
   }
 
   auto hash_string_view(StringView sv) -> u64
@@ -1341,10 +1366,25 @@ public:
       return StringView(*this).trim(set);
     }
 
-    // The tokens between chars of delimiters, as views into this one, like StringView::split.
-    [[nodiscard]] auto split(StringView delimiters, SplitMode mode = SplitMode::SkipEmpty) const -> SplitView
+    // These four give views into this text, as those of StringView do.
+    [[nodiscard]] auto split(StringView separator) const -> SplitView
     {
-      return StringView(*this).split(delimiters, mode);
+      return StringView(*this).split(separator);
+    }
+
+    [[nodiscard]] auto split_any(StringView separators) const -> SplitView
+    {
+      return StringView(*this).split_any(separators);
+    }
+
+    [[nodiscard]] auto words() const -> SplitView
+    {
+      return StringView(*this).words();
+    }
+
+    [[nodiscard]] auto lines() const -> SplitView
+    {
+      return StringView(*this).lines();
     }
 
     // Formatting uses the vendored {fmt}, in both libraries: fmt's format syntax, and a type of
@@ -2228,7 +2268,7 @@ export namespace au
   }
 
   // The number that a text says, such as "42" or "-7". Anything else in the text is an error, also a space or a '+',
-  // and so is a number that does not fit.
+  // and so is a number that does not fit. "-0" is 0. parse_digits() takes no sign.
   //
   //   const u16 port = AU_TRY(parse_int<u16>(text));
   template<CheckedInteger T> [[nodiscard]] auto parse_int(StringView text, u32 base = 10) -> Result<T>
@@ -2258,6 +2298,16 @@ export namespace au
     if (!fits)
       return fail(Error::arithmetic());
     return out;
+  }
+
+  // As parse_int, but takes digits only, whatever T is: "-7", "-0" and "+7" are errors.
+  //
+  //   const i64 seconds = AU_TRY(parse_digits<i64>(text));
+  template<CheckedInteger T> [[nodiscard]] auto parse_digits(StringView text, u32 base = 10) -> Result<T>
+  {
+    if (text.starts_with("-"))
+      return fail(Error(ErrorDomain::Parse, 0, "not a number"));
+    return parse_int<T>(text, base);
   }
 
   // From one kind of number to another. A floating-point number loses its fraction, and NaN is an error.

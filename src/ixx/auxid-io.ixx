@@ -37,8 +37,9 @@ export namespace au::io
   // Hands everything printed so far to the system.
   AUXID_API auto flush() -> Result<void>;
 
-  // The next line of standard input, without its line break. Empty Option: there is no more input.
-  // A line with more than `limit` bytes is an error, and the rest of it stays unread.
+  // The next line of standard input, without its line break, which is "\n" or "\r\n". A "\r" anywhere else stays, also
+  // at the end of the input, as in Rust's lines(). Empty Option: there is no more input. A line with more than `limit`
+  // bytes is an error, and the rest of it stays unread.
   AUXID_API auto read_line(usize limit = K_DEFAULT_LIMIT) -> Result<Option<String>>;
 
   // Everything that is left of standard input.

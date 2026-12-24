@@ -27,7 +27,7 @@ namespace
   static_assert(StringView("a=b;c").find_first_of(";=") == 1 && StringView("  x").find_first_not_of(" ") == 2);
   static_assert(StringView("  padded \t\n").trim() == StringView("padded"));
   static_assert(StringView("a,b").contains(',') && !StringView("a,b").contains("ba"));
-  static_assert(std::ranges::distance(StringView("a b  c").split(" ")) == 3);
+  static_assert(std::ranges::distance(StringView("a b  c").words()) == 3);
   static_assert(std::input_iterator<SplitView::Iterator>);
 
   // The tokens of a split, collected.
@@ -62,8 +62,10 @@ namespace
       add_test("find_of_sets", [this] { return find_of_sets(); });
       add_test("order", [this] { return order(); });
       add_test("trim", [this] { return trim(); });
-      add_test("split_skip_empty", [this] { return split_skip_empty(); });
-      add_test("split_keep_empty", [this] { return split_keep_empty(); });
+      add_test("split_at_text", [this] { return split_at_text(); });
+      add_test("split_at_any", [this] { return split_at_any(); });
+      add_test("words", [this] { return words(); });
+      add_test("lines", [this] { return lines(); });
       add_test("split_views_into_text", [this] { return split_views_into_text(); });
     }
 
@@ -107,24 +109,40 @@ namespace
              check_eq(StringView("--x-y--").trim("-"), StringView("x-y"), "custom set keeps inner chars");
     }
 
-    auto split_skip_empty() -> bool
+    auto split_at_text() -> bool
     {
-      return check(same(tokens(StringView(",,a,b,,cd,").split(",")), {"a", "b", "cd"}), "runs collapse") &&
-             check(same(tokens(StringView("one two\tthree").split(" \t")), {"one", "two", "three"}),
-                   "several delimiters") &&
-             check(same(tokens(StringView("solo").split(",")), {"solo"}), "no delimiter") &&
-             check(tokens(StringView("").split(",")).empty(), "empty text") &&
-             check(tokens(StringView(",,,").split(",")).empty(), "only delimiters");
+      return check(same(tokens(StringView(",,a,b,,cd,").split(",")), {"", "", "a", "b", "", "cd", ""}),
+                   "every separator ends a part") &&
+             check(same(tokens(StringView("a, b,c, ").split(", ")), {"a", "b,c", ""}), "the whole separator") &&
+             check(same(tokens(StringView("aaaaa").split("aa")), {"", "", "a"}), "from left to right") &&
+             check(same(tokens(StringView("a=1").split("=")), {"a", "1"}), "key and value") &&
+             check(same(tokens(StringView("").split(",")), {""}), "empty text is one empty part") &&
+             check(same(tokens(StringView(",").split(",")), {"", ""}), "one separator, two parts") &&
+             check(same(tokens(StringView("ab").split("abc")), {"ab"}), "a separator that is too long") &&
+             check(same(tokens(StringView("ab").split("")), {"ab"}), "an empty separator");
     }
 
-    auto split_keep_empty() -> bool
+    auto split_at_any() -> bool
     {
-      const auto keep = SplitMode::KeepEmpty;
-      return check(same(tokens(StringView(",,a,b,,cd,").split(",", keep)), {"", "", "a", "b", "", "cd", ""}),
-                   "every delimiter ends a token") &&
-             check(same(tokens(StringView("a=1").split("=", keep)), {"a", "1"}), "key and value") &&
-             check(same(tokens(StringView("").split(",", keep)), {""}), "empty text is one empty token") &&
-             check(same(tokens(StringView(",").split(",", keep)), {"", ""}), "one delimiter, two tokens");
+      return check(same(tokens(StringView("a=1;;b").split_any("=;")), {"a", "1", "", "b"}), "several separators") &&
+             check(same(tokens(StringView("").split_any("=;")), {""}), "empty text") &&
+             check(same(tokens(StringView("ab").split_any("")), {"ab"}), "no separators");
+    }
+
+    auto words() -> bool
+    {
+      return check(same(tokens(StringView("  one two\t\r\nthree ").words()), {"one", "two", "three"}), "words") &&
+             check(same(tokens(StringView("solo").words()), {"solo"}), "one word") &&
+             check(tokens(StringView("").words()).empty() && tokens(StringView(" \t \n").words()).empty(), "no word");
+    }
+
+    auto lines() -> bool
+    {
+      return check(same(tokens(StringView("a\n\nb\n").lines()), {"a", "", "b"}), "nothing after the last break") &&
+             check(same(tokens(StringView("a\nb").lines()), {"a", "b"}), "no break at the end") &&
+             check(same(tokens(StringView("a\r\nb\rc\r\r\nd\r").lines()), {"a", "b\rc\r", "d\r"}),
+                   "carriage returns") &&
+             check(tokens(StringView("").lines()).empty() && same(tokens(StringView("\n").lines()), {""}), "empty");
     }
 
     auto split_views_into_text() -> bool

@@ -70,7 +70,11 @@ namespace
              check(is(parse_int<u64>("18446744073709551615"), std::numeric_limits<u64>::max()), "the largest u64") &&
              check(fails(parse_int<u64>("18446744073709551616")), "too large for u64") &&
              check(is(parse_int<u32>("fF", 16), 255u) && is(parse_int<u32>("101", 2), 5u), "other bases") &&
-             check(wrong(parse_int<u32>("12", 2)), "a digit that the base does not have");
+             check(wrong(parse_int<u32>("12", 2)), "a digit that the base does not have") &&
+             check(is(parse_digits<i64>("007"), i64{7}) && is(parse_digits<u32>("ff", 16), 255u), "digits") &&
+             check(wrong(parse_digits<i64>("-0")) && wrong(parse_digits<i64>("-7")) && wrong(parse_digits<i64>("+7")) &&
+                       wrong(parse_digits<i64>("")) && fails(parse_digits<i64>("9223372036854775808")),
+                   "digits only");
     }
 
     template<typename T, typename U> auto pairs() -> bool
