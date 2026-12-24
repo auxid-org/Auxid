@@ -13,12 +13,13 @@ module;
 
 #include <algorithm>
 #include <auxid/format.hpp>
-#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <vector>
 
 module auxid.test;
+
+import auxid.env;
 
 namespace au::test
 {
@@ -73,13 +74,12 @@ namespace au::test::impl
 
   AUXID_API auto is_wanted(std::string_view block, std::string_view name) -> bool
   {
-    // SAFETY: getenv gives null or a null-terminated string, which stays while nobody changes the environment. Tests
-    // that do so change it back.
-    AU_UNSAFE const char *text = std::getenv("AUXID_TEST");
-    if (text == nullptr)
+    // Not getenv, which does not see what env::set changed on Windows.
+    const Option<String> found = env::find("AUXID_TEST");
+    if (!found.has_value())
       return true;
-    // SAFETY: as above. It is copied, so nothing depends on the environment after this.
-    AU_UNSAFE const std::string wanted(text);
+    // SAFETY: the chars and the length of one string.
+    AU_UNSAFE const std::string wanted(found->data(), found->size());
     std::string full(block);
     full += "::";
     full += name;
