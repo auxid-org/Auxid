@@ -29,10 +29,10 @@ import auxid.containers;
 
 export namespace au
 {
-  template<typename MutexType> class LockGuard
+  template<typename MutexType> class AU_LIFETIME(mutex) LockGuard
   {
 public:
-    explicit LockGuard(MutexType &m) : m_mutex(m)
+    explicit LockGuard(MutexType &AU_IN(mutex) m) : m_mutex(m)
     {
       // SAFETY: the calling thread does not hold it yet, as for std::lock_guard.
       AU_UNSAFE m_mutex.lock();
@@ -48,7 +48,7 @@ public:
     auto operator=(const LockGuard &) -> LockGuard & = delete;
 
 private:
-    MutexType &m_mutex;
+    MutexType &AU_IN(mutex) m_mutex;
   };
 
   class AUXID_API Logger
@@ -102,7 +102,8 @@ public:
     }
 
 public:
-    explicit Logger(RawMutex &logger_mutex);
+    // The mutex must exist until the program ends.
+    explicit Logger(RawMutex &AU_IN(static) logger_mutex);
 
     // Null turns this thread's logging off.
     auto set_log_handler(LogHandler_FuncT handler) -> void
@@ -125,7 +126,7 @@ private:
     auto log_impl(ELevel level, StringView fmt, fmt::format_args args) -> void;
     static auto default_handler(const char *msg, ELevel level) -> void;
 
-    RawMutex &m_logger_mutex_ref;
+    RawMutex &AU_IN(static) m_logger_mutex_ref;
     LogHandler_FuncT m_handler{default_handler};
   };
 } // namespace au
@@ -175,7 +176,8 @@ export namespace au::detail
 
   struct NativeThread
   {
-    void *handle = nullptr; // Win32 HANDLE / pthread_t, opaque to callers
+    void *AU_IN(static) handle =
+        nullptr; // Names a thread, and leads to nothing that ends. Win32 HANDLE / pthread_t, opaque to callers
     u64 id = 0;
   };
 

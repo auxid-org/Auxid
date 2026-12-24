@@ -347,7 +347,7 @@ namespace au
 #define CC_MAGENTA "\033[35m"
 #define CC_CYAN "\033[36m"
 
-  AUXID_API Logger::Logger(RawMutex &logger_mutex) : m_logger_mutex_ref(logger_mutex)
+  AUXID_API Logger::Logger(RawMutex &AU_IN(static) logger_mutex) : m_logger_mutex_ref(logger_mutex)
   {
   }
 

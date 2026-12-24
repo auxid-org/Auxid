@@ -271,7 +271,7 @@ namespace au
 export namespace au
 {
   struct AU_SEND("reads characters that nobody changes") AU_SYNC("reads characters that nobody changes")
-      AU_SORTABLE("compares bytes from the first to the last") StringView
+      AU_SORTABLE("compares bytes from the first to the last") AU_LIFETIME(text) StringView
   {
     static constexpr usize npos = static_cast<usize>(-1);
 
@@ -279,19 +279,21 @@ export namespace au
 
     AU_NEEDS_TRUSTED("s points at l readable chars")
 
-    constexpr StringView(const char *s, usize l) : m_ptr(s), m_len(l)
+    constexpr StringView(const char *AU_IN(text) s, usize l) : m_ptr(s), m_len(l)
     {
     }
 
-    AU_IMPLICIT constexpr StringView(AU_NULL_TERMINATED const char *s) : m_ptr(s), m_len(s ? internal::length(s) : 0)
+    AU_IMPLICIT constexpr StringView(AU_NULL_TERMINATED const char *AU_IN(text) s)
+        : m_ptr(s), m_len(s ? internal::length(s) : 0)
     {
     }
 
-    AU_IMPLICIT constexpr StringView(containers::Span<const char> span) : m_ptr(span.data()), m_len(span.size())
+    AU_IMPLICIT constexpr StringView(containers::Span<const char> AU_IN(text) span)
+        : m_ptr(span.data()), m_len(span.size())
     {
     }
 
-    AU_IMPLICIT constexpr StringView(std::string_view sv) : m_ptr(sv.data()), m_len(sv.size())
+    AU_IMPLICIT constexpr StringView(std::string_view AU_IN(text) sv) : m_ptr(sv.data()), m_len(sv.size())
     {
     }
 
@@ -319,7 +321,7 @@ public:
       AU_UNSAFE return m_ptr[i];
     }
 
-    [[nodiscard]] constexpr auto data() const -> const char *
+    [[nodiscard]] constexpr auto data() const -> const char *AU_IN(text)
     {
       return m_ptr;
     }
@@ -334,23 +336,23 @@ public:
       return m_len == 0;
     }
 
-    [[nodiscard]] constexpr auto begin() const noexcept -> iterator
+    [[nodiscard]] constexpr auto begin() const noexcept -> const char *AU_IN(text)
     {
       return m_ptr;
     }
 
-    [[nodiscard]] constexpr auto end() const noexcept -> iterator
+    [[nodiscard]] constexpr auto end() const noexcept -> const char *AU_IN(text)
     {
       // SAFETY: m_ptr points at m_len readable chars (the caller's promise at construction).
       AU_UNSAFE return m_ptr + m_len;
     }
 
-    [[nodiscard]] constexpr auto cbegin() const noexcept -> const_iterator
+    [[nodiscard]] constexpr auto cbegin() const noexcept -> const char *AU_IN(text)
     {
       return begin();
     }
 
-    [[nodiscard]] constexpr auto cend() const noexcept -> const_iterator
+    [[nodiscard]] constexpr auto cend() const noexcept -> const char *AU_IN(text)
     {
       return end();
     }
@@ -430,7 +432,7 @@ public:
       AU_UNSAFE return containers::Span<const char>(m_ptr, m_len);
     }
 
-    [[nodiscard]] constexpr auto substr(usize pos, usize count = npos) const -> StringView
+    [[nodiscard]] constexpr auto substr(usize pos, usize count = npos) const -> StringView AU_IN(text)
     {
       if (pos >= m_len)
         return StringView();
@@ -502,7 +504,7 @@ public:
     }
 
     // The view without leading and trailing chars from set (by default ASCII whitespace).
-    [[nodiscard]] constexpr auto trim(StringView set = " \t\n\v\f\r") const -> StringView
+    [[nodiscard]] constexpr auto trim(StringView set = " \t\n\v\f\r") const -> StringView AU_IN(text)
     {
       const usize first = find_first_not_of(set);
       if (first == npos)
@@ -515,20 +517,20 @@ public:
     // "a,,b,".split(",") gives "a", "", "b", "". An empty separator is never found.
     // Like the three below, it gives views into this text, one after the other:
     //   for (const StringView field : line.split(",")) ...
-    [[nodiscard]] constexpr auto split(StringView separator) const -> SplitView;
+    [[nodiscard]] constexpr auto split(StringView AU_IN(text) separator) const -> SplitView AU_IN(text);
 
     // As split(), but each of these characters is a separator: "a=1;b".split_at_any_of("=;") gives "a", "1", "b".
-    [[nodiscard]] constexpr auto split_at_any_of(StringView separators) const -> SplitView;
+    [[nodiscard]] constexpr auto split_at_any_of(StringView AU_IN(text) separators) const -> SplitView AU_IN(text);
 
     // The parts between spaces, tabs and line breaks. None of them is empty: "  a  b " gives "a", "b".
-    [[nodiscard]] constexpr auto split_whitespace() const -> SplitView;
+    [[nodiscard]] constexpr auto split_whitespace() const -> SplitView AU_IN(text);
 
     // The lines, without their line breaks, which are "\n" or "\r\n". Empty lines are there too, but nothing comes
     // after the last line break: "a\n\nb\n" gives "a", "", "b".
-    [[nodiscard]] constexpr auto lines() const -> SplitView;
+    [[nodiscard]] constexpr auto lines() const -> SplitView AU_IN(text);
 
 private:
-    const char *m_ptr = nullptr;
+    const char *AU_IN(text) m_ptr = nullptr;
     usize m_len = 0;
   };
 } // namespace au
@@ -541,10 +543,11 @@ export namespace au
 
   // The result of StringView's split(), split_at_any_of(), split_whitespace() and lines(): a forward range of
   // StringView, ending at std::default_sentinel.
-  class AU_SEND("reads characters that nobody changes") AU_SYNC("reads characters that nobody changes") SplitView
+  class AU_SEND("reads characters that nobody changes") AU_SYNC("reads characters that nobody changes")
+      AU_LIFETIME(text) SplitView
   {
 public:
-    class Iterator
+    class AU_LIFETIME(text) Iterator
     {
   public:
       using value_type = StringView;
@@ -552,18 +555,18 @@ public:
 
       constexpr Iterator() = default;
 
-      constexpr auto operator*() const -> StringView
+      constexpr auto operator*() const -> StringView AU_IN(text)
       {
         return m_token;
       }
 
-      constexpr auto operator++() -> Iterator &
+      constexpr auto operator++() -> Iterator AU_IN(text) &
       {
         advance();
         return *this;
       }
 
-      constexpr auto operator++(int) -> Iterator
+      constexpr auto operator++(int) -> Iterator AU_IN(text)
       {
         Iterator before = *this;
         advance();
@@ -583,7 +586,7 @@ public:
   private:
       friend class SplitView;
 
-      constexpr Iterator(StringView text, StringView separator, SplitAt at)
+      constexpr Iterator(StringView AU_IN(text) text, StringView AU_IN(text) separator, SplitAt at)
           : m_text(text), m_separator(separator), m_at(at), m_done(false)
       {
         advance();
@@ -611,21 +614,21 @@ public:
         m_next = end + (whole && found != StringView::npos ? m_separator.size() : 1);
       }
 
-      StringView m_text;
-      StringView m_separator;
-      StringView m_token;
+      StringView AU_IN(text) m_text;
+      StringView AU_IN(text) m_separator;
+      StringView AU_IN(text) m_token;
       usize m_next = 0;
       SplitAt m_at = SplitAt::Text;
       // Default-constructed iterators are past the end.
       bool m_done = true;
     };
 
-    constexpr SplitView(StringView text, StringView separator, SplitAt at)
+    constexpr SplitView(StringView AU_IN(text) text, StringView AU_IN(text) separator, SplitAt at)
         : m_text(text), m_separator(separator), m_at(at)
     {
     }
 
-    [[nodiscard]] constexpr auto begin() const -> Iterator
+    [[nodiscard]] constexpr auto begin() const -> Iterator AU_IN(text)
     {
       return Iterator(m_text, m_separator, m_at);
     }
@@ -636,27 +639,27 @@ public:
     }
 
 private:
-    StringView m_text;
-    StringView m_separator;
+    StringView AU_IN(text) m_text;
+    StringView AU_IN(text) m_separator;
     SplitAt m_at;
   };
 
-  constexpr auto StringView::split(StringView separator) const -> SplitView
+  constexpr auto StringView::split(StringView AU_IN(text) separator) const -> SplitView AU_IN(text)
   {
     return SplitView(*this, separator, SplitAt::Text);
   }
 
-  constexpr auto StringView::split_at_any_of(StringView separators) const -> SplitView
+  constexpr auto StringView::split_at_any_of(StringView AU_IN(text) separators) const -> SplitView AU_IN(text)
   {
     return SplitView(*this, separators, SplitAt::AnyChar);
   }
 
-  constexpr auto StringView::split_whitespace() const -> SplitView
+  constexpr auto StringView::split_whitespace() const -> SplitView AU_IN(text)
   {
     return SplitView(*this, " \t\n\v\f\r", SplitAt::Space);
   }
 
-  constexpr auto StringView::lines() const -> SplitView
+  constexpr auto StringView::lines() const -> SplitView AU_IN(text)
   {
     return SplitView(*this, "\n", SplitAt::LineBreak);
   }
@@ -1355,24 +1358,24 @@ public:
       AU_UNSAFE get_data()[0] = '\0';
     }
 
-    [[nodiscard]] auto substr(usize pos, usize count = npos) const -> StringView
+    [[nodiscard]] auto substr(usize pos, usize count = npos) const -> StringView AU_IN(self)
     {
       return StringView(*this).substr(pos, count);
     }
 
     // The part without leading and trailing chars from set (by default ASCII whitespace).
-    [[nodiscard]] auto trim(StringView set = " \t\n\v\f\r") const -> StringView
+    [[nodiscard]] auto trim(StringView set = " \t\n\v\f\r") const -> StringView AU_IN(self)
     {
       return StringView(*this).trim(set);
     }
 
     // These four give views into this text, as those of StringView do.
-    [[nodiscard]] auto split(StringView separator) const -> SplitView
+    [[nodiscard]] auto split(StringView AU_IN(self) separator) const -> SplitView AU_IN(self)
     {
       return StringView(*this).split(separator);
     }
 
-    [[nodiscard]] auto split_at_any_of(StringView separators) const -> SplitView
+    [[nodiscard]] auto split_at_any_of(StringView AU_IN(self) separators) const -> SplitView AU_IN(self)
     {
       return StringView(*this).split_at_any_of(separators);
     }
@@ -3198,7 +3201,7 @@ export namespace au::containers
 
   template<typename T>
     requires std::has_unique_object_representations_v<T> && (!std::is_pointer_v<T>)
-  struct Hash<T>
+  struct AU_SEND("has no data") AU_SYNC("has no data") Hash<T>
   {
     [[nodiscard]] auto operator()(const T &val) const noexcept -> u64
     {
@@ -3214,7 +3217,7 @@ export namespace au::containers
   };
 
 #define AU_DEFINE_INT_HASH(T)                                                                                          \
-  template<> struct Hash<T>                                                                                            \
+  template<> struct AU_SEND("has no data") AU_SYNC("has no data") Hash<T>                                              \
   {                                                                                                                    \
     [[nodiscard]] auto operator()(T x) const noexcept -> u64                                                           \
     {                                                                                                                  \
@@ -3239,7 +3242,7 @@ export namespace au::containers
 
 #undef AU_DEFINE_INT_HASH
 
-  template<typename T> struct Hash<T *>
+  template<typename T> struct AU_SEND("has no data") AU_SYNC("has no data") Hash<T *>
   {
     [[nodiscard]] auto operator()(const T *p) const noexcept -> u64
     {
@@ -3254,7 +3257,7 @@ export namespace au::containers
     }
   };
 
-  template<class A> struct Hash<BasicString<A>>
+  template<class A> struct AU_SEND("has no data") AU_SYNC("has no data") Hash<BasicString<A>>
   {
     using is_transparent = void;
 
@@ -3282,7 +3285,7 @@ export namespace au::containers
     }
   };
 
-  template<> struct Hash<StringView>
+  template<> struct AU_SEND("has no data") AU_SYNC("has no data") Hash<StringView>
   {
     using is_transparent = void;
 
@@ -3310,7 +3313,7 @@ export namespace au::containers
     }
   };
 
-  template<> struct Hash<const char *>
+  template<> struct AU_SEND("has no data") AU_SYNC("has no data") Hash<const char *>
   {
     [[nodiscard]] auto operator()(AU_NULL_TERMINATED const char *s) const noexcept -> u64
     {
@@ -3369,7 +3372,7 @@ export namespace au::containers
     return seed;
   }
 
-  template<typename K, typename V> struct Hash<Pair<K, V>>
+  template<typename K, typename V> struct AU_SEND("has no data") AU_SYNC("has no data") Hash<Pair<K, V>>
   {
     [[nodiscard]] auto operator()(const Pair<K, V> &p) const noexcept -> u64
     {
@@ -3386,7 +3389,7 @@ export namespace au::containers
     }
   };
 
-  template<typename... Ts> struct Hash<std::tuple<Ts...>>
+  template<typename... Ts> struct AU_SEND("has no data") AU_SYNC("has no data") Hash<std::tuple<Ts...>>
   {
     [[nodiscard]] auto operator()(const std::tuple<Ts...> &t) const noexcept -> u64
     {
@@ -3429,7 +3432,7 @@ private:
     }
   };
 
-  template<> struct Hash<Span<const u8>>
+  template<> struct AU_SEND("has no data") AU_SYNC("has no data") Hash<Span<const u8>>
   {
     [[nodiscard]] auto operator()(Span<const u8> bytes) const noexcept -> u64
     {
