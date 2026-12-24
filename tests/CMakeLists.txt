@@ -12,6 +12,7 @@ set(SRC_FILES
     "cpp/os/proc.cpp"
     "cpp/os/dl.cpp"
     "cpp/core/result.cpp"
+    "cpp/core/fuzz_target.cpp"
     "cpp/thread/thread.cpp"
 
     "cpp/containers/vec.cpp"

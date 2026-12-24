@@ -105,6 +105,8 @@ The `<new>` and `<vector>` includes are for GCC, which needs them next to the im
 
 **Text.** A `String` turns into a `StringView` by itself, so functions that only read text should take a `StringView`.
 
+**Fuzzing.** `AU_FUZZ_TARGET(bytes) { ... }` is the entry point for libFuzzer, and passes a `Span<const u8>` instead of a pointer. Strict code can use it.
+
 **Threads.** An `Arc<T>` only gives `const` access, because another owner could be reading at the same time. To share something that changes, put it in a `Mutex<T>`, which gives out its value only while it is locked:
 
 ```cpp

@@ -168,3 +168,21 @@
   })
 
 #define AU_TRY_DISCARD(expr) AU_TRY_DISCARD_IMPL(expr, AU_UNIQUE_NAME(_au_try_discard_res_))
+
+// The entry point of a fuzz test for libFuzzer (-fsanitize=fuzzer). A program has one of them:
+//
+//   AU_FUZZ_TARGET(bytes)
+//   {
+//     AU_UNUSED(parse(bytes));
+//   }
+//
+// `bytes` is a Span<const u8> that is only valid during the call. Needs `import auxid;` before it.
+#define AU_FUZZ_TARGET(name)                                                                                           \
+  static auto _au_fuzz_target(::au::Span<const ::au::u8> name) -> void;                                                \
+  extern "C" AU_TRUSTED("libFuzzer passes a pointer to `size` bytes that stay valid during the call") auto             \
+  LLVMFuzzerTestOneInput(const ::au::u8 *data, ::au::usize size) -> int                                                \
+  {                                                                                                                    \
+    _au_fuzz_target(::au::Span<const ::au::u8>(data, size));                                                           \
+    return 0;                                                                                                          \
+  }                                                                                                                    \
+  static auto _au_fuzz_target(::au::Span<const ::au::u8> name) -> void
