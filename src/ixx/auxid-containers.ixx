@@ -22,6 +22,7 @@ module;
 #include <concepts>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <new>
 #include <optional>
 #include <ranges>
@@ -1948,8 +1949,9 @@ export namespace au
     Fs,      // filesystem ops; code is the platform error value
     Net,     // reserved for IANet interop
     Parse,
-    App,    // product-defined codes
-    Memory, // there is not enough memory
+    App,        // product-defined codes
+    Memory,     // there is not enough memory
+    Arithmetic, // a result does not fit in its type, or a division by zero
   };
 
   class AUXID_API AU_SEND("owns its text") AU_SYNC("const functions only read") Error
@@ -2005,6 +2007,12 @@ public:
       return Error(ErrorDomain::Memory, 0);
     }
 
+    // What checked_add and the like return. Has no text, so that it costs little.
+    [[nodiscard]] static auto arithmetic() noexcept -> Error
+    {
+      return Error(ErrorDomain::Arithmetic, 0);
+    }
+
     // Context chaining, outermost first: open(path).ctx("loading config")
     // describes as "fs/2: loading config: open: ...". Allocates only when
     // called — the plain error path stays allocation-free.
@@ -2045,6 +2053,8 @@ public:
         return "app";
       case ErrorDomain::Memory:
         return "memory";
+      case ErrorDomain::Arithmetic:
+        return "arithmetic";
       }
       return "unknown";
     }
@@ -2098,6 +2108,88 @@ export namespace au
   // D-008: the default error type is the structured au::Error. ResultT<T, E>
   // stays fully generic for callers that want their own E.
   template<typename T> using Result = ResultT<T, Error>;
+} // namespace au
+
+export namespace au
+{
+  // Arithmetic for numbers that come from outside. A result that does not fit is an error, not the end of the program:
+  //
+  //   const u32 bytes = AU_TRY(checked_mul(count, sizeof(Pixel)));
+  //
+  // The operands may have different types. The result has that of the first one.
+  template<typename T>
+  concept CheckedInteger = std::integral<T> && !std::same_as<std::remove_cv_t<T>, bool>;
+
+  template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_add(T a, U b) -> Result<T>
+  {
+    T out{};
+    if (__builtin_add_overflow(a, b, &out))
+      return fail(Error::arithmetic());
+    return out;
+  }
+
+  template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_sub(T a, U b) -> Result<T>
+  {
+    T out{};
+    if (__builtin_sub_overflow(a, b, &out))
+      return fail(Error::arithmetic());
+    return out;
+  }
+
+  template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_mul(T a, U b) -> Result<T>
+  {
+    T out{};
+    if (__builtin_mul_overflow(a, b, &out))
+      return fail(Error::arithmetic());
+    return out;
+  }
+
+  // From one kind of number to another. A floating-point number loses its fraction, and NaN is an error.
+  template<CheckedInteger T, typename From>
+    requires(CheckedInteger<From> || std::floating_point<From>)
+  [[nodiscard]] auto checked_cast(From x) -> Result<T>
+  {
+    using Limits = std::numeric_limits<T>;
+    if constexpr (std::floating_point<From>)
+    {
+      // A power of two, which every floating-point type can hold. The largest T itself might be rounded up to it.
+      constexpr From above = static_cast<From>(static_cast<T>(T{1} << (Limits::digits - 1))) * From{2};
+      const bool fits = Limits::is_signed ? x >= -above && x < above : x > From{-1} && x < above;
+      if (!fits)
+        return fail(Error::arithmetic());
+      return static_cast<T>(x);
+    }
+    else
+    {
+      T out{};
+      if (__builtin_add_overflow(x, From{0}, &out))
+        return fail(Error::arithmetic());
+      return out;
+    }
+  }
+
+  // The divisor has to fit in the type of the first number.
+  template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_div(T a, U b) -> Result<T>
+  {
+    const T divisor = AU_TRY(checked_cast<T>(b));
+    if (divisor == 0)
+      return fail(Error::arithmetic());
+    if constexpr (std::signed_integral<T>)
+      if (a == std::numeric_limits<T>::min() && divisor == -1)
+        return fail(Error::arithmetic());
+    return static_cast<T>(a / divisor);
+  }
+
+  template<CheckedInteger T, CheckedInteger U> [[nodiscard]] auto checked_rem(T a, U b) -> Result<T>
+  {
+    const T divisor = AU_TRY(checked_cast<T>(b));
+    if (divisor == 0)
+      return fail(Error::arithmetic());
+    if constexpr (std::signed_integral<T>)
+      if (divisor == -1)
+        return T{0};
+    return static_cast<T>(a % divisor);
+  }
 } // namespace au
 
 export namespace au::containers
@@ -3857,6 +3949,7 @@ private:
       return n_slots * sizeof(ctrl_t) + n_slots * sizeof(u32);
     }
 
+    // SAFETY: it only returns the block. Nobody reads it before init_ctrl and the index loops have written to it.
     AU_UNSAFE [[nodiscard]] auto try_buffer(size_type n_slots) const -> void *
     {
       if (n_slots > static_cast<size_type>(-1) / 2 / buffer_size(1))

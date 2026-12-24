@@ -869,13 +869,64 @@ export namespace au::memory
       }
     }
 
+    [[nodiscard]] constexpr auto allocator() const noexcept -> const Allocator &
+    {
+      return m_alloc;
+    }
+
 private:
     AUXID_NO_UNIQUE_ADDRESS Allocator m_alloc{};
+  };
+
+  // What a DynBox calls. It remembers which class the object really has, so that class needs no virtual destructor.
+  template<typename T, typename Allocator = HeapAllocator>
+  struct AU_SEND("only has its allocator", send) AU_SYNC("a shared unique_ptr never calls it", sync) DynDeleter
+  {
+    constexpr DynDeleter() noexcept
+      requires std::default_initializable<Allocator>
+    = default;
+
+    template<typename Derived>
+      requires std::derived_from<Derived, T>
+    AU_TRUSTED("drop<Derived> destroys and frees what the other deleter would")
+    AU_IMPLICIT constexpr DynDeleter(const AuxidDeleter<Derived, Allocator> &other) noexcept
+        : m_alloc(other.allocator()), m_drop(&drop<Derived>)
+    {
+    }
+
+    AU_NEEDS_TRUSTED("ptr is null, or the object of the Box that this was made from, and nobody uses it again")
+
+    constexpr auto operator()(T *ptr) const noexcept -> void
+    {
+      if (!ptr)
+        return;
+      if (!m_drop)
+        panic_at("DynBox: has an object that did not come from a Box", __FILE__, __LINE__);
+      // SAFETY: a unique_ptr moves its pointer and its deleter together, so drop belongs to this object.
+      AU_UNSAFE m_drop(ptr, m_alloc);
+    }
+
+private:
+    template<typename Derived>
+    AU_NEEDS_TRUSTED("ptr is a live Derived from this allocator, and nobody uses it again")
+    static auto drop(T *ptr, const Allocator &alloc) noexcept -> void
+    {
+      // SAFETY: the caller promises that this is a Derived, and a live one that a Box owned.
+      AU_UNSAFE AuxidDeleter<Derived, Allocator>{alloc}(static_cast<Derived *>(ptr));
+    }
+
+    AUXID_NO_UNIQUE_ADDRESS Allocator m_alloc{};
+    void (*m_drop)(T *, const Allocator &) noexcept = nullptr;
   };
 
   template<typename T, typename Allocator> using BoxAllocatorDeleter = AuxidDeleter<T, Allocator>;
 
   template<typename T, typename Deleter = AuxidDeleter<T, HeapAllocator>> using Box = std::unique_ptr<T, Deleter>;
+
+  // Owns an object of T or of a class derived from it. A Box of such a class turns into one:
+  //   Vec<DynBox<Shape>> shapes;
+  //   shapes.push_back(make_box<Circle>(2.0f));
+  template<typename T, typename Allocator = HeapAllocator> using DynBox = std::unique_ptr<T, DynDeleter<T, Allocator>>;
 
   template<typename T, AllocatorHandle Allocator = HeapAllocator, typename... Args>
   [[nodiscard]] auto make_box(Allocator alloc, Args &&...args) -> Box<T, AuxidDeleter<T, Allocator>>
@@ -901,6 +952,7 @@ private:
   [[nodiscard]] auto make_box_protected(Allocator alloc, Args &&...args) -> Box<T, AuxidDeleter<T, Allocator>>
   {
     AU_ENSURES(box, box != nullptr);
+
     struct Enabler : public T
     {
       explicit Enabler(Args &&...a) : T(std::forward<Args>(a)...)
@@ -923,6 +975,138 @@ private:
     return make_box_protected<T, HeapAllocator>(HeapAllocator{}, std::forward<Args>(args)...);
   }
 } // namespace au::memory
+
+export namespace au
+{
+  namespace detail
+  {
+    template<typename R, typename F, typename... Args>
+    concept CallableAs = requires(F &f, Args &&...args) {
+      requires std::is_void_v<R> || std::same_as<R, decltype(f(static_cast<Args &&>(args)...))>;
+      f(static_cast<Args &&>(args)...);
+    };
+  } // namespace detail
+
+  // Owns something to call, such as a lambda with what it captured. It can be moved, but not copied, and is only empty
+  // after a move. What it calls returns exactly R, or anything if R is void.
+  //
+  //   HashMap<String, Function<auto(StringView)->bool>> commands;
+  //   commands.insert(String("quit"), [](StringView) -> bool { return false; });
+  //
+  // Captures cannot borrow from a variable that ends, because the type does not say so. Take a template parameter
+  // instead where a function is only called and not kept.
+  template<typename Signature> class Function;
+
+  template<typename R, typename... Args> class Function<auto(Args...)->R>
+  {
+public:
+    template<typename F>
+      requires(!std::same_as<F, Function> && std::move_constructible<F> && detail::CallableAs<R, F, Args...>)
+    AU_IMPLICIT Function(AU_CALLED_LATER F AU_IN(static) f)
+        : m_object(memory::HeapAllocator{}.alloc(sizeof(F), alignof(F))), m_table(&TABLE<F>)
+    {
+      if constexpr (std::is_pointer_v<F>)
+        if (f == nullptr)
+          panic_at("Function: made from a null pointer", __FILE__, __LINE__);
+      // SAFETY: alloc() ends the program if there is no memory, and the block has the size and alignment of F.
+      AU_UNSAFE new (m_object) F(std::move(f));
+    }
+
+    Function(const Function &) = delete;
+    auto operator=(const Function &) -> Function & = delete;
+
+    Function(Function &&other) noexcept : m_object(std::exchange(other.m_object, nullptr)), m_table(other.m_table)
+    {
+    }
+
+    auto operator=(Function &&other) noexcept -> Function &
+    {
+      if (this != &other)
+      {
+        // The old one goes last, because `other` may be inside it.
+        Function old(std::move(*this));
+        m_object = std::exchange(other.m_object, nullptr);
+        m_table = other.m_table;
+      }
+      return *this;
+    }
+
+    ~Function()
+    {
+      // SAFETY: the constructor made the object together with its table, and only this Function has it.
+      AU_UNSAFE if (m_object) m_table->drop(m_object);
+    }
+
+    auto operator()(Args... args) -> R
+    {
+      if (!m_object)
+        panic_at("Function: called after it was moved from", __FILE__, __LINE__);
+      // SAFETY: the table belongs to the object. The constructor checked that the types say everything about the call.
+      AU_UNSAFE return m_table->call(m_object, static_cast<Args &&>(args)...);
+    }
+
+private:
+    struct Table
+    {
+      R (*call)(void *, Args &&...);
+      void (*drop)(void *) noexcept;
+    };
+
+    template<typename F>
+    AU_NEEDS_TRUSTED("object is a live F")
+    static auto call_object(void *object, Args &&...args) -> R
+    {
+      // SAFETY: the caller promises that this is a live F.
+      AU_UNSAFE
+      {
+        if constexpr (std::is_void_v<R>)
+          static_cast<void>((*static_cast<F *>(object))(static_cast<Args &&>(args)...));
+        else
+          return (*static_cast<F *>(object))(static_cast<Args &&>(args)...);
+      }
+    }
+
+    template<typename F>
+    AU_NEEDS_TRUSTED("object is a live F from the heap, and nobody uses it again")
+    static auto drop_object(void *object) noexcept -> void
+    {
+      // SAFETY: the caller promises that this is a live F, and the constructor allocated it with this size.
+      AU_UNSAFE
+      {
+        static_cast<F *>(object)->~F();
+        memory::HeapAllocator{}.free(object, sizeof(F), alignof(F));
+      }
+    }
+
+    template<typename F> static constexpr Table TABLE{&call_object<F>, &drop_object<F>};
+
+    // SAFETY: the object that the constructor made, or null after a move.
+    AU_UNSAFE void *m_object;
+    const Table *AU_IN(static) m_table;
+  };
+
+  // A Function that may go to another thread, so everything in it has to be able to.
+  template<typename Signature> class SendFunction;
+
+  template<typename R, typename... Args>
+  class AU_SEND("the constructor only takes what may go to another thread") SendFunction<auto(Args...)->R>
+  {
+public:
+    template<typename F>
+      requires(!std::same_as<F, SendFunction> && std::move_constructible<F> && detail::CallableAs<R, F, Args...>)
+    AU_IMPLICIT SendFunction(AU_CALLED_LATER AU_NEEDS_SEND F AU_IN(static) f) : m_function(std::move(f))
+    {
+    }
+
+    auto operator()(Args... args) -> R
+    {
+      return m_function(static_cast<Args &&>(args)...);
+    }
+
+private:
+    Function<auto(Args...)->R> m_function;
+  };
+} // namespace au
 
 export namespace au::memory
 {
@@ -1402,6 +1586,8 @@ export namespace au
   using ::au::memory::AuxidDeleter;
   using ::au::memory::Box;
   using ::au::memory::BoxAllocatorDeleter;
+  using ::au::memory::DynBox;
+  using ::au::memory::DynDeleter;
   using ::au::memory::make_box;
   using ::au::memory::make_box_protected;
 } // namespace au

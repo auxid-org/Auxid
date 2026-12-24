@@ -103,6 +103,10 @@ The `<new>` and `<vector>` includes are for GCC, which needs them next to the im
 
 **Running out of memory** ends the program, unless you use the functions that start with `try_`: `try_reserve`, `try_push_back`, `try_append` and `try_insert` return an error with `ErrorDomain::Memory`, and the container keeps its contents. After `try_reserve(n)`, the usual functions need no memory until there are `n` elements. `CompactVec`, `String`, `HashMap`, `HashSet` and `SlotMap` have them. `Vec` does not, because it is `std::vector`. Copying an element, or making a `String` from text, can still end the program. On Linux, a program can also be ended by the system later, when it first writes to memory that it was promised.
 
+**Arithmetic.** An overflow ends the program. For numbers that come from outside, `checked_add`, `checked_sub`, `checked_mul`, `checked_div`, `checked_rem` and `checked_cast<u32>(x)` return an error instead: `const u32 bytes = AU_TRY(checked_mul(count, 16));`
+
+**Callbacks.** `Function<auto(StringView)->bool>` owns a lambda, or anything else that can be called like that. It can be moved but not copied, so the lambda may own a `Box` or a file. A `SendFunction` can also go to another thread. The validator refuses a lambda that borrows from a variable, or that keeps a borrow of what it is called with, because the type of a callback hides both.
+
 **Text.** A `String` turns into a `StringView` by itself, so functions that only read text should take a `StringView`.
 
 **Fuzzing.** `AU_FUZZ_TARGET(bytes) { ... }` is the entry point for libFuzzer, and passes a `Span<const u8>` instead of a pointer. Strict code can use it.
@@ -116,7 +120,7 @@ auto thread = AU_TRY(Thread::create([names]() -> void { names->lock()->push_back
 
 `get_mut()` changes the value of an `Arc` that has no other owner. `RawMutex` is a lock without a value, for `LockGuard`.
 
-**Memory.** The default heap is [rpmalloc](https://github.com/mjansson/rpmalloc), and it works from any thread, including ones Auxid didn't create. Call it directly as `HeapAllocator::alloc(n)` and `HeapAllocator::free(p)`. A block allocated with a larger alignment goes back through `free(p, size, align)`. `ArenaAllocator` hands out memory from a buffer you own. `Box`, `Arc` and `IntrusiveArc` are the smart pointers.
+**Memory.** The default heap is [rpmalloc](https://github.com/mjansson/rpmalloc), and it works from any thread, including ones Auxid didn't create. Call it directly as `HeapAllocator::alloc(n)` and `HeapAllocator::free(p)`. A block allocated with a larger alignment goes back through `free(p, size, align)`. `ArenaAllocator` hands out memory from a buffer you own. `Box`, `Arc` and `IntrusiveArc` are the smart pointers. A `DynBox<Shape>` owns any class derived from `Shape`, and a `Box<Circle>` turns into one. The base class needs no virtual destructor.
 
 **Containers.** `HashMap` and `HashSet` use SwissTable-style probing, with SSE2, NEON and WASM SIMD paths. `String` keeps short text inline. `CompactVec` and `TinyVec` use 32-bit and 16-bit sizes. There are also `SlotMap`, `Option` and a lock-free single-producer queue, `SpscQueue`. The iterators work with standard algorithms, so `std::ranges::sort` on a `Vec<i32>` or a `String` does what you'd expect.
 
@@ -152,8 +156,8 @@ The buffer, the arena and its handles have lifetimes, so the validator refuses c
 | Module | Contents |
 | --- | --- |
 | [`auxid.core`](src/ixx/auxid-core.ixx) | `u8` to `u64`, `f32`, `f64`, `usize`, `Result`, `panic`, `Mutex`, `RawMutex`, `ConditionVariable` |
-| [`auxid.memory`](src/ixx/auxid-memory.ixx) | `HeapAllocator`, `ArenaAllocator`, `AllocatorRef`, `StdAllocatorAdapter`, `Box`, `Arc`, `IntrusiveArc`, `constant_time_equal`, `secure_zero` |
-| [`auxid.containers`](src/ixx/auxid-containers.ixx) | Strings, vectors, hash containers, `SlotMap`, `Option`, `Pair`, `Span`, `SpscQueue`, `Error`, `Guid`, `ascii` |
+| [`auxid.memory`](src/ixx/auxid-memory.ixx) | `HeapAllocator`, `ArenaAllocator`, `AllocatorRef`, `StdAllocatorAdapter`, `Box`, `DynBox`, `Arc`, `IntrusiveArc`, `Function`, `SendFunction`, `constant_time_equal`, `secure_zero` |
+| [`auxid.containers`](src/ixx/auxid-containers.ixx) | Strings, vectors, hash containers, `SlotMap`, `Option`, `Pair`, `Span`, `SpscQueue`, `Error`, `checked_add` and the like, `Guid`, `ascii` |
 | [`auxid.thread`](src/ixx/auxid-thread.ixx) | `Thread`, `JThread`, `LockGuard`, `Logger`, thread setup |
 | [`auxid.fs`](src/ixx/auxid-fs.ixx) | `std::filesystem` calls that return `Result` |
 | [`auxid.time`](src/ixx/auxid-time.ixx) | `monotonic_ns`, `wall_unix_ms`, `sleep_ms` |

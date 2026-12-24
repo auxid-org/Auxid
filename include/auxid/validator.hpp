@@ -21,6 +21,7 @@
 //   class AU_SYNC("reason", send) T        Its type arguments only need to be send. Or sync, or any. The default is both.
 //   AU_NEEDS_SEND F f                      A parameter that goes to another thread. On a function: its object does.
 //   AU_NEEDS_SYNC const T &x               A parameter that several threads use at the same time.
+//   AU_CALLED_LATER F f                    A function that is called later, by code that only sees the types it works with.
 //   AU_NEEDS_TRUSTED("i < size()") f(i)    Only trusted code may call f, because nothing checks what it needs.
 //   AU_NULL_TERMINATED const char *s       A parameter that must be a literal, or something else known to end in '\0'.
 //                                          On a function: its result is.
@@ -67,6 +68,7 @@ namespace au::validator
 #  define AU_SYNC(reason, ...) [[clang::annotate("au::sync", reason, #__VA_ARGS__)]]
 #  define AU_NEEDS_SEND [[clang::annotate("au::needs_send")]]
 #  define AU_NEEDS_SYNC [[clang::annotate("au::needs_sync")]]
+#  define AU_CALLED_LATER [[clang::annotate("au::called_later")]]
 #  define AU_NEEDS_TRUSTED(promise) [[clang::annotate("au::needs_trusted", promise)]]
 #  define AU_NULL_TERMINATED [[clang::annotate("au::null_terminated")]]
 #  define AU_REQUIRES(...) ::au::validator::requires_([&]() -> bool { return static_cast<bool>(__VA_ARGS__); })
@@ -92,6 +94,7 @@ namespace au::validator
 #  define AU_SYNC(...)
 #  define AU_NEEDS_SEND
 #  define AU_NEEDS_SYNC
+#  define AU_CALLED_LATER
 #  define AU_NEEDS_TRUSTED(promise)
 #  define AU_NULL_TERMINATED
 #  define AU_ENSURES(...) static_cast<void>(0)
