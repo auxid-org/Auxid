@@ -1326,7 +1326,7 @@ public:
 #if AUXID_FREESTANDING && !AUXID_HAS_FP_REGISTERS
     // Declared so that a call explains itself.
     template<typename... Args>
-    static auto format(StringView, Args &&...) -> BasicString
+    static auto format(StringView, const Args &...) -> BasicString
       requires std::default_initializable<A>
     {
       static_assert(sizeof...(Args) < 0,
@@ -1349,7 +1349,7 @@ public:
     }
 
     template<typename... Args>
-    static auto format(StringView fmt, AU_NULL_TERMINATED Args &&...args) -> BasicString
+    static auto format(StringView fmt, AU_NULL_TERMINATED const Args &...args) -> BasicString
       requires std::default_initializable<A>
     {
       // SAFETY: converted holds copies or views of args, which outlive this call.
@@ -5199,9 +5199,9 @@ export namespace au::literals
 export namespace au
 {
   template<typename... Args>
-  [[nodiscard]] inline auto fail(StringView fmt, AU_NULL_TERMINATED Args &&...args) -> Unexpected<String>
+  [[nodiscard]] inline auto fail(StringView fmt, AU_NULL_TERMINATED const Args &...args) -> Unexpected<String>
   {
-    return fail(String::format(fmt, std::forward<Args>(args)...));
+    return fail(String::format(fmt, args...));
   }
 } // namespace au
 
