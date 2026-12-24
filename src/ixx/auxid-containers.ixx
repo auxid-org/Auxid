@@ -2947,6 +2947,108 @@ export namespace au
   using Vec = std::vector<T, memory::StdAllocatorAdapter<T, A>>;
 #endif
 
+  // ---- Sorting
+
+  // What sort() and the others take: a Vec, a Span, an array and so on, also as a member or behind a guard.
+  template<typename C>
+  concept Sortable = std::ranges::contiguous_range<C> && std::ranges::sized_range<C> &&
+                     (std::is_lvalue_reference_v<C> || std::ranges::borrowed_range<C>) &&
+                     std::movable<std::ranges::range_value_t<C>> &&
+                     !std::is_const_v<std::remove_reference_t<std::ranges::range_reference_t<C>>>;
+
+  namespace detail
+  {
+    template<typename T, typename Before> auto merge_sort(std::span<T> items, Before &before) -> void
+    {
+      constexpr usize RUN = 12; // Short parts are sorted by moving each element to its place.
+      const auto at = [items](usize i) -> T & {
+        if (i >= items.size())
+          compiler::trap();
+        // SAFETY: i was just checked.
+        AU_UNSAFE return items.data()[i];
+      };
+      for (usize start = 0; start < items.size(); start += RUN)
+        for (usize i = start + 1; i < items.size() && i < start + RUN; ++i)
+        {
+          if (!before(std::as_const(at(i)), std::as_const(at(i - 1))))
+            continue;
+          T moved = std::move(at(i));
+          usize to = i;
+          do
+          {
+            at(to) = std::move(at(to - 1));
+            --to;
+          } while (to > start && before(std::as_const(moved), std::as_const(at(to - 1))));
+          at(to) = std::move(moved);
+        }
+      Vec<T> left;
+      for (usize width = RUN; width < items.size(); width *= 2)
+        for (usize start = 0; items.size() - start > width;
+             start += (items.size() - start > 2 * width ? 2 * width : items.size() - start))
+        {
+          const usize middle = start + width;
+          const usize end = items.size() - middle > width ? middle + width : items.size();
+          if (!before(std::as_const(at(middle)), std::as_const(at(middle - 1))))
+            continue; // In order already.
+          left.clear();
+          for (usize i = start; i < middle; ++i)
+            left.push_back(std::move(at(i)));
+          usize out = start;
+          usize right = middle;
+          for (usize i = 0; i < left.size(); ++out)
+            if (right < end && before(std::as_const(at(right)), std::as_const(left[i])))
+              at(out) = std::move(at(right++));
+            else
+              at(out) = std::move(left[i++]);
+        }
+    }
+  } // namespace detail
+
+  // Sorts with a comparison of your own, which says whether its first argument comes before the second. What is equal
+  // stays in its order. Unlike std::sort, it never leaves the container: a comparison that contradicts itself, such as
+  // one with <=, only gives another order.
+  //
+  //   sort_by(people, [&](const Person &a, const Person &b) -> bool { return names[a.id] < names[b.id]; });
+  template<typename C, typename Before>
+    requires Sortable<C> &&
+             std::predicate<Before &, const std::ranges::range_value_t<C> &, const std::ranges::range_value_t<C> &>
+  auto sort_by(C &&items, Before before) -> void
+  {
+    detail::merge_sort(std::span<std::ranges::range_value_t<C>>(items), before);
+  }
+
+  // Sorts from the smallest to the largest, by `<`. What is equal stays in its order.
+  //
+  //   sort(task.dependencies);
+  template<typename C>
+    requires Sortable<C> && std::totally_ordered<std::ranges::range_value_t<C>>
+  auto sort(C &&items) -> void
+  {
+    using T = std::ranges::range_value_t<C>;
+    const auto before = [](const T &a, const T &b) -> bool { return a < b; };
+    detail::merge_sort(std::span<T>(items), before);
+  }
+
+  // Sorts, and keeps only one of what is equal.
+  //
+  //   sort_unique(task.dependencies);
+  template<typename T, typename A>
+    requires std::movable<T> && std::totally_ordered<T>
+  auto sort_unique(Vec<T, A> &items) -> void
+  {
+    sort(items);
+    usize kept = 0;
+    for (usize i = 0; i < items.size(); ++i)
+      if (kept == 0 || !(items[i] == items[kept - 1]))
+      {
+        if (i != kept)
+          items[kept] = std::move(items[i]);
+        ++kept;
+      }
+    while (items.size() > kept)
+      items.pop_back();
+  }
+
   template<typename T, memory::AllocatorHandle A = memory::HeapAllocator>
   using TinyVec = containers::CompactVecBase<T, u16, A>;
 

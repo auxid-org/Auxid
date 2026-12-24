@@ -33,6 +33,7 @@ set(SRC_FILES
     "cpp/containers/guid.cpp"
     "cpp/containers/iterator_concepts.cpp"
     "cpp/containers/slot_map.cpp"
+    "cpp/containers/sort.cpp"
     "cpp/containers/out_of_memory.cpp"
 )
 
