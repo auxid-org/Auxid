@@ -146,7 +146,8 @@ namespace au::env
     AU_UNSAFE while (line[length] != L'\0')++ length;
     if (length > win32::MAX_TEXT_)
       return fail("env::arguments: the command line is unreasonably long");
-    const String text = wide_to_utf8(line, length);
+    const String line_utf8 = wide_to_utf8(line, length);
+    const StringView text = line_utf8;
 
     // The rules of Microsoft's C library.
     Vec<String> result;
