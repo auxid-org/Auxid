@@ -104,7 +104,7 @@ private:
     Arc<detail::Children> m_children{}; // POSIX: killed on close; made by the first spawn
   };
 
-  struct SpawnOptions
+  struct AU_LIFETIME(group) SpawnOptions
   {
     Vec<String> args{};                      // argv[1..]
     Option<Vec<Pair<String, String>>> env{}; // none = inherit parent env
@@ -112,7 +112,9 @@ private:
     StdioMode stdin_mode = StdioMode::Inherit;
     StdioMode stdout_mode = StdioMode::Inherit;
     StdioMode stderr_mode = StdioMode::Inherit;
-    LifetimeGroup *lifetime = nullptr; // enroll atomically at spawn
+    // Enroll atomically at spawn.
+    // SAFETY: only spawn() follows it, while it runs.
+    AU_UNSAFE LifetimeGroup *AU_IN(group) lifetime = nullptr;
   };
 
   class AUXID_API AU_SEND("the handle works on any thread") Process

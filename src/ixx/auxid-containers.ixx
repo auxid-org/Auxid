@@ -666,7 +666,8 @@ private:
 
   auto hash_string_view(StringView sv) -> u64
   {
-    return ::wyhash(sv.data(), sv.size(), 0, ::_wyp);
+    // SAFETY: a view points at size() readable chars.
+    AU_UNSAFE return ::wyhash(sv.data(), sv.size(), 0, ::_wyp);
   }
 } // namespace au
 
@@ -731,7 +732,7 @@ export namespace au::containers
     using allocator_type = A;
 
 private:
-    struct LongLayout
+    struct AU_TRUSTED("the string that has it frees the buffer") LongLayout
     {
       usize cap_flagged;
       usize size;
@@ -744,7 +745,7 @@ private:
       char data[SSO_CAPACITY + 1];
     };
 
-    union {
+    union AU_TRUSTED("is_short() says which layout is alive") {
       LongLayout l;
       ShortLayout s;
     } m_storage;
@@ -1395,7 +1396,7 @@ public:
 private:
     // Output iterator appending straight into a BasicString, so vformat never
     // routes through a std::string temporary on the global heap.
-    struct AppendIterator
+    struct AU_TRUSTED("only vformat() makes one, for a string that outlives it") AppendIterator
     {
       using iterator_category = std::output_iterator_tag;
       using value_type = void;
@@ -1445,24 +1446,22 @@ public:
     // fmt is a runtime format string: an invalid one, or an argument that doesn't fit it, panics
     // in libauxid-core and reports and aborts in libauxid. Treat runtime format strings as
     // trusted.
-    static auto vformat(StringView fmt, ::fmt::format_args args) -> BasicString
+    // SAFETY: fmt checks args against the format string while it runs, and out outlives the iterator.
+    AU_UNSAFE static auto vformat(StringView fmt, ::fmt::format_args args) -> BasicString
       requires std::default_initializable<A>
     {
       BasicString out;
-      // SAFETY: fmt checks args against the format string while it runs, and out outlives the iterator.
-      AU_UNSAFE ::fmt::vformat_to(AppendIterator{&out}, ::fmt::string_view{fmt.data(), fmt.size()}, args);
+      ::fmt::vformat_to(AppendIterator{&out}, ::fmt::string_view{fmt.data(), fmt.size()}, args);
       return out;
     }
 
     template<typename... Args>
-    static auto format(StringView fmt, AU_NULL_TERMINATED const Args &...args) -> BasicString
+    // SAFETY: converted holds copies or views of args, which outlive this call.
+    AU_UNSAFE static auto format(StringView fmt, AU_NULL_TERMINATED const Args &...args) -> BasicString
       requires std::default_initializable<A>
     {
-      // SAFETY: converted holds copies or views of args, which outlive this call.
-      AU_UNSAFE auto converted = std::make_tuple(::au::detail::format_forward(args)...);
-      // SAFETY: as above.
-      AU_UNSAFE return std::apply([&](auto &...conv) { return vformat(fmt, ::fmt::make_format_args(conv...)); },
-                                  converted);
+      auto converted = std::make_tuple(::au::detail::format_forward(args)...);
+      return std::apply([&](auto &...conv) { return vformat(fmt, ::fmt::make_format_args(conv...)); }, converted);
     }
 #endif
   };
@@ -1605,7 +1604,7 @@ export namespace au::containers
   {
     static_assert(!std::is_reference_v<T>, "Option<T&> is not allowed. Use Option<T*>.");
 
-    union {
+    union AU_TRUSTED("m_has_value says which one is alive") {
       char m_dummy;
       T m_val;
     };
@@ -2926,7 +2925,8 @@ private:
       reserve_at_least(static_cast<size_type>(m_size + 1));
     }
 
-    T *m_data = nullptr;
+    // SAFETY: a block from m_allocator, which only this object has and the destructor frees.
+    AU_UNSAFE T *m_data = nullptr;
     size_type m_size = 0;
     size_type m_capacity = 0;
     AUXID_NO_UNIQUE_ADDRESS AllocatorT m_allocator{};
@@ -3608,7 +3608,8 @@ private:
     }
 
 private:
-    uint8x16_t m_vec;
+    // SAFETY: a value of 16 bytes.
+    AU_UNSAFE uint8x16_t m_vec;
 
     // SAFETY: only computes on vectors by value.
     AU_UNSAFE [[nodiscard]] static auto neon_movemask(uint8x16_t v) noexcept -> u32
@@ -3793,8 +3794,10 @@ private:
     static constexpr usize kCtrlAlign = 16;
 
     VecT<Entry, usize, AllocatorT> m_entries{};
-    ctrl_t *m_ctrl = nullptr;
-    u32 *m_index = nullptr;
+    // SAFETY: the start of a block that only this object has and the destructor frees.
+    AU_UNSAFE ctrl_t *m_ctrl = nullptr;
+    // SAFETY: a part of the same block.
+    AU_UNSAFE u32 *m_index = nullptr;
     size_type m_capacity = 0;    // n_slots, power-of-two multiple of 16 (or zero)
     size_type m_groups_mask = 0; // n_groups - 1
     size_type m_tombstones = 0;
@@ -5607,27 +5610,35 @@ export namespace au
 // formats the way Error::describe() renders it, so a Result's error can go straight into a "{}"
 // (logs, fail(), String::format).
 #if !AUXID_FREESTANDING || AUXID_HAS_FP_REGISTERS
-template<> struct fmt::formatter<au::StringView> : fmt::formatter<fmt::string_view>
+template<>
+struct AU_TRUSTED("only for fmt, which uses it while the text exists") fmt::formatter<au::StringView>
+    : fmt::formatter<fmt::string_view>
 {
-  auto format(const au::StringView &sv, fmt::format_context &ctx) const -> fmt::format_context::iterator
+  // SAFETY: fmt only uses the text during this call.
+  AU_UNSAFE auto format(const au::StringView &sv, fmt::format_context &ctx) const -> fmt::format_context::iterator
   {
     return fmt::formatter<fmt::string_view>::format(fmt::string_view{sv.data(), sv.size()}, ctx);
   }
 };
 
 template<>
-struct fmt::formatter<au::containers::BasicString<au::memory::HeapAllocator>> : fmt::formatter<fmt::string_view>
+struct AU_TRUSTED("only for fmt, which uses it while the text exists")
+    fmt::formatter<au::containers::BasicString<au::memory::HeapAllocator>> : fmt::formatter<fmt::string_view>
 {
-  auto format(const au::containers::BasicString<au::memory::HeapAllocator> &s, fmt::format_context &ctx) const
+  // SAFETY: fmt only uses the text during this call.
+  AU_UNSAFE auto format(const au::containers::BasicString<au::memory::HeapAllocator> &s, fmt::format_context &ctx) const
       -> fmt::format_context::iterator
   {
     return fmt::formatter<fmt::string_view>::format(fmt::string_view{s.data(), s.size()}, ctx);
   }
 };
 
-template<> struct fmt::formatter<au::Guid> : fmt::formatter<fmt::string_view>
+template<>
+struct AU_TRUSTED("only for fmt, which uses it while the text exists") fmt::formatter<au::Guid>
+    : fmt::formatter<fmt::string_view>
 {
-  auto format(const au::Guid &guid, fmt::format_context &ctx) const -> fmt::format_context::iterator
+  // SAFETY: fmt only uses the text during this call.
+  AU_UNSAFE auto format(const au::Guid &guid, fmt::format_context &ctx) const -> fmt::format_context::iterator
   {
     char text[au::Guid::STRING_LENGTH] = {};
     guid.write_string(text);
@@ -5635,9 +5646,12 @@ template<> struct fmt::formatter<au::Guid> : fmt::formatter<fmt::string_view>
   }
 };
 
-template<> struct fmt::formatter<au::Error> : fmt::formatter<fmt::string_view>
+template<>
+struct AU_TRUSTED("only for fmt, which uses it while the text exists") fmt::formatter<au::Error>
+    : fmt::formatter<fmt::string_view>
 {
-  auto format(const au::Error &error, fmt::format_context &ctx) const -> fmt::format_context::iterator
+  // SAFETY: fmt only uses the text during this call.
+  AU_UNSAFE auto format(const au::Error &error, fmt::format_context &ctx) const -> fmt::format_context::iterator
   {
     const auto text = error.describe();
     return fmt::formatter<fmt::string_view>::format(fmt::string_view{text.data(), text.size()}, ctx);

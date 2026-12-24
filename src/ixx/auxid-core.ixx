@@ -300,7 +300,7 @@ export namespace au
   template<typename T, typename E>
   class [[nodiscard]] AU_SEND("owns its value", send) AU_SYNC("const functions only read", sync) ResultT
   {
-    union {
+    union AU_TRUSTED("m_is_ok says which one is alive") {
       T m_val;
       E m_err;
     };
@@ -558,7 +558,7 @@ public:
   template<typename E>
   class [[nodiscard]] AU_SEND("owns its value", send) AU_SYNC("const functions only read", sync) ResultT<void, E>
   {
-    union {
+    union AU_TRUSTED("m_is_ok says whether it is alive") {
       E m_err;
     };
 
@@ -822,7 +822,8 @@ private:
       return m_owner.load(std::memory_order_relaxed) == std::this_thread::get_id();
     }
 
-    std::mutex m_handle{};
+    // SAFETY: only lock(), try_lock() and unlock() use it.
+    AU_UNSAFE std::mutex m_handle{};
     std::atomic<std::thread::id> m_owner{};
   };
 

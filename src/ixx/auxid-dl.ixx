@@ -84,6 +84,7 @@ public:
     }
 
 private:
-    void *m_native = nullptr;
+    // SAFETY: a handle of the system, which only this object has and the destructor closes.
+    AU_UNSAFE void *m_native = nullptr;
   };
 } // namespace au::dl

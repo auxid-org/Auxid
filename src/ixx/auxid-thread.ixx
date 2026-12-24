@@ -117,16 +117,17 @@ public:
     }
 
 private:
-    static auto format_view(fmt::string_view fmt) -> StringView
+    // SAFETY: a fmt::string_view points at that many chars, and callers only use the result while they exist.
+    AU_UNSAFE static auto format_view(fmt::string_view fmt) -> StringView
     {
-      // SAFETY: a fmt::string_view points at that many chars.
-      AU_UNSAFE return StringView(fmt.data(), fmt.size());
+      return StringView(fmt.data(), fmt.size());
     }
 
     auto log_impl(ELevel level, StringView fmt, fmt::format_args args) -> void;
     static auto default_handler(const char *msg, ELevel level) -> void;
 
-    RawMutex &AU_IN(static) m_logger_mutex_ref;
+    // SAFETY: only locked, which threads may do at the same time.
+    AU_UNSAFE RawMutex &AU_IN(static) m_logger_mutex_ref;
     LogHandler_FuncT m_handler{default_handler};
   };
 } // namespace au
@@ -176,8 +177,9 @@ export namespace au::detail
 
   struct NativeThread
   {
-    void *AU_IN(static) handle =
-        nullptr; // Names a thread, and leads to nothing that ends. Win32 HANDLE / pthread_t, opaque to callers
+    // Win32 HANDLE or pthread_t, opaque to callers.
+    // SAFETY: names a thread, and nobody follows it.
+    AU_UNSAFE void *AU_IN(static) handle = nullptr;
     u64 id = 0;
   };
 

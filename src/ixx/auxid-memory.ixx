@@ -1266,7 +1266,8 @@ private:
       }
     }
 
-    ControlBlock *m_block = nullptr;
+    // SAFETY: shared by all copies of this Arc, and the last one frees it.
+    AU_UNSAFE ControlBlock *m_block = nullptr;
     AUXID_NO_UNIQUE_ADDRESS Allocator m_alloc{};
   };
 

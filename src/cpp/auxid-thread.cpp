@@ -39,7 +39,7 @@ namespace au::detail
 {
   namespace
   {
-    struct EntryBaton
+    struct AU_TRUSTED("what arg leads to is up to the function that is started") EntryBaton
     {
       ThreadEntry_FuncT entry;
       void *arg;
@@ -347,18 +347,20 @@ namespace au
 #define CC_MAGENTA "\033[35m"
 #define CC_CYAN "\033[36m"
 
-  AUXID_API Logger::Logger(RawMutex &AU_IN(static) logger_mutex) : m_logger_mutex_ref(logger_mutex)
+  // SAFETY: only locked, which threads may do at the same time.
+  AU_UNSAFE AUXID_API Logger::Logger(RawMutex &AU_IN(static) logger_mutex) : m_logger_mutex_ref(logger_mutex)
   {
   }
 
-  AUXID_API auto Logger::log_impl(ELevel level, StringView fmt, fmt::format_args args) -> void
+  // SAFETY: args belong to the caller's line, and fmt checks them against the text. The mutex is part of the
+  // program-wide state. Holding it keeps lines of other threads apart.
+  AU_UNSAFE AUXID_API auto Logger::log_impl(ELevel level, StringView fmt, fmt::format_args args) -> void
   {
     const auto msg = String::vformat(fmt, args);
     const auto handler = m_handler;
     if (handler == nullptr)
       return;
-    // SAFETY: the mutex is part of the program-wide state. Holding it keeps lines of other threads apart.
-    AU_UNSAFE LockGuard<RawMutex> lock(m_logger_mutex_ref);
+    LockGuard<RawMutex> lock(m_logger_mutex_ref);
     handler(msg.c_str(), level);
   }
 

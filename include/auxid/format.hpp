@@ -50,6 +50,7 @@
 #pragma once
 
 #include <auxid/macros.hpp>
+#include <auxid/validator.hpp>
 
 // The configuration every translation unit shares. Without exceptions, an invalid format string
 // or argument reports and aborts in libauxid, and panics in libauxid-core.
@@ -163,6 +164,8 @@ inline auto auxid_fmt_free(void *p) noexcept -> void
     ::auxid_heap_free(base, size + header, header);
   }
 }
+
+AU_PROFILE(trusted, "stands in for the parts of std that fmt names, and only fmt uses it");
 
 namespace auxid_fmt_std
 {

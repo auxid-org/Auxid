@@ -90,15 +90,16 @@ namespace au::filesystem
       }
 
       // False if something that was written did not reach the system.
-      auto close() -> bool
+      // SAFETY: the file is open, and nobody has it after this.
+      AU_UNSAFE auto close() -> bool
       {
         std::FILE *file = std::exchange(m_file, nullptr);
-        // SAFETY: the file is open, and nobody has it after this.
-        AU_UNSAFE return !file || std::fclose(file) == 0;
+        return !file || std::fclose(file) == 0;
       }
 
   private:
-      std::FILE *m_file = nullptr;
+      // SAFETY: only this object has it, and the destructor closes it.
+      AU_UNSAFE std::FILE *m_file = nullptr;
     };
 
     // Before anything else that could change errno.
@@ -106,7 +107,8 @@ namespace au::filesystem
     {
       // SAFETY: errno belongs to this thread.
       AU_UNSAFE const int code = errno;
-      const std::error_code reason(code, std::generic_category());
+      // SAFETY: the category exists until the program ends.
+      AU_UNSAFE const std::error_code reason(code, std::generic_category());
       return fail(Error(ErrorDomain::Fs, code, String::format("{} {}: {}", what, path, reason.message())));
     }
 
