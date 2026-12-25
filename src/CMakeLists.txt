@@ -293,23 +293,24 @@ target_compile_definitions(libauxid-test PRIVATE AUXID_BUILDING_LIBRARY=1)
 
 target_compile_options(libauxid-test PRIVATE -Wno-TU-local-entity-exposure)
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set_source_files_properties(c/vendor/rpmalloc/rpmalloc.c PROPERTIES
-            COMPILE_DEFINITIONS "_DEFAULT_SOURCE;_GNU_SOURCE"
-    )
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    # No malloc/free/new/delete override on macOS. There the override
-    # only catches calls made from the binary that links Auxid:
-    # two-level namespaces keep system libraries and frameworks on the system
-    # allocator. Memory
-    # then crosses between the two allocators (strdup, class_copyMethodList,
-    # CF and Cocoa objects) and free() crashes. Auxid's own allocations go
-    # through rpmalloc directly (HeapAllocator), so they are unaffected.
-    # Linux (ELF interposition) and the static Microsoft CRT keep the override.
-    set_source_files_properties(c/vendor/rpmalloc/rpmalloc.c PROPERTIES
-            COMPILE_DEFINITIONS "ENABLE_OVERRIDE=0"
-    )
+# Auxid's own allocations go through rpmalloc directly (HeapAllocator), with or without the override.
+# Never on macOS: there it only catches calls made from the binary that links Auxid, because two-level
+# namespaces keep system libraries and frameworks on the system allocator. Memory then crosses between
+# the two allocators (strdup, class_copyMethodList, CF and Cocoa objects) and free() crashes.
+set(AUXID_RPMALLOC_DEFINITIONS "ENABLE_OVERRIDE=0")
+if(AUXID_OVERRIDE_MALLOC)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        message(WARNING "AUXID_OVERRIDE_MALLOC does nothing on macOS.")
+    else()
+        set(AUXID_RPMALLOC_DEFINITIONS "ENABLE_OVERRIDE=1")
+    endif()
 endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND AUXID_RPMALLOC_DEFINITIONS _DEFAULT_SOURCE _GNU_SOURCE)
+endif()
+set_source_files_properties(c/vendor/rpmalloc/rpmalloc.c PROPERTIES
+        COMPILE_DEFINITIONS "${AUXID_RPMALLOC_DEFINITIONS}"
+)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     find_package(Threads REQUIRED)

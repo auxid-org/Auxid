@@ -1,0 +1,11 @@
+# Fails if the library defines malloc, free or operator new, or if it does not although AUXID_OVERRIDE_MALLOC is on.
+execute_process(COMMAND "${NM}" -g "${LIBRARY}" OUTPUT_VARIABLE symbols ERROR_QUIET COMMAND_ERROR_IS_FATAL ANY)
+if(NOT symbols MATCHES "auxid")
+    message(FATAL_ERROR "The symbols of ${LIBRARY} could not be read.")
+endif()
+string(REGEX MATCHALL " [TWDVi] _?(malloc|calloc|realloc|free|_Znwm|_ZdlPv)\n" found "${symbols}")
+if(found AND NOT EXPECTED)
+    message(FATAL_ERROR "libauxid replaces functions of the whole program:\n${found}")
+elseif(EXPECTED AND NOT found AND NOT CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+    message(FATAL_ERROR "AUXID_OVERRIDE_MALLOC is on, but libauxid does not define malloc.")
+endif()

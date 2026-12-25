@@ -17,21 +17,22 @@ jobs:
       matrix:
         target: [x64-linux]
         std: [20, 23]
-        
+        clang: [21, 23]
+
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
 
-      - name: Install Clang 23
+      - name: Install Clang ${{ matrix.clang }}
         if: matrix.target == 'x64-linux'
         run: |
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
-          sudo ./llvm.sh 23
-          sudo ln -sf /usr/bin/clang-23   /usr/bin/clang
-          sudo ln -sf /usr/bin/clang++-23 /usr/bin/clang++
+          sudo ./llvm.sh ${{ matrix.clang }}
+          sudo ln -sf /usr/bin/clang-${{ matrix.clang }}   /usr/bin/clang
+          sudo ln -sf /usr/bin/clang++-${{ matrix.clang }} /usr/bin/clang++
           clang --version
           clang++ --version
 
@@ -47,13 +48,39 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: linux-${{ matrix.target }}-cxx${{ matrix.std }}-Release
+          name: linux-${{ matrix.target }}-clang${{ matrix.clang }}-cxx${{ matrix.std }}-Release
           path: |
             out/build/${{ matrix.target }}/bin/Release/
             out/build/${{ matrix.target }}/lib/Release/
           if-no-files-found: error
 
   # GitHub rarely has a Mac free, so macOS is tested on a Mac of our own before a push, with C++20 and C++23.
+
+  override-malloc:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja and Clang 23
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 23
+          sudo ln -sf /usr/bin/clang-23   /usr/bin/clang
+          sudo ln -sf /usr/bin/clang++-23 /usr/bin/clang++
+
+      - name: Configure
+        run: cmake --preset x64-linux -DAUXID_OVERRIDE_MALLOC=ON
+
+      - name: Build
+        run: cmake --build --preset x64-linux --config Release
+
+      - name: Test
+        run: ctest --preset x64-linux --output-on-failure
 
   sanitizers-linux:
     runs-on: ubuntu-24.04
@@ -101,6 +128,8 @@ jobs:
       fail-fast: false
       matrix:
         std: [20, 23]
+        # The oldest version that Auxid supports, and the newest that Chocolatey has.
+        llvm: ["21.1.8", ""]
 
     steps:
       - uses: actions/checkout@v4
@@ -108,8 +137,10 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install LLVM and Ninja
-        # upgrade, not install: the image has an older Clang, and Auxid needs 23.
-        run: choco upgrade llvm ninja -y
+        # upgrade, not install: the image has its own Clang.
+        run: |
+          choco upgrade ninja -y
+          if ("${{ matrix.llvm }}") { choco upgrade llvm -y --allow-downgrade --version "${{ matrix.llvm }}" } else { choco upgrade llvm -y }
 
       - name: Ensure Chocolatey LLVM on PATH
         run: |
@@ -129,7 +160,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: windows-x64-windows-clang-cxx${{ matrix.std }}-Release
+          name: windows-x64-windows-clang${{ matrix.llvm }}-cxx${{ matrix.std }}-Release
           path: |
             out/build/x64-windows-clang/bin/Release/
             out/build/x64-windows-clang/lib/Release/
@@ -146,7 +177,7 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install LLVM and Ninja
-        # upgrade, not install: the image has an older Clang, and Auxid needs 23.
+        # upgrade, not install: the image has an older Clang.
         run: choco upgrade llvm ninja -y
 
       - name: Ensure Chocolatey LLVM on PATH

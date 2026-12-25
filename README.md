@@ -4,7 +4,7 @@
 
   <img src="https://img.shields.io/badge/license-Apache_2.0_OR_MIT-darkblue.svg" alt="License"/>
   <img src="https://img.shields.io/badge/standard-C%2B%2B20-darkred.svg" alt="C++ Standard"/>
-  <img src="https://img.shields.io/badge/compiler-Clang%2023%2B-darkgreen.svg" alt="Compiler"/>
+  <img src="https://img.shields.io/badge/compiler-Clang%2021%2B-darkgreen.svg" alt="Compiler"/>
   <img src="https://img.shields.io/badge/platforms-Linux | Windows | macOS | WASM-darkslateblue.svg" alt="Platforms"/>
 
   <p style="padding-top: 0.2rem;">
@@ -18,7 +18,7 @@ It keeps the parts of the standard library that already fit those rules and repl
 
 ## Quick start
 
-You need CMake 3.28 or newer and Clang or Clang-CL 23 or newer. GCC and Microsoft's `cl` aren't supported, but on Windows, code built with Clang links with the same Windows libraries. With Clang-CL, use Ninja and CMake 4.4 or newer, because CMake can't build modules for it from Visual Studio projects.
+You need CMake 3.28 or newer and Clang or Clang-CL 21 or newer. A new release of Auxid can ask for a newer one. GCC and Microsoft's `cl` aren't supported, but on Windows, code built with Clang links with the same Windows libraries. With Clang-CL, use Ninja and CMake 4.4 or newer, because CMake can't build modules for it from Visual Studio projects.
 
 ```cmake
 cmake_minimum_required(VERSION 3.28)
@@ -115,7 +115,7 @@ auto thread = AU_TRY(Thread::create([names]() -> void { names->lock()->push_back
 
 `get_mut()` changes the value of an `Arc` that has no other owner. `RawMutex` is a lock without a value, for `LockGuard`.
 
-**Memory.** The default heap is [rpmalloc](https://github.com/mjansson/rpmalloc), and it works from any thread, including ones Auxid didn't create. Call it directly as `HeapAllocator::alloc(n)` and `HeapAllocator::free(p)`. A block allocated with a larger alignment goes back through `free(p, size, align)`. `ArenaAllocator` hands out memory from a buffer you own. `Box`, `Arc` and `IntrusiveArc` are the smart pointers. A `DynBox<Shape>` owns any class derived from `Shape`, and a `Box<Circle>` turns into one. The base class needs no virtual destructor.
+**Memory.** The default heap is [rpmalloc](https://github.com/mjansson/rpmalloc), and it works from any thread, including ones Auxid didn't create. The `malloc`, `free` and `new` of your program stay as they are. Pass `-DAUXID_OVERRIDE_MALLOC=ON` to have rpmalloc take them over on Linux and Windows, which suits a program and not a library that others link. Call it directly as `HeapAllocator::alloc(n)` and `HeapAllocator::free(p)`. A block allocated with a larger alignment goes back through `free(p, size, align)`. `ArenaAllocator` hands out memory from a buffer you own. `Box`, `Arc` and `IntrusiveArc` are the smart pointers. A `DynBox<Shape>` owns any class derived from `Shape`, and a `Box<Circle>` turns into one. The base class needs no virtual destructor.
 
 **Containers.** `HashMap` and `HashSet` use SwissTable-style probing, with SSE2, NEON and WASM SIMD paths. `String` keeps short text inline. `CompactVec` and `TinyVec` use 32-bit and 16-bit sizes. There are also `SlotMap`, `Option` and a lock-free single-producer queue, `SpscQueue`. The iterators work with standard algorithms, so `std::ranges::sort` on a `Vec<i32>` or a `String` does what you'd expect. `sort`, `sort_by` and `sort_unique` take a whole container, and stay inside it even if a comparison contradicts itself.
 
@@ -205,7 +205,7 @@ These are the main presets. [CMakePresets.json](CMakePresets.json) also has shar
 | Windows ARM64 | `arm64-windows-clang` (cross) |
 | WebAssembly | `wasm32-emscripten` (uses the system malloc instead of rpmalloc) |
 
-[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It covers Linux x64, macOS ARM64, Windows Clang (static and shared) and WebAssembly, plus ASan, UBSan and TSan on Linux. The Linux, macOS and static Windows Clang builds run at C++20 and C++23.
+[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It covers Linux x64, Windows Clang (static and shared) and WebAssembly, plus ASan, UBSan and TSan on Linux. macOS ARM64 is tested by hand before a release. The Linux and static Windows Clang builds run with Clang 21 and 23, at C++20 and C++23.
 
 WebAssembly builds use pthreads by default, so pages that load them must be cross-origin isolated (send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). Pass `-DAUXID_WASM_THREADS=OFF` for a single-threaded build that any page can load; `Thread::create` then returns an error. The `-pthread` flag is attached to the `libauxid` target, so libraries that link it get the matching setting and shouldn't add `-pthread` themselves. CI builds and tests both modes.
 

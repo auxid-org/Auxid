@@ -59,6 +59,10 @@ option(AUXID_STDLIB_HARDENING "Build libauxid and its users with libc++ or libst
 # instead, which needs no library.
 option(AUXID_CHECKED_ARITHMETIC "Build Auxid and its users so that undefined arithmetic stops the program" ON)
 
+# rpmalloc can also take over malloc, free, new and delete of the whole program that links Auxid. That is a decision
+# of the program, so a library built on Auxid must leave this off. macOS and WebAssembly never do it.
+option(AUXID_OVERRIDE_MALLOC "Replace malloc, free, new and delete of the whole program with rpmalloc" OFF)
+
 # WebAssembly builds use pthreads by default. Pages loading a threaded build must be
 # cross-origin isolated (COOP/COEP headers). Turn this off for single-threaded WASM:
 # Thread::spawn then returns an error instead of starting a thread.

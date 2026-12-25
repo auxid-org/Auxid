@@ -83,6 +83,13 @@ if(NOT EMSCRIPTEN)
     add_test(NAME HeapStart COMMAND HeapStart)
 endif()
 
+# The C library's malloc belongs to the program. Only AUXID_OVERRIDE_MALLOC may replace it.
+if(CMAKE_NM AND NOT EMSCRIPTEN AND NOT WIN32 AND NOT Auxid_BUILD_SHARED AND NOT (AUXID_OVERRIDE_MALLOC AND AUXID_SANITIZER))
+    add_test(NAME MallocOwner COMMAND ${CMAKE_COMMAND}
+        "-DNM=${CMAKE_NM}" "-DLIBRARY=$<TARGET_FILE:libauxid>" "-DEXPECTED=$<BOOL:${AUXID_OVERRIDE_MALLOC}>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cpp/malloc_owner/run.cmake")
+endif()
+
 # Arguments, standard input and standard output. In the directory of TestSuite, next to its DLLs.
 if(NOT EMSCRIPTEN)
     add_executable(Console "cpp/console/main.cpp")
