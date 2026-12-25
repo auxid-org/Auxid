@@ -31,6 +31,8 @@
 //   AU_ENSURES(result, condition);         What the function promises about its result. Checked by check --sanitize.
 //   AU_INVARIANT(condition);               In a class: what is true of each object between calls. Checked by check --sanitize.
 //   AU_ASSERT(condition);                  What is true here. Checked under RIGID_RUNTIME_VALIDATION too.
+//   AU_EXAMPLE(f(2) == 4);                 A call of the function that it is in, and what is true of it. The validator
+//                                          evaluates it. It cannot use the parameters, and never runs in the program.
 //   AU_PROVEN;                             The promise must be proven in Lean.
 // clang-format on
 
@@ -52,6 +54,10 @@ namespace au::validator
   }
 
   template<typename F> constexpr auto ensures_(const F &) -> void
+  {
+  }
+
+  template<typename F> constexpr auto example_(const F &) -> void
   {
   }
 
@@ -78,6 +84,7 @@ namespace au::validator
 #  define AU_ASSERT(...) ::au::validator::assert_([&]() -> bool { return static_cast<bool>(__VA_ARGS__); })
 #  define AU_ENSURES(result, ...)                                                                                      \
     ::au::validator::ensures_([&](const auto &result) -> bool { return static_cast<bool>(__VA_ARGS__); })
+#  define AU_EXAMPLE(...) ::au::validator::example_([]() -> bool { return static_cast<bool>(__VA_ARGS__); })
 // It is `inline` because the compiled form of a module may leave out other functions.
 #  define AU_INVARIANT(...)                                                                                            \
     [[clang::annotate("au::invariant")]] inline auto AU_VALIDATOR_CONCAT(au_invariant_, __LINE__)() const -> bool      \
@@ -113,6 +120,7 @@ namespace au::validator
 #  define AU_NEEDS_TRUSTED(promise)
 #  define AU_NULL_TERMINATED
 #  define AU_ENSURES(...) static_cast<void>(0)
+#  define AU_EXAMPLE(...) static_cast<void>(0)
 #  define AU_PROVEN static_cast<void>(0)
 #  define AU_TRIED_OUT false
 #  define AU_TRIED_OUT_ALIVE(...) false
