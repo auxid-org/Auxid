@@ -819,7 +819,8 @@ public:
 
 private:
 #if !defined(NDEBUG)
-    [[nodiscard]] static constexpr auto count_of(const A &alloc) noexcept -> const detail::HandleCount *
+    [[nodiscard]] static constexpr auto count_of(const A &AU_IN(a) alloc) noexcept
+        -> const detail::HandleCount *AU_IN(a)
     {
       if constexpr (requires { alloc.debug_handles(); })
         return &alloc.debug_handles();
@@ -1145,7 +1146,8 @@ public:
       release();
     }
 
-    Arc(const Arc &other) noexcept : m_block(other.m_block), m_alloc(other.m_alloc)
+    // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+    AU_UNSAFE Arc(const Arc &other) noexcept : m_block(other.m_block), m_alloc(other.m_alloc)
     {
       retain();
     }
@@ -1237,7 +1239,8 @@ public:
 
     AU_NEEDS_TRUSTED("cb is null, or a block from alloc with a reference that becomes this Arc's")
 
-    constexpr Arc(ControlBlock *cb, Allocator alloc) noexcept : m_block(cb), m_alloc(alloc)
+    // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+    AU_UNSAFE constexpr Arc(ControlBlock *cb, Allocator alloc) noexcept : m_block(cb), m_alloc(alloc)
     {
     }
 

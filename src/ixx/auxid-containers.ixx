@@ -4275,13 +4275,12 @@ private:
       return alloc.try_alloc(buffer_size(n_slots), kCtrlAlign);
     }
 
-    auto allocate_buffer(size_type n_slots) -> void
+    // SAFETY: the new block has the size for this number of slots, and handles to one allocator may be copied.
+    AU_UNSAFE auto allocate_buffer(size_type n_slots) -> void
     {
-      // SAFETY: handles to one allocator may be copied, and free nothing themselves.
-      AU_UNSAFE AllocatorT alloc = m_entries.get_allocator();
+      AllocatorT alloc = m_entries.get_allocator();
       void *raw = alloc.alloc(buffer_size(n_slots), kCtrlAlign);
-      // SAFETY: the block just made for this number of slots.
-      AU_UNSAFE use_buffer(raw, n_slots);
+      use_buffer(raw, n_slots);
     }
 
     // False if there is no memory for it, and then the old buffer stays.
