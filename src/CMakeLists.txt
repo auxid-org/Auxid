@@ -318,6 +318,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_link_libraries(libauxid PUBLIC Threads::Threads)
 endif()
 
+# A module compiled with SIMD cannot be imported by a file compiled without it, so this flag has to
+# reach every user too.
+if(EMSCRIPTEN)
+    foreach(_auxid_library libauxid libauxid-core)
+        if(TARGET ${_auxid_library})
+            target_compile_options(${_auxid_library} PUBLIC -msimd128)
+        endif()
+    endforeach()
+endif()
+
 # Every object in a WASM link must agree on threads, so -pthread travels with the
 # target: libraries that link libauxid pick it up and must not hardcode it.
 if(EMSCRIPTEN AND AUXID_WASM_THREADS)
