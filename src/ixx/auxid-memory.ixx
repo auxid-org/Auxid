@@ -288,6 +288,8 @@ private:
       // SAFETY: released with _aligned_free.
       AU_UNSAFE return ::_aligned_malloc(size, align);
 #  else
+      if (size > static_cast<usize>(-1) - align)
+        return nullptr;
       const usize aligned_size = (size + align - 1) & ~(align - 1);
       // SAFETY: the size is a multiple of the alignment, as required; released with std::free.
       AU_UNSAFE return std::aligned_alloc(align, aligned_size);

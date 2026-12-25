@@ -1007,6 +1007,8 @@ public:
       usize current_cap = get_capacity();
       if (new_cap <= current_cap)
         return;
+      if (new_cap > static_cast<usize>(-1) / 4)
+        panic("String::reserve: too long");
 
       const usize new_alloc_size = new_cap + 1;
 
@@ -3036,6 +3038,9 @@ private:
     // SAFETY: new_cap is larger than m_size, and each block has the size and alignment for its elements.
     AU_UNSAFE auto reallocate(size_type new_cap) -> void
     {
+      // Otherwise the number of bytes could wrap around, and the block would be too small.
+      if (new_cap > static_cast<usize>(-1) / 2 / sizeof(T))
+        panic("Vec: too many elements");
       if constexpr (std::is_trivially_copyable_v<T>)
       {
         if (m_data)
@@ -4102,6 +4107,8 @@ public:
       if (new_cap == 0)
         return;
 
+      if (new_cap > static_cast<size_type>(-1) / 16)
+        panic("HashMap: too many entries");
       const size_type needed_slots = (new_cap * 8 + 6) / 7;
       size_type new_slots = kGroupWidth;
       while (new_slots < needed_slots)
@@ -4419,6 +4426,8 @@ private:
     // SAFETY: the new block has the size for this number of slots, and handles to one allocator may be copied.
     AU_UNSAFE auto allocate_buffer(size_type n_slots) -> void
     {
+      if (n_slots > static_cast<size_type>(-1) / 2 / buffer_size(1))
+        panic("HashMap: too many entries");
       AllocatorT alloc = m_entries.get_allocator();
       void *raw = alloc.alloc(buffer_size(n_slots), kCtrlAlign);
       use_buffer(raw, n_slots);

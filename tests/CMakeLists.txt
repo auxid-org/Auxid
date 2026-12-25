@@ -55,6 +55,16 @@ endif()
 set_target_properties(TestSuite PROPERTIES CXX_SCAN_FOR_MODULES ON)
 add_test(NAME TestSuite COMMAND TestSuite)
 
+# Sizes that no memory has room for must stop the program, and not wrap around.
+add_executable(TooLarge "cpp/too_large/main.cpp")
+target_link_libraries(TooLarge PRIVATE libauxid)
+set_target_properties(TooLarge PROPERTIES CXX_SCAN_FOR_MODULES ON)
+foreach(what IN ITEMS vec vec-resize string short-string map)
+    add_test(NAME TooLarge-${what} COMMAND ${CMAKE_COMMAND}
+        "-DPROGRAM=$<TARGET_FILE:TooLarge>" "-DWHAT=${what}" "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cpp/too_large/run.cmake")
+endforeach()
+
 # Threads that use the heap for the first time at the same moment. WebAssembly builds do not have this allocator.
 if(NOT EMSCRIPTEN)
     find_package(Threads REQUIRED)
