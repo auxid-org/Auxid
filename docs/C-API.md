@@ -21,7 +21,7 @@ The shared library has Auxid inside, and on Linux the C++ standard library too. 
 
 - Leave `AUXID_OVERRIDE_MALLOC` off, or the library may replace `malloc` in the program that loads it.
 - A block of memory must go back to the side that allocated it. Give every handle a `_destroy` function, and never ask the caller to `free` something.
-- On Linux the library stays in memory after `dlclose`, because the heap cleans up when a thread ends.
+- On Linux and Windows the library stays in memory after `dlclose` or `FreeLibrary`, because the heap cleans up when a thread ends.
 - WebAssembly has no shared libraries. Link the C API statically there.
 
 ## The module

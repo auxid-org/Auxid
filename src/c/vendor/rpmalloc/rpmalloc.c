@@ -2347,6 +2347,13 @@ static void initialize_once(rpmalloc_interface_t *memory_interface)
 
 #ifdef _WIN32
   fls_key = FlsAlloc(&rpmalloc_thread_destructor);
+  // Auxid: a DLL with this heap inside must not leave memory, because threads still call the destructor when they end.
+  // Pinning a program does nothing.
+  {
+    HMODULE self = 0;
+    (void) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                              (LPCWSTR) (void *) &global_config, &self);
+  }
 #else
   pthread_key_create(&pthread_key, rpmalloc_thread_destructor);
 #endif
