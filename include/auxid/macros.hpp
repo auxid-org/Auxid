@@ -14,9 +14,11 @@
 // std::move in the AU_TRY macros.
 #include <utility>
 
-// Only Clang is supported. On Windows it targets the same ABI, libraries and linker as Microsoft's cl.
+// Only Clang 23 and newer is supported. On Windows it targets the same ABI, libraries and linker as Microsoft's cl.
 #if !defined(__clang__)
 #  error "Auxid requires Clang or Clang-CL. On Windows, use clang-cl or clang++ instead of cl."
+#elif __clang_major__ < 23
+#  error "Auxid requires Clang 23 or newer."
 #endif
 
 #if __cplusplus < 202002L

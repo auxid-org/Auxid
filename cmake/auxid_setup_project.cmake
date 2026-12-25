@@ -20,7 +20,13 @@ macro(auxid_setup_project)
                 "libraries: the x64-windows-clang preset, or -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl "
                 "with the Ninja generator.")
         endif()
-        message(FATAL_ERROR "Auxid requires Clang or Clang-CL. Current compiler detected: ${CMAKE_CXX_COMPILER_ID}")
+        message(FATAL_ERROR "Auxid requires Clang or Clang-CL 23 or newer. Current compiler detected: ${CMAKE_CXX_COMPILER_ID}")
+    endif()
+    if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 23)
+        message(FATAL_ERROR
+            "Auxid requires Clang 23 or newer. This is Clang ${CMAKE_CXX_COMPILER_VERSION}: ${CMAKE_CXX_COMPILER}. "
+            "Choose another with -DCMAKE_C_COMPILER=... and -DCMAKE_CXX_COMPILER=..., in a new build directory. "
+            "Ubuntu and Debian have it from apt.llvm.org, macOS from Homebrew (brew install llvm).")
     endif()
 
     # C++20 is the minimum; a project that sets a newer standard keeps it. Module

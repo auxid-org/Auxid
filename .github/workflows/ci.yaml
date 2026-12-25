@@ -9,7 +9,6 @@ on:
 
 jobs:
   build-linux:
-    # apt.llvm.org has no LLVM 20 packages for Ubuntu 26.04 (ubuntu-latest).
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -25,14 +24,14 @@ jobs:
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
 
-      - name: Install Clang 20
+      - name: Install Clang 23
         if: matrix.target == 'x64-linux'
         run: |
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
-          sudo ./llvm.sh 20
-          sudo ln -sf /usr/bin/clang-20   /usr/bin/clang
-          sudo ln -sf /usr/bin/clang++-20 /usr/bin/clang++
+          sudo ./llvm.sh 23
+          sudo ln -sf /usr/bin/clang-23   /usr/bin/clang
+          sudo ln -sf /usr/bin/clang++-23 /usr/bin/clang++
           clang --version
           clang++ --version
 
@@ -57,7 +56,6 @@ jobs:
   # GitHub rarely has a Mac free, so macOS is tested on a Mac of our own before a push, with C++20 and C++23.
 
   sanitizers-linux:
-    # apt.llvm.org has no LLVM 20 packages for Ubuntu 26.04 (ubuntu-latest).
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -72,13 +70,13 @@ jobs:
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
 
-      - name: Install Clang 20
+      - name: Install Clang 23
         run: |
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
-          sudo ./llvm.sh 20
-          sudo ln -sf /usr/bin/clang-20   /usr/bin/clang
-          sudo ln -sf /usr/bin/clang++-20 /usr/bin/clang++
+          sudo ./llvm.sh 23
+          sudo ln -sf /usr/bin/clang-23   /usr/bin/clang
+          sudo ln -sf /usr/bin/clang++-23 /usr/bin/clang++
           clang --version
           clang++ --version
 
@@ -110,8 +108,7 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install LLVM and Ninja
-        # upgrade, not install: the image preinstalls Clang 20, and the VS 2026
-        # STL needs Clang 22 or newer.
+        # upgrade, not install: the image has an older Clang, and Auxid needs 23.
         run: choco upgrade llvm ninja -y
 
       - name: Ensure Chocolatey LLVM on PATH
@@ -149,8 +146,7 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install LLVM and Ninja
-        # upgrade, not install: the image preinstalls Clang 20, and the VS 2026
-        # STL needs Clang 22 or newer.
+        # upgrade, not install: the image has an older Clang, and Auxid needs 23.
         run: choco upgrade llvm ninja -y
 
       - name: Ensure Chocolatey LLVM on PATH
