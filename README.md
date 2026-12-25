@@ -16,6 +16,16 @@ Auxid is a C++20 library for writing programs the [Rigid C++](https://github.com
 
 It keeps the parts of the standard library that already fit those rules and replaces the parts that don't. `Vec` is `std::vector` with an Auxid allocator, and `Span` and `Pair` are the standard types. Node-based maps, hidden global-heap use and throwing I/O are replaced. We call that split the Pragmatic STL Pact.
 
+## Use of AI in Auxid
+
+Auxid is IASoft's effort to build a platform that lets AI agents write safer and more stable code. **Human engineers make the design and architectural decisions and direct the agents that write the actual code.** As our [AI-Human Map](AI-Human-Map.md) shows, **most of Auxid was written this way: by agents, led by IASoft engineers.**
+
+We're watching with curiosity how AI is shaping our industry. It's already a core part of software engineering, and we seem to be heading towards a future where agents write most production code.
+
+## Status
+
+Auxid is young. Its versions still start with 0, and a new one can change the API, so pin a release tag. The [release notes](https://github.com/auxid-org/libauxid/releases) say what changed.
+
 ## Quick start
 
 You need CMake 3.28 or newer and Clang or Clang-CL 21 or newer. A new release of Auxid can ask for a newer one. On Windows, the newest Visual Studio needs Clang 22 or newer. GCC and Microsoft's `cl` aren't supported, but on Windows, code built with Clang links with the same Windows libraries. With Clang-CL, use Ninja and CMake 4.4 or newer, because CMake can't build modules for it from Visual Studio projects.
@@ -156,7 +166,7 @@ arena.clear();
 
 The buffer, the arena and its handles have lifetimes, so the validator refuses code that clears an arena, or lets go of its buffer, while something in it is still used. Debug builds also panic if a handle is alive then. Handles stored inside the arena's own buffer don't count, so you can build objects in an arena and drop them all with `clear()`.
 
-## Modules
+### Modules
 
 `import auxid;` brings in every module below except `auxid.capi` and `auxid.test`.
 
@@ -188,6 +198,10 @@ Strings, `Result`, `Option`, the hash containers, `CompactVec`, `SlotMap`, arena
 
 A program links one of the two libraries, not both.
 
+## Related
+
+[auxid-cli](https://github.com/auxid-org/auxid-cli) has the `auxid` command: `auxid new` makes a new project with everything set up, and `auxid validate` checks its code.
+
 ## Building and testing
 
 ```bash
@@ -217,9 +231,11 @@ The C++ standard library's own checks are on in `libauxid` and in every target t
 
 Arithmetic that C++ leaves undefined, such as signed overflow and division by zero, stops the program in the same targets, and the compiler may not remove a loop that never ends (`-fno-finite-loops`). On Linux, a function with large variables also stops at the end of the stack instead of skipping its guard page (`-fstack-clash-protection`). On macOS, where Clang can't do that, the compiler refuses a function whose frame is larger than that page (`-Wframe-larger-than=16384`, as an error), so keep large buffers in a `Vec`. Sanitizer builds don't have that limit. `-DAUXID_CHECKED_ARITHMETIC=OFF` turns all of these off.
 
-## Related
+After changing code, commit it and run `python3 tools/authorship_map.py` to update the [AI-Human Map](AI-Human-Map.md). CI checks that it is up to date.
 
-[auxid-cli](https://github.com/auxid-org/auxid-cli) has the `auxid` command: `auxid new` makes a new project with everything set up, and `auxid validate` checks its code.
+## Dependencies
+
+The vendored [rpmalloc](https://github.com/mjansson/rpmalloc) and [wyhash](https://github.com/wangyi-fudan/wyhash) keep their own licenses, recorded in their source headers. The vendored [{fmt}](https://github.com/fmtlib/fmt), which Auxid formats with, keeps its MIT license, in `include/auxid/vendor/fmt/LICENSE`.
 
 ## License
 
@@ -229,5 +245,3 @@ Copyright © 2026 IASoft (PVT) LTD. Licensed under either of, at your option:
 - the [MIT License](LICENSE-MIT)
 
 Unless you explicitly state otherwise, any contribution you submit for inclusion in Auxid is licensed as above, without any additional terms or conditions.
-
-The vendored [rpmalloc](https://github.com/mjansson/rpmalloc) and [wyhash](https://github.com/wangyi-fudan/wyhash) keep their own licenses, recorded in their source headers. The vendored [{fmt}](https://github.com/fmtlib/fmt), which Auxid formats with, keeps its MIT license, in `include/auxid/vendor/fmt/LICENSE`.
