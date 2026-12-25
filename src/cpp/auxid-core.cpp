@@ -122,17 +122,21 @@ namespace au
     AU_UNSAFE ::auxid_panic(msg, file, line);
   }
 #elif !defined(AUXID_DISABLE_DEFAULT_PANIC_HANDLER)
-  static std::atomic<PanicHook> s_panic_hook{nullptr};
+  // SAFETY: starts as null, and only holds what set_panic_hook gets.
+  AU_UNSAFE static std::atomic<PanicHook> s_panic_hook{nullptr};
 
   AUXID_API auto set_panic_hook(PanicHook hook) -> void
   {
-    s_panic_hook.store(hook);
+    // SAFETY: a function stays where it is, and null is allowed.
+    AU_UNSAFE s_panic_hook.store(hook);
   }
 
   [[noreturn]] AUXID_API auto panic_handler(const char *msg, const char *file, u32 line) -> void
   {
     // Taken out first, so that a panic inside the hook does not call it again.
-    if (const PanicHook hook = s_panic_hook.exchange(nullptr); hook != nullptr)
+    // SAFETY: the atomic holds null or a function.
+    AU_UNSAFE const PanicHook hook = s_panic_hook.exchange(nullptr);
+    if (hook != nullptr)
       hook(msg, file, line);
 
     char buffer[1024] = {};
