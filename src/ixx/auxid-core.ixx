@@ -853,6 +853,42 @@ private:
     AU_UNSAFE mutable std::atomic<T> m_value{};
   };
 
+  // A small value that const functions may change too, such as a count of how often a cache was asked. It is only
+  // copied in and out, so nobody ever borrows it. Only for one thread: use Atomic or Mutex for more.
+  template<typename T>
+    requires(std::is_trivially_copyable_v<T> && std::is_same_v<T, std::remove_cv_t<T>>)
+  class AU_SEND("owns its value", send) Cell
+  {
+public:
+    Cell()
+      requires std::is_default_constructible_v<T>
+    = default;
+
+    explicit Cell(T value) : m_value(value)
+    {
+    }
+
+    ~Cell() = default;
+    Cell(const Cell &) = delete;
+    auto operator=(const Cell &) -> Cell & = delete;
+
+    [[nodiscard]] auto get() const -> T
+    {
+      // SAFETY: a copy, so nobody sees a later change through it.
+      AU_UNSAFE return m_value;
+    }
+
+    auto set(T value) const -> void
+    {
+      // SAFETY: nobody has a borrow of the value, and no other thread can reach it.
+      AU_UNSAFE m_value = value;
+    }
+
+private:
+    // SAFETY: only copied in and out, and not AU_SYNC.
+    AU_UNSAFE mutable T m_value{};
+  };
+
   template<typename T> class Mutex;
 
   // The value of a locked Mutex. Unlocks it at the end of its scope, on the thread that locked it.

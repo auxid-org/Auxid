@@ -31,6 +31,7 @@ module;
 
 #if !AUXID_FREESTANDING
 #  include <algorithm>
+#  include <variant>
 #  include <string>
 #  include <vector>
 #endif
@@ -1958,6 +1959,113 @@ export namespace au
   using containers::nullopt;
   template<typename T> using Ref = containers::Ref<T>;
   template<typename T> using MutRef = containers::MutRef<T>;
+} // namespace au
+
+#if !AUXID_FREESTANDING
+namespace au::containers::detail
+{
+  // What a case of match() takes and returns. Only for decltype.
+  template<typename C, typename R, typename P> auto param_of(auto (C::*)(P)->R) -> std::type_identity<P>;
+  template<typename C, typename R, typename P> auto param_of(auto (C::*)(P) const->R) -> std::type_identity<P>;
+  template<typename C, typename R, typename P> auto result_of(auto (C::*)(P)->R) -> std::type_identity<R>;
+  template<typename C, typename R, typename P> auto result_of(auto (C::*)(P) const->R) -> std::type_identity<R>;
+
+  // A lambda with one parameter, whose type is written out.
+  template<typename F>
+  concept Case = requires { param_of(&std::remove_cvref_t<F>::operator()); };
+
+  template<Case F> using ParamOf = decltype(param_of(&std::remove_cvref_t<F>::operator()))::type;
+  template<Case F> using ResultOf = decltype(result_of(&std::remove_cvref_t<F>::operator()))::type;
+  template<Case F, typename T> inline constexpr bool is_case_for = std::is_same_v<std::remove_cvref_t<ParamOf<F>>, T>;
+
+  template<typename T, typename... F> inline constexpr usize cases_for = (usize{is_case_for<F, T>} + ... + 0);
+
+  template<typename T, typename R, typename V, typename F, typename... Rest>
+  auto call_case(V &AU_IN(a) value, F &first, Rest &...rest) -> R AU_IN(a)
+  {
+    if constexpr (is_case_for<F, T>)
+      return first(value);
+    else
+      return call_case<T, R>(value, rest...);
+  }
+
+  template<usize I, typename R, typename V, typename... F>
+  auto match_from(V &AU_IN(a) variant, F &...cases) -> R AU_IN(a)
+  {
+    if constexpr (I + 1 < std::variant_size_v<std::remove_const_t<V>>)
+      if (variant.index() != I)
+        return match_from<I + 1, R>(variant, cases...);
+    return call_case<std::variant_alternative_t<I, std::remove_const_t<V>>, R>(std::get<I>(variant), cases...);
+  }
+} // namespace au::containers::detail
+
+export namespace au
+{
+  // Calls the case for what a variant holds now:
+  //
+  //   const f32 area = match(shape, [](const Circle &c) -> f32 { return c.radius * c.radius * PI; },
+  //                                 [](const Rect &r) -> f32 { return r.width * r.height; });
+  //
+  // Each type of the variant needs exactly one case, which names that type. So a type that is added later does not
+  // compile until it is handled, and no case gets a value that was converted.
+  template<typename... T, containers::detail::Case First, containers::detail::Case... F>
+  auto match(const std::variant<T...> &AU_IN(a) variant, First &&first, F &&...cases)
+      -> containers::detail::ResultOf<First> AU_IN(a)
+  {
+    static_assert(((containers::detail::cases_for<T, First, F...> == 1) && ...),
+                  "match() needs exactly one case for every type of the variant.");
+    static_assert(1 + sizeof...(F) == sizeof...(T), "match() has a case for a type that this variant does not have.");
+    static_assert((std::is_same_v<containers::detail::ResultOf<First>, containers::detail::ResultOf<F>> && ...),
+                  "All cases of match() have to return the same type. Write it out, as in [](int x) -> i64 {...}.");
+    if (variant.valueless_by_exception())
+      panic("match() on a variant without a value");
+    return containers::detail::match_from<0, containers::detail::ResultOf<First>>(variant, first, cases...);
+  }
+
+  // The same for cases that change what the variant holds.
+  template<typename... T, containers::detail::Case First, containers::detail::Case... F>
+  auto match(std::variant<T...> &AU_IN(a) variant, First &&first, F &&...cases)
+      -> containers::detail::ResultOf<First> AU_IN(a)
+  {
+    static_assert(((containers::detail::cases_for<T, First, F...> == 1) && ...),
+                  "match() needs exactly one case for every type of the variant.");
+    static_assert(1 + sizeof...(F) == sizeof...(T), "match() has a case for a type that this variant does not have.");
+    static_assert((std::is_same_v<containers::detail::ResultOf<First>, containers::detail::ResultOf<F>> && ...),
+                  "All cases of match() have to return the same type. Write it out, as in [](int x) -> i64 {...}.");
+    if (variant.valueless_by_exception())
+      panic("match() on a variant without a value");
+    return containers::detail::match_from<0, containers::detail::ResultOf<First>>(variant, first, cases...);
+  }
+} // namespace au
+#endif
+
+export namespace au
+{
+  // Two different elements at once, to change one with the help of the other. Two borrows of elements look like two
+  // borrows of the whole container to Strict. This checks that they differ, and stops the program if not:
+  //
+  //   with_two_elements(accounts, from, to, [&](Account &a, Account &b) { ... });
+  template<std::ranges::contiguous_range C, typename F>
+  auto with_two_elements(C &container, usize i, usize j, F &&f) -> void
+  {
+    const Span all(container);
+    if (i == j)
+      panic("with_two_elements() needs two different elements");
+    if (i >= all.size() || j >= all.size())
+      panic("with_two_elements() of an element that is not there");
+    // SAFETY: two elements of one container, and checked to be different ones.
+    AU_UNSAFE f(all[i], all[j]);
+  }
+
+  // The first `count` elements and the rest, as two spans that may both be changed, also by two threads.
+  template<std::ranges::contiguous_range C, typename F> auto with_split_at(C &container, usize count, F &&f) -> void
+  {
+    const Span all(container);
+    if (count > all.size())
+      panic("with_split_at() behind the end");
+    // SAFETY: the two do not overlap.
+    AU_UNSAFE f(all.first(count), all.subspan(count));
+  }
 } // namespace au
 
 // ASCII character classes and case folding, for parsing protocols, firmware tables, command

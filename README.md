@@ -119,6 +119,16 @@ auto thread = AU_TRY(Thread::create([names]() -> void { names->lock()->push_back
 
 **Containers.** `HashMap` and `HashSet` use SwissTable-style probing, with SSE2, NEON and WASM SIMD paths. `String` keeps short text inline. `CompactVec` and `TinyVec` use 32-bit and 16-bit sizes. There are also `SlotMap`, `Option` and a lock-free single-producer queue, `SpscQueue`. The iterators work with standard algorithms, so `std::ranges::sort` on a `Vec<i32>` or a `String` does what you'd expect. `sort`, `sort_by` and `sort_unique` take a whole container, and stay inside it even if a comparison contradicts itself.
 
+**One of several types.** `match(shape, cases...)` calls the case for the type that a `std::variant` holds. A missing case, or two for one type, does not compile:
+
+```cpp
+const f64 area = match(
+    shape, [](const Circle &c) -> f64 { return 3.14159 * c.radius * c.radius; },
+    [](const Square &s) -> f64 { return s.side * s.side; });
+```
+
+**Two parts at once.** `with_two_elements(accounts, from, to, [&](Account &a, Account &b) -> void {...})` gives two different elements to change together, and `with_split_at(items, count, ...)` the first `count` and the rest. A `Cell<T>` is a small value that `const` functions of one thread may change too, with `get()` and `set(x)`.
+
 **Bounds.** `[]`, `back()`, and `*` and `->` on an `Option` stop the program instead of reading what is not there, in release builds too. Where a check costs too much, `get_unchecked(i)` on `StringView`, `CompactVec` and `TinyVec` leaves it out. The marks in [macros.hpp](include/auxid/macros.hpp) tell a checker to only accept it in `AU_UNSAFE` code, like the other functions marked `AU_NEEDS_TRUSTED`. A build with `RIGID_RUNTIME_VALIDATION` defined checks it anyway, to find mistakes in tests.
 
 **The operating system.** Time, environment variables, pipes and local sockets, single-instance locks, child processes, and dynamic libraries. The rules are the same on every platform and written down in [docs/OS-CONTRACT.md](docs/OS-CONTRACT.md). An operation the platform can't do returns an error.
