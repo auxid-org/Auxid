@@ -49,6 +49,16 @@ function(_auxid_check_arithmetic target)
         # A large frame must not skip the guard page at the end of the stack. Clang only knows this for Linux.
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_compile_options(${target} PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:-fstack-clash-protection>")
+        # On macOS the compiler refuses a larger frame instead. Sanitizers make frames larger.
+        elseif(APPLE AND (NOT AUXID_SANITIZER OR AUXID_SANITIZER STREQUAL "OFF"))
+            set(page 16384)
+            if("${CMAKE_OSX_ARCHITECTURES};${CMAKE_SYSTEM_PROCESSOR}" MATCHES "^x86_64|^;x86_64")
+                set(page 4096)
+            endif()
+            target_compile_options(${target} PUBLIC
+                "$<$<COMPILE_LANGUAGE:CXX>:-Wframe-larger-than=${page}>"
+                "$<$<COMPILE_LANGUAGE:CXX>:-Werror=frame-larger-than>"
+            )
         endif()
     endif()
 endfunction()
