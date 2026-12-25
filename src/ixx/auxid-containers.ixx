@@ -945,7 +945,8 @@ public:
 
     [[nodiscard]] auto clone() const -> BasicString
     {
-      BasicString new_str(m_allocator);
+      // SAFETY: handles to one allocator may be copied, and free nothing themselves.
+      AU_UNSAFE BasicString new_str(m_allocator);
       new_str.assign(StringView(*this));
       return new_str;
     }
@@ -1220,32 +1221,38 @@ public:
       return end();
     }
 
-    [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
     {
       return reverse_iterator(end());
     }
 
-    [[nodiscard]] auto rend() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() noexcept -> reverse_iterator
     {
       return reverse_iterator(begin());
     }
 
-    [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
     {
       return const_reverse_iterator(end());
     }
 
-    [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
     {
       return const_reverse_iterator(begin());
     }
 
-    [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
     {
       return rbegin();
     }
 
-    [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
     {
       return rend();
     }
@@ -1268,12 +1275,14 @@ public:
 
     AU_IMPLICIT operator Span<char>()
     {
-      return Span<char>(get_data(), get_size());
+      // SAFETY: the buffer holds get_size() chars.
+      AU_UNSAFE return Span<char>(get_data(), get_size());
     }
 
     AU_IMPLICIT operator Span<const char>() const
     {
-      return Span<const char>(get_data(), get_size());
+      // SAFETY: the buffer holds get_size() chars.
+      AU_UNSAFE return Span<const char>(get_data(), get_size());
     }
 
     AU_IMPLICIT operator StringView() const
@@ -1284,9 +1293,8 @@ public:
 
     [[nodiscard]] auto as_bytes() const -> Span<const u8>
     {
-      auto bytes = std::as_bytes(Span<const char>(get_data(), get_size()));
-      // SAFETY: u8 is unsigned char, which may read any object's bytes.
-      AU_UNSAFE return Span<const u8>(reinterpret_cast<const u8 *>(bytes.data()), bytes.size());
+      // SAFETY: the buffer holds get_size() chars, and u8 is unsigned char, which may read any object's bytes.
+      AU_UNSAFE return Span<const u8>(reinterpret_cast<const u8 *>(get_data()), get_size());
     }
 
     [[nodiscard]] auto find(char c, usize pos = 0) const -> usize
@@ -2395,7 +2403,8 @@ export namespace au::containers
   }
 
   template<memory::AllocatorHandle A>
-  auto BasicString<A>::try_append(StringView text) -> ResultT<void, Error>
+  // SAFETY: larger has a copy of the handle, and not a borrow of this one. So it can take the place of this string.
+  AU_UNSAFE auto BasicString<A>::try_append(StringView text) -> ResultT<void, Error>
     requires memory::FallibleAllocator<A>
   {
     const usize len = get_size();
@@ -2459,7 +2468,8 @@ public:
       resize(init_size, init_value);
     }
 
-    CompactVecBase(std::initializer_list<T> init)
+    // SAFETY: the list exists during this call.
+    AU_UNSAFE CompactVecBase(std::initializer_list<T> init)
       requires std::default_initializable<AllocatorT>
     {
       if (init.size() > MAX_SIZE)
@@ -2467,8 +2477,9 @@ public:
       reserve_exact(static_cast<size_type>(init.size()));
       if constexpr (std::is_trivially_copyable_v<T>)
       {
-        // SAFETY: T is trivially copyable, and the buffer was reserved for init.size() elements.
-        AU_UNSAFE if (init.size() > 0) compiler::memcpy(m_data, init.begin(), init.size() * sizeof(T));
+        // T is trivially copyable, and the buffer was reserved for init.size() elements.
+        if (init.size() > 0)
+          compiler::memcpy(m_data, init.begin(), init.size() * sizeof(T));
         m_size = static_cast<size_type>(init.size());
       }
       else
@@ -2805,22 +2816,26 @@ public:
 
     AU_IMPLICIT operator std::span<T>()
     {
-      return std::span<T>(m_data, m_size);
+      // SAFETY: m_data holds m_size elements.
+      AU_UNSAFE return std::span<T>(m_data, m_size);
     }
 
     AU_IMPLICIT operator std::span<const T>() const
     {
-      return std::span<const T>(m_data, m_size);
+      // SAFETY: m_data holds m_size elements.
+      AU_UNSAFE return std::span<const T>(m_data, m_size);
     }
 
     [[nodiscard]] auto as_span() -> std::span<T>
     {
-      return std::span<T>(m_data, m_size);
+      // SAFETY: m_data holds m_size elements.
+      AU_UNSAFE return std::span<T>(m_data, m_size);
     }
 
     [[nodiscard]] auto as_span() const -> std::span<const T>
     {
-      return std::span<const T>(m_data, m_size);
+      // SAFETY: m_data holds m_size elements.
+      AU_UNSAFE return std::span<const T>(m_data, m_size);
     }
 
     // The functions that start with try_ return ErrorDomain::Memory if there is not enough memory, and the vector is
@@ -4133,32 +4148,38 @@ public:
       return end();
     }
 
-    [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
     {
       return reverse_iterator(end());
     }
 
-    [[nodiscard]] auto rend() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() noexcept -> reverse_iterator
     {
       return reverse_iterator(begin());
     }
 
-    [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
     {
       return const_reverse_iterator(end());
     }
 
-    [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
     {
       return const_reverse_iterator(begin());
     }
 
-    [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
     {
       return rbegin();
     }
 
-    [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
     {
       return rend();
     }
@@ -4771,32 +4792,38 @@ public:
       return m_table.cend();
     }
 
-    [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
     {
       return m_table.rbegin();
     }
 
-    [[nodiscard]] auto rend() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() noexcept -> reverse_iterator
     {
       return m_table.rend();
     }
 
-    [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
     {
       return m_table.rbegin();
     }
 
-    [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
     {
       return m_table.rend();
     }
 
-    [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
     {
       return m_table.crbegin();
     }
 
-    [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
     {
       return m_table.crend();
     }
@@ -4971,32 +4998,38 @@ public:
       return m_table.cend();
     }
 
-    [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
     {
       return m_table.rbegin();
     }
 
-    [[nodiscard]] auto rend() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() noexcept -> reverse_iterator
     {
       return m_table.rend();
     }
 
-    [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
     {
       return m_table.rbegin();
     }
 
-    [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
     {
       return m_table.rend();
     }
 
-    [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
     {
       return m_table.crbegin();
     }
 
-    [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
     {
       return m_table.crend();
     }
@@ -5242,32 +5275,38 @@ public:
       return m_dense.cend();
     }
 
-    [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() noexcept -> reverse_iterator
     {
       return reverse_iterator(end());
     }
 
-    [[nodiscard]] auto rend() noexcept -> reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() noexcept -> reverse_iterator
     {
       return reverse_iterator(begin());
     }
 
-    [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rbegin() const noexcept -> const_reverse_iterator
     {
       return const_reverse_iterator(end());
     }
 
-    [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto rend() const noexcept -> const_reverse_iterator
     {
       return const_reverse_iterator(begin());
     }
 
-    [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crbegin() const noexcept -> const_reverse_iterator
     {
       return rbegin();
     }
 
-    [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
+    // SAFETY: only wraps the iterator.
+    AU_UNSAFE [[nodiscard]] auto crend() const noexcept -> const_reverse_iterator
     {
       return rend();
     }

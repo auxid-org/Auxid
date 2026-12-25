@@ -916,7 +916,8 @@ public:
 
     [[nodiscard]] auto operator*() const -> const T &
     {
-      return m_mutex.m_value;
+      // SAFETY: as above.
+      AU_UNSAFE return m_mutex.m_value;
     }
 
     [[nodiscard]] auto operator->() -> T *
