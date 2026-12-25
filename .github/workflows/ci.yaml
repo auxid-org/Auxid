@@ -45,6 +45,14 @@ jobs:
       - name: Test
         run: ctest --preset ${{ matrix.target }} --output-on-failure
 
+      # A program of another compiler uses a library with a C API that Clang built.
+      - name: Test the C API from GCC
+        run: |
+          cmake --install out/build/x64-linux --config Release --component words --prefix "$PWD/out/words"
+          cmake -S tests/c_api/consumer -B out/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ "-DCMAKE_PREFIX_PATH=$PWD/out/words"
+          cmake --build out/consumer
+          ctest --test-dir out/consumer --output-on-failure
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -128,8 +136,8 @@ jobs:
       fail-fast: false
       matrix:
         std: [20, 23]
-        # The oldest version that Auxid supports, and the newest that Chocolatey has.
-        llvm: ["21.1.8", ""]
+        # The oldest version that the C++ library of the newest Visual Studio accepts, and the newest of Chocolatey.
+        llvm: ["22.1.3", ""]
 
     steps:
       - uses: actions/checkout@v4
@@ -156,6 +164,15 @@ jobs:
 
       - name: Test
         run: ctest --preset x64-windows-clang --output-on-failure
+
+      # A program of another compiler uses a library with a C API that Clang built.
+      - name: Test the C API from Microsoft's cl
+        if: matrix.std == 20
+        run: |
+          cmake --install out/build/x64-windows-clang --config Release --component words --prefix "$PWD/out/words"
+          cmake -S tests/c_api/consumer -B out/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl "-DCMAKE_PREFIX_PATH=$PWD/out/words"
+          cmake --build out/consumer
+          ctest --test-dir out/consumer --output-on-failure
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

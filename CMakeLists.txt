@@ -26,6 +26,7 @@ endif()
 option(Auxid_BUILD_HOSTED "Build libauxid, which needs an operating system" ON)
 
 include(cmake/auxid_setup_project.cmake)
+include(cmake/auxid_add_c_library.cmake)
 
 auxid_setup_project()
 
@@ -101,6 +102,11 @@ if(Auxid_BUILD_TESTS)
   )
 
   add_subdirectory(tests/freestanding)
+
+  # A C API holds a static libauxid.
+  if(NOT EMSCRIPTEN AND NOT Auxid_BUILD_SHARED)
+    add_subdirectory(tests/c_api)
+  endif()
 endif()
 
 if(Auxid_BUILD_BENCHMARKS)

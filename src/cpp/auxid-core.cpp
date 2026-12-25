@@ -19,6 +19,7 @@ module;
 #else
 #  include <auxid_win32.hpp>
 
+#  include <atomic>
 #  include <cstdio>
 #  include <cstdlib>
 #  include <string_view>
@@ -121,8 +122,19 @@ namespace au
     AU_UNSAFE ::auxid_panic(msg, file, line);
   }
 #elif !defined(AUXID_DISABLE_DEFAULT_PANIC_HANDLER)
+  static std::atomic<PanicHook> s_panic_hook{nullptr};
+
+  AUXID_API auto set_panic_hook(PanicHook hook) -> void
+  {
+    s_panic_hook.store(hook);
+  }
+
   [[noreturn]] AUXID_API auto panic_handler(const char *msg, const char *file, u32 line) -> void
   {
+    // Taken out first, so that a panic inside the hook does not call it again.
+    if (const PanicHook hook = s_panic_hook.exchange(nullptr); hook != nullptr)
+      hook(msg, file, line);
+
     char buffer[1024] = {};
     // SAFETY: bounded by sizeof(buffer), and the format matches. file and msg are null-terminated, which every
     // panic entry point requires.

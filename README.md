@@ -18,7 +18,7 @@ It keeps the parts of the standard library that already fit those rules and repl
 
 ## Quick start
 
-You need CMake 3.28 or newer and Clang or Clang-CL 21 or newer. A new release of Auxid can ask for a newer one. GCC and Microsoft's `cl` aren't supported, but on Windows, code built with Clang links with the same Windows libraries. With Clang-CL, use Ninja and CMake 4.4 or newer, because CMake can't build modules for it from Visual Studio projects.
+You need CMake 3.28 or newer and Clang or Clang-CL 21 or newer. A new release of Auxid can ask for a newer one. On Windows, the newest Visual Studio needs Clang 22 or newer. GCC and Microsoft's `cl` aren't supported, but on Windows, code built with Clang links with the same Windows libraries. With Clang-CL, use Ninja and CMake 4.4 or newer, because CMake can't build modules for it from Visual Studio projects.
 
 ```cmake
 cmake_minimum_required(VERSION 3.28)
@@ -131,6 +131,8 @@ const f64 area = match(
 
 **Bounds.** `[]`, `back()`, and `*` and `->` on an `Option` stop the program instead of reading what is not there, in release builds too. Where a check costs too much, `get_unchecked(i)` on `StringView`, `CompactVec` and `TinyVec` leaves it out. The marks in [macros.hpp](include/auxid/macros.hpp) tell a checker to only accept it in `AU_UNSAFE` code, like the other functions marked `AU_NEEDS_TRUSTED`. A build with `RIGID_RUNTIME_VALIDATION` defined checks it anyway, to find mistakes in tests.
 
+**Other compilers and languages.** A library built on Auxid can have a C API, which works from GCC, Microsoft's `cl` and other languages. `import auxid.capi;` has the parts that every such API needs, and the CMake function `auxid_add_c_library` builds the shared library. See [docs/C-API.md](docs/C-API.md).
+
 **The operating system.** Time, environment variables, pipes and local sockets, single-instance locks, child processes, and dynamic libraries. The rules are the same on every platform and written down in [docs/OS-CONTRACT.md](docs/OS-CONTRACT.md). An operation the platform can't do returns an error.
 
 ### Arenas
@@ -156,7 +158,7 @@ The buffer, the arena and its handles have lifetimes, so the validator refuses c
 
 ## Modules
 
-`import auxid;` brings in every module below except `auxid.test`.
+`import auxid;` brings in every module below except `auxid.capi` and `auxid.test`.
 
 | Module | Contents |
 | --- | --- |
@@ -205,7 +207,7 @@ These are the main presets. [CMakePresets.json](CMakePresets.json) also has shar
 | Windows ARM64 | `arm64-windows-clang` (cross) |
 | WebAssembly | `wasm32-emscripten` (uses the system malloc instead of rpmalloc) |
 
-[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It covers Linux x64, Windows Clang (static and shared) and WebAssembly, plus ASan, UBSan and TSan on Linux. macOS ARM64 is tested by hand before a release. The Linux and static Windows Clang builds run with Clang 21 and 23, at C++20 and C++23.
+[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It covers Linux x64, Windows Clang (static and shared) and WebAssembly, plus ASan, UBSan and TSan on Linux. macOS ARM64 is tested by hand before a release. The Linux builds run with Clang 21 and 23, and the static Windows ones with Clang 22 and the newest, at C++20 and C++23.
 
 WebAssembly builds use pthreads by default, so pages that load them must be cross-origin isolated (send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). Pass `-DAUXID_WASM_THREADS=OFF` for a single-threaded build that any page can load; `Thread::create` then returns an error. The `-pthread` flag is attached to the `libauxid` target, so libraries that link it get the matching setting and shouldn't add `-pthread` themselves. CI builds and tests both modes.
 

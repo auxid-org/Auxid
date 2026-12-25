@@ -241,6 +241,14 @@ private:
 
   [[noreturn]] AUXID_API auto panic(AU_NULL_TERMINATED const char *msg,
                                     std::source_location loc = std::source_location::current()) -> void;
+
+#if !AUXID_FREESTANDING
+  using PanicHook = void (*)(const char *message, const char *file, u32 line);
+
+  // Calls the hook before a panic ends the program, for example to write the message to a log. The program ends in any
+  // case. Null removes it. Undefined arithmetic (AUXID_CHECKED_ARITHMETIC) stops without a panic, and without the hook.
+  AUXID_API auto set_panic_hook(PanicHook hook) -> void;
+#endif
 } // namespace au
 
 #if !AUXID_FREESTANDING

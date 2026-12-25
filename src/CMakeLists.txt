@@ -254,6 +254,7 @@ target_sources(libauxid
             "${AUXID_ROOT}/src/ixx/auxid-ipc.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-proc.ixx"
             "${AUXID_ROOT}/src/ixx/auxid-dl.ixx"
+            "${AUXID_ROOT}/src/ixx/auxid-capi.ixx"
 )
 
 
