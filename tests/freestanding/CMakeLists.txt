@@ -46,12 +46,8 @@ if(NOT AUXID_SANITIZER OR AUXID_SANITIZER STREQUAL "OFF")
         # A system objdump cannot read WebAssembly, which has no sections to look for.
         set(_auxid_objdump "")
         if(CMAKE_OBJDUMP AND NOT EMSCRIPTEN)
-            # Without optimization, Clang keeps an initializer for every module on macOS, also if it does nothing.
-            if(APPLE)
-                set(_auxid_objdump "$<$<NOT:$<CONFIG:Debug>>:${CMAKE_OBJDUMP}>")
-            else()
-                set(_auxid_objdump "${CMAKE_OBJDUMP}")
-            endif()
+            # Without optimization, Clang keeps an initializer for every module, also if it does nothing.
+            set(_auxid_objdump "$<$<NOT:$<CONFIG:Debug>>:${CMAKE_OBJDUMP}>")
         endif()
         add_test(
             NAME FreestandingSymbols
