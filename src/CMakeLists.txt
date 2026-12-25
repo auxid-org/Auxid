@@ -46,6 +46,10 @@ function(_auxid_check_arithmetic target)
             set(loops "-fno-finite-loops")
         endif()
         target_compile_options(${target} PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:${loops}>")
+        # A large frame must not skip the guard page at the end of the stack. Clang only knows this for Linux.
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            target_compile_options(${target} PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:-fstack-clash-protection>")
+        endif()
     endif()
 endfunction()
 
