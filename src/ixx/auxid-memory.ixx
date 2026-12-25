@@ -970,7 +970,8 @@ private:
       panic_at("make_box_protected: allocation failed", __FILE__, __LINE__);
     // SAFETY: mem is fresh, not null, and has the size and alignment of T. Enabler adds no members.
     AU_UNSAFE T *ptr = new (mem) Enabler(std::forward<Args>(args)...);
-    return Box<T, AuxidDeleter<T, Allocator>>(ptr, AuxidDeleter<T, Allocator>(alloc));
+    // SAFETY: the box is the only owner, and its deleter frees through the same allocator.
+    AU_UNSAFE return Box<T, AuxidDeleter<T, Allocator>>(ptr, AuxidDeleter<T, Allocator>(alloc));
   }
 
   template<typename T, typename... Args>
@@ -1398,7 +1399,8 @@ public:
 
     AU_NEEDS_TRUSTED("ptr is null, or a live object from the same allocator")
 
-    explicit IntrusiveArc(T *ptr) noexcept
+    // SAFETY: the caller promises it.
+    AU_UNSAFE explicit IntrusiveArc(T *ptr) noexcept
       requires std::default_initializable<Allocator>
         : IntrusiveArc(ptr, Allocator{})
     {
