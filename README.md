@@ -4,7 +4,7 @@
 
   <img src="https://img.shields.io/badge/license-Apache_2.0_OR_MIT-darkblue.svg" alt="License"/>
   <img src="https://img.shields.io/badge/standard-C%2B%2B20-darkred.svg" alt="C++ Standard"/>
-  <img src="https://img.shields.io/badge/compiler-Clang | GCC-darkgreen.svg" alt="Compiler"/>
+  <img src="https://img.shields.io/badge/compiler-Clang-darkgreen.svg" alt="Compiler"/>
   <img src="https://img.shields.io/badge/platforms-Linux | Windows | macOS | WASM-darkslateblue.svg" alt="Platforms"/>
 
   <p style="padding-top: 0.2rem;">
@@ -18,7 +18,7 @@ It keeps the parts of the standard library that already fit those rules and repl
 
 ## Quick start
 
-You need CMake 3.28 or newer and one of these compilers: Clang, Clang-CL, or GCC 15.2+. Microsoft's `cl` isn't supported, but code built with Clang links with the same Windows libraries. With Clang-CL, use Ninja and CMake 4.4 or newer, because CMake can't build modules for it from Visual Studio projects.
+You need CMake 3.28 or newer and Clang or Clang-CL. GCC and Microsoft's `cl` aren't supported, but on Windows, code built with Clang links with the same Windows libraries. With Clang-CL, use Ninja and CMake 4.4 or newer, because CMake can't build modules for it from Visual Studio projects.
 
 ```cmake
 cmake_minimum_required(VERSION 3.28)
@@ -44,9 +44,6 @@ target_link_libraries(my_app PRIVATE libauxid)
 
 ```cpp
 #include <auxid/macros.hpp>
-
-#include <new>
-#include <vector>
 
 import auxid;
 
@@ -86,8 +83,6 @@ auto main() -> int
 ```
 
 Nothing here throws. Each filesystem call returns a `Result`, and `AU_TRY` either gives you the value or returns the error to the caller. It is an expression, so it also works as an argument or in a condition. `MainThreadGuard` sets up the heap and the logger for the main thread. Threads made with `Thread::create` set themselves up.
-
-The `<new>` and `<vector>` includes are for GCC, which needs them next to the import.
 
 ### Things to know before you link it
 
@@ -193,14 +188,14 @@ These are the main presets. [CMakePresets.json](CMakePresets.json) also has shar
 
 | Target | Presets |
 | --- | --- |
-| Linux x64 | `x64-linux` (Clang), `x64-linux-gcc` |
-| Linux ARM64 | `arm64-linux` (Clang cross), `arm64-linux-gcc` (GCC cross), `arm64-linux-native` |
+| Linux x64 | `x64-linux` |
+| Linux ARM64 | `arm64-linux` (cross), `arm64-linux-native` |
 | macOS | `arm64-darwin`, `x64-darwin` (Homebrew LLVM: `brew install llvm ninja`) |
-| Windows x64 | `x64-windows-clang`, `x64-windows-mingw-gcc` |
+| Windows x64 | `x64-windows-clang` |
 | Windows ARM64 | `arm64-windows-clang` (cross) |
 | WebAssembly | `wasm32-emscripten` (uses the system malloc instead of rpmalloc) |
 
-[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It covers Linux x64, macOS ARM64, Windows Clang (static and shared), MinGW and WebAssembly, plus ASan, UBSan and TSan on Linux. The Linux, macOS and static Windows Clang builds run at C++20 and C++23.
+[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It covers Linux x64, macOS ARM64, Windows Clang (static and shared) and WebAssembly, plus ASan, UBSan and TSan on Linux. The Linux, macOS and static Windows Clang builds run at C++20 and C++23.
 
 WebAssembly builds use pthreads by default, so pages that load them must be cross-origin isolated (send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). Pass `-DAUXID_WASM_THREADS=OFF` for a single-threaded build that any page can load; `Thread::create` then returns an error. The `-pthread` flag is attached to the `libauxid` target, so libraries that link it get the matching setting and shouldn't add `-pthread` themselves. CI builds and tests both modes.
 

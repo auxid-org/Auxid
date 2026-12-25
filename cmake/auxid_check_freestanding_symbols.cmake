@@ -38,7 +38,7 @@ set(_allowed
     memcpy memmove memset memcmp memchr strlen
 )
 
-# Compiler support the environment links anyway (libgcc / compiler-rt builtins, stack
+# Compiler support the environment links anyway (compiler-rt builtins or libgcc, stack
 # protector and stack probes, and the Mach-O/ELF linker symbols).
 set(_allowed_patterns
     "^__(u?(div|mod|mul)[sdt]i3|u?divmod[sdt]i4)$"

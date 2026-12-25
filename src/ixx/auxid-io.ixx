@@ -12,11 +12,6 @@
 
 module;
 
-// GCC: no _FORTIFY_SOURCE in module interfaces; see auxid-core.ixx.
-#if defined(__GNUC__) && !defined(__clang__)
-#  undef _FORTIFY_SOURCE
-#endif
-
 #include <auxid/macros.hpp>
 
 export module auxid.io;

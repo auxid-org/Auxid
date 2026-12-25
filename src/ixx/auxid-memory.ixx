@@ -9,11 +9,6 @@
 
 module;
 
-// GCC: no _FORTIFY_SOURCE in module interfaces; see auxid-core.ixx.
-#if defined(__GNUC__) && !defined(__clang__)
-#  undef _FORTIFY_SOURCE
-#endif
-
 #include <auxid/macros.hpp>
 
 #include <atomic>
@@ -148,8 +143,10 @@ public:
       return *this;
     }
 
-    [[nodiscard]] auto allocate(size_type n) -> T *
+    [[nodiscard]] constexpr auto allocate(size_type n) -> T *
     {
+      // SAFETY: the memory is not tied to the std::allocator. While compiling, no other can make any.
+      AU_UNSAFE if (std::is_constant_evaluated()) return std::allocator<T>().allocate(n);
       if (n > (static_cast<size_type>(-1) / sizeof(T)))
         panic_at("StdAllocatorAdapter::allocate: byte count overflows", __FILE__, __LINE__);
       // SAFETY: the block has the size and alignment for n objects of T; building them is the container's job.
@@ -158,8 +155,14 @@ public:
 
     AU_NEEDS_TRUSTED("p is a block for n objects from this allocator, and holds none")
 
-    auto deallocate(T *p, size_type n) noexcept -> void
+    constexpr auto deallocate(T *p, size_type n) noexcept -> void
     {
+      if (std::is_constant_evaluated())
+      {
+        // SAFETY: allocate() made the block, with this size.
+        AU_UNSAFE std::allocator<T>().deallocate(p, n);
+        return;
+      }
       // SAFETY: allocate() made the block, with this size and alignment.
       AU_UNSAFE m_alloc.free(p, n * sizeof(T), alignof(T));
     }

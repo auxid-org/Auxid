@@ -17,17 +17,6 @@
       }
     },
     {
-      "name": "auxid-gcc-base",
-      "hidden": true,
-      "generator": "Ninja Multi-Config",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "gcc-15",
-        "CMAKE_CXX_COMPILER": "g++-15",
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/${presetName}.cmake"
-      }
-    },
-    {
       "name": "x64-linux",
       "displayName": "Auxid Linux x64 (Clang)",
       "inherits": "auxid-base"
@@ -72,20 +61,6 @@
       }
     },
     {
-      "name": "x64-linux-gcc",
-      "displayName": "Auxid Linux x64 (GCC 15.2)",
-      "inherits": "auxid-gcc-base"
-    },
-    {
-      "name": "arm64-linux-gcc",
-      "displayName": "Auxid Linux ARM64 (GCC 15.2 Cross)",
-      "inherits": "auxid-gcc-base",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "aarch64-linux-gnu-gcc-15",
-        "CMAKE_CXX_COMPILER": "aarch64-linux-gnu-g++-15"
-      }
-    },
-    {
       "name": "arm64-darwin",
       "displayName": "Auxid macOS ARM64 (LLVM Clang)",
       "inherits": "auxid-base",
@@ -119,15 +94,6 @@
       "inherits": "x64-darwin",
       "cacheVariables": {
         "Auxid_BUILD_SHARED": "ON"
-      }
-    },
-    {
-      "name": "x64-windows-mingw-gcc",
-      "displayName": "Auxid Windows x64 (MinGW GCC 15.2)",
-      "inherits": "auxid-gcc-base",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "x86_64-w64-mingw32-gcc",
-        "CMAKE_CXX_COMPILER": "x86_64-w64-mingw32-g++"
       }
     },
     {
@@ -182,15 +148,6 @@
       "inherits": "x64-windows-clang",
       "cacheVariables": {
         "Auxid_BUILD_BENCHMARKS": "ON"
-      }
-    },
-    {
-      "name": "x64-windows-mingw-gcc-bench",
-      "displayName": "Auxid Windows x64 (MinGW GCC, Benchmarks)",
-      "inherits": "x64-windows-mingw-gcc",
-      "cacheVariables": {
-        "Auxid_BUILD_BENCHMARKS": "ON",
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/x64-windows-mingw-gcc.cmake"
       }
     },
     {
@@ -253,24 +210,12 @@
       "configurePreset": "arm64-linux-native-shared"
     },
     {
-      "name": "x64-linux-gcc",
-      "configurePreset": "x64-linux-gcc"
-    },
-    {
-      "name": "arm64-linux-gcc",
-      "configurePreset": "arm64-linux-gcc"
-    },
-    {
       "name": "arm64-darwin",
       "configurePreset": "arm64-darwin"
     },
     {
       "name": "arm64-darwin-shared",
       "configurePreset": "arm64-darwin-shared"
-    },
-    {
-      "name": "x64-windows-mingw-gcc",
-      "configurePreset": "x64-windows-mingw-gcc"
     },
     {
       "name": "x64-windows-clang",
@@ -295,14 +240,6 @@
     {
       "name": "x64-windows-clang-bench",
       "configurePreset": "x64-windows-clang-bench",
-      "configuration": "Release",
-      "targets": [
-        "AuxidBench"
-      ]
-    },
-    {
-      "name": "x64-windows-mingw-gcc-bench",
-      "configurePreset": "x64-windows-mingw-gcc-bench",
       "configuration": "Release",
       "targets": [
         "AuxidBench"
@@ -334,24 +271,8 @@
       }
     },
     {
-      "name": "x64-linux-gcc",
-      "configurePreset": "x64-linux-gcc",
-      "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
       "name": "arm64-darwin",
       "configurePreset": "arm64-darwin",
-      "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
-      "name": "x64-windows-mingw-gcc",
-      "configurePreset": "x64-windows-mingw-gcc",
       "configuration": "Release",
       "output": {
         "outputOnFailure": true

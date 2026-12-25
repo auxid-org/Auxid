@@ -9,7 +9,7 @@
 
 macro(auxid_setup_project)
 
-    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|GNU)$")
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
             message(FATAL_ERROR
                 "Auxid does not support AppleClang (insufficient C++ module support). "
@@ -20,7 +20,7 @@ macro(auxid_setup_project)
                 "libraries: the x64-windows-clang preset, or -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl "
                 "with the Ninja generator.")
         endif()
-        message(FATAL_ERROR "Auxid requires Clang, Clang-CL or GCC 15.2+. Current compiler detected: ${CMAKE_CXX_COMPILER_ID}")
+        message(FATAL_ERROR "Auxid requires Clang or Clang-CL. Current compiler detected: ${CMAKE_CXX_COMPILER_ID}")
     endif()
 
     # C++20 is the minimum; a project that sets a newer standard keeps it. Module

@@ -9,11 +9,6 @@
 
 module;
 
-// GCC: no _FORTIFY_SOURCE in module interfaces; see auxid-core.ixx.
-#if defined(__GNUC__) && !defined(__clang__)
-#  undef _FORTIFY_SOURCE
-#endif
-
 #include <auxid/macros.hpp>
 
 #include <atomic>
@@ -45,7 +40,7 @@ module;
 #  include <auxid/format.hpp>
 #endif
 
-#if AUXID_FREESTANDING && (defined(__clang__) || defined(__GNUC__))
+#if AUXID_FREESTANDING
 // wyhash reads its input with small fixed-size memcpy calls. -ffreestanding implies
 // -fno-builtin, which would turn each one into a real call; the builtin keeps them inline.
 #  include <string.h>
@@ -745,18 +740,61 @@ private:
       char data[SSO_CAPACITY + 1];
     };
 
-    union AU_TRUSTED("is_short() says which layout is alive") {
+    union AU_TRUSTED("is_short() says which layout is alive") Storage {
       LongLayout l;
       ShortLayout s;
-    } m_storage;
+    };
+
+    Storage m_storage;
 
     AUXID_NO_UNIQUE_ADDRESS A m_allocator;
+
+    // The validator tries functions out while it compiles (--inputs). Then, only the member that is alive can be read,
+    // memory comes from std::allocator, and bytes cannot be copied without their type.
+    [[nodiscard]] auto alloc_chars(usize count) -> char *
+    {
+      // SAFETY: the memory is not tied to the std::allocator. chars need no more than memory.
+      AU_UNSAFE
+      {
+        if (AU_TRIED_OUT)
+          return std::allocator<char>().allocate(count);
+        return static_cast<char *>(m_allocator.alloc(count, 1));
+      }
+    }
+
+    // SAFETY: only called with the buffer of the long layout, which alloc_chars() made with this size.
+    AU_UNSAFE auto free_chars(char *p, usize count) -> void
+    {
+      if (AU_TRIED_OUT)
+        std::allocator<char>().deallocate(p, count);
+      else
+        m_allocator.free(p, count, 1);
+    }
+
+    // Takes over what other has, and leaves it empty.
+    // SAFETY: both layouts are trivially copyable. other is left empty and short, so one string owns the buffer.
+    AU_UNSAFE auto take(Storage &other) noexcept -> void
+    {
+      if (!AU_TRIED_OUT)
+        compiler::memcpy(&m_storage, &other, sizeof(m_storage));
+      else if (AU_TRIED_OUT_ALIVE(other.s))
+      {
+        const usize size = static_cast<usize>(other.s.size_shifted >> 1);
+        m_storage.s.size_shifted = other.s.size_shifted;
+        for (usize i = 0; i <= size; ++i)
+          m_storage.s.data[i] = other.s.data[i];
+      }
+      else
+        m_storage.l = other.l;
+      other.s.size_shifted = 0;
+      other.s.data[0] = '\0';
+    }
 
     [[nodiscard]] auto is_short() const -> bool
     {
       // SAFETY: the first byte overlaps the low byte of cap_flagged (little-endian), whose low bit is set only in the
-      // long layout. Clang, GCC and MSVC define reading it through the other member.
-      AU_UNSAFE return !(m_storage.s.size_shifted & 1);
+      // long layout. Clang defines reading it through the other member. Only a function that is tried out cannot.
+      AU_UNSAFE return AU_TRIED_OUT ? AU_TRIED_OUT_ALIVE(m_storage.s) : !(m_storage.s.size_shifted & 1);
     }
 
     [[nodiscard]] auto get_short_size() const -> usize
@@ -887,10 +925,7 @@ public:
     // SAFETY: both layouts are trivially copyable. other is left empty and short, so one string owns the buffer.
     AU_UNSAFE BasicString(BasicString &&other) noexcept : m_allocator(static_cast<A &&>(other.m_allocator))
     {
-      compiler::memcpy(&m_storage, &other.m_storage, sizeof(m_storage));
-
-      other.m_storage.s.size_shifted = 0;
-      other.m_storage.s.data[0] = '\0';
+      take(other.m_storage);
     }
 
     auto operator=(BasicString &&other) noexcept -> BasicString &
@@ -900,14 +935,8 @@ public:
         destroy();
         m_allocator = static_cast<A &&>(other.m_allocator);
 
-        // SAFETY: both layouts are trivially copyable, and the old buffer was released above. other is left empty
-        // and short, so one string owns the buffer.
-        AU_UNSAFE
-        {
-          compiler::memcpy(&m_storage, &other.m_storage, sizeof(m_storage));
-          other.m_storage.s.size_shifted = 0;
-          other.m_storage.s.data[0] = '\0';
-        }
+        // SAFETY: the old buffer was released above.
+        AU_UNSAFE take(other.m_storage);
       }
       return *this;
     }
@@ -961,7 +990,7 @@ public:
       // SAFETY: the long layout is alive, and the buffer came from m_allocator with this size.
       AU_UNSAFE if (!is_short())
       {
-        m_allocator.free(m_storage.l.ptr, get_capacity() + 1, 1);
+        free_chars(m_storage.l.ptr, get_capacity() + 1);
       }
       // SAFETY: starts the short layout, empty.
       AU_UNSAFE
@@ -983,7 +1012,7 @@ public:
       // and their terminator fit; set_long_capacity comes after the other members of the long layout are set.
       AU_UNSAFE if (is_short())
       {
-        char *new_mem = (char *) m_allocator.alloc(new_alloc_size, 1);
+        char *new_mem = alloc_chars(new_alloc_size);
 
         usize current_len = get_short_size();
         if (current_len > 0)
@@ -1000,7 +1029,8 @@ public:
       {
         const usize old_alloc_size = current_cap + 1;
 
-        void *expanded = m_allocator.realloc(m_storage.l.ptr, old_alloc_size, new_alloc_size, 1);
+        void *expanded =
+            AU_TRIED_OUT ? nullptr : m_allocator.realloc(m_storage.l.ptr, old_alloc_size, new_alloc_size, 1);
 
         if (expanded)
         {
@@ -1009,13 +1039,13 @@ public:
         }
         else
         {
-          char *new_mem = (char *) m_allocator.alloc(new_alloc_size, 1);
+          char *new_mem = alloc_chars(new_alloc_size);
 
           usize current_len = m_storage.l.size;
           compiler::memcpy(new_mem, m_storage.l.ptr, current_len);
           new_mem[current_len] = '\0';
 
-          m_allocator.free(m_storage.l.ptr, old_alloc_size, 1);
+          free_chars(m_storage.l.ptr, old_alloc_size);
 
           m_storage.l.ptr = new_mem;
           set_long_capacity(new_cap);
@@ -2389,12 +2419,13 @@ export namespace au::containers
     // m_allocator with this size, and is_short() says if there is one.
     AU_UNSAFE
     {
-      char *fresh = static_cast<char *>(m_allocator.try_alloc(new_cap + 1, 1));
+      char *fresh =
+          AU_TRIED_OUT ? alloc_chars(new_cap + 1) : static_cast<char *>(m_allocator.try_alloc(new_cap + 1, 1));
       if (!fresh)
         return fail(Error::out_of_memory());
       compiler::memcpy(fresh, get_data(), len + 1);
       if (!is_short())
-        m_allocator.free(m_storage.l.ptr, old_cap + 1, 1);
+        free_chars(m_storage.l.ptr, old_cap + 1);
       m_storage.l.ptr = fresh;
       m_storage.l.size = len;
       set_long_capacity(new_cap);
@@ -5574,8 +5605,7 @@ export namespace au
       AU_UNSAFE return String(StringView(text, STRING_LENGTH));
     }
 
-    // Field by field, data4 byte by byte. Written out: GCC 15 crashes importing a defaulted
-    // operator<=> over the data4 array.
+    // Field by field, data4 byte by byte.
     friend constexpr auto operator<=>(const Guid &lhs, const Guid &rhs) -> std::strong_ordering
     {
       if (const auto order = lhs.data1 <=> rhs.data1; order != 0)

@@ -45,7 +45,7 @@ foreach(_bm_target benchmark benchmark_main)
     endif()
 endforeach()
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_C_COMPILER_ID MATCHES "Clang")
     foreach(_bm_target benchmark benchmark_main)
         if(TARGET ${_bm_target})
             target_compile_options(${_bm_target} PRIVATE

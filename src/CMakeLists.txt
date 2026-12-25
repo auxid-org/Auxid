@@ -35,9 +35,6 @@ include(GNUInstallDirs)
 function(_auxid_check_arithmetic target)
     if(AUXID_CHECKED_ARITHMETIC)
         set(kinds "signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,array-bounds")
-        if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-            string(REPLACE "array-bounds" "bounds" kinds "${kinds}") # GCC's name for it
-        endif()
         target_compile_options(${target} PUBLIC
             "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize=${kinds}>"
             "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize-trap=${kinds}>"
@@ -80,11 +77,7 @@ function(_auxid_configure_library target)
         target_compile_options(${target} PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
     endif()
 
-    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-        target_compile_options(${target} PRIVATE -Wno-TU-local-entity-exposure)
-    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        target_compile_options(${target} PRIVATE -Wno-subobject-linkage)
-    endif()
+    target_compile_options(${target} PRIVATE -Wno-TU-local-entity-exposure)
 endfunction()
 
 # ---------------------------------------------------------------------------
@@ -134,7 +127,7 @@ endif()
 # -ffreestanding is PUBLIC because a module's importers must be compiled the way the module
 # was. A kernel adds its own target flags (-mno-red-zone, -mcmodel=kernel, /kernel, ...) on top.
 #
-# Not where the toolchain ships a std module (e.g. GCC 15+ with a hosted libstdc++): CMake
+# Not where the toolchain ships a std module (e.g. Clang with a hosted libstdc++ 15 or newer): CMake
 # may then build that module with each module target's flags, and a hosted std module fails
 # under -ffreestanding. CMake finds it through the compiler's modules.json, so this looks
 # for the same file. Such a toolchain is a hosted one; a kernel toolchain passes
@@ -283,27 +276,17 @@ target_include_directories(libauxid-test PRIVATE "${AUXID_ROOT}/src/hpp")
 # functions this library defines itself.
 target_compile_definitions(libauxid-test PRIVATE AUXID_BUILDING_LIBRARY=1)
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    target_compile_options(libauxid-test PRIVATE -Wno-TU-local-entity-exposure)
-elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    target_compile_options(libauxid-test PRIVATE -Wno-subobject-linkage)
-    set_source_files_properties(
-        cpp/auxid-test.cpp
-        TARGET libauxid-test
-        PROPERTIES
-            COMPILE_OPTIONS "-O2"
-    )
-endif()
+target_compile_options(libauxid-test PRIVATE -Wno-TU-local-entity-exposure)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_source_files_properties(c/vendor/rpmalloc/rpmalloc.c PROPERTIES
             COMPILE_DEFINITIONS "_DEFAULT_SOURCE;_GNU_SOURCE"
     )
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR MINGW)
-    # No malloc/free/new/delete override on macOS or MinGW. There the override
-    # only catches calls made from the binary that links Auxid: on macOS,
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    # No malloc/free/new/delete override on macOS. There the override
+    # only catches calls made from the binary that links Auxid:
     # two-level namespaces keep system libraries and frameworks on the system
-    # allocator; on MinGW the C runtime is a DLL with its own malloc. Memory
+    # allocator. Memory
     # then crosses between the two allocators (strdup, class_copyMethodList,
     # CF and Cocoa objects) and free() crashes. Auxid's own allocations go
     # through rpmalloc directly (HeapAllocator), so they are unaffected.

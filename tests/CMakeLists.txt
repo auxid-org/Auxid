@@ -51,25 +51,7 @@ if(Auxid_BUILD_SHARED AND WIN32)
         COMMAND_EXPAND_LISTS
     )
 endif()
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND WIN32)
-    # Runtime DLLs must stay dynamic (see the mingw toolchain file for the
-    # rpmalloc/emutls recursion that static linking causes). Pin the
-    # toolchain's exact DLLs beside the exe so they never resolve from PATH.
-    get_filename_component(_auxid_mingw_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
-    foreach(_auxid_runtime_dll libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll)
-        if(EXISTS "${_auxid_mingw_bin}/${_auxid_runtime_dll}")
-            add_custom_command(TARGET TestSuite POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${_auxid_mingw_bin}/${_auxid_runtime_dll}"
-                    $<TARGET_FILE_DIR:TestSuite>
-            )
-        endif()
-    endforeach()
-endif()
 set_target_properties(TestSuite PROPERTIES CXX_SCAN_FOR_MODULES ON)
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    target_link_options(TestSuite PRIVATE "LINKER:--allow-multiple-definition")
-endif()
 add_test(NAME TestSuite COMMAND TestSuite)
 
 # Threads that use the heap for the first time at the same moment. WebAssembly builds do not have this allocator.
@@ -95,9 +77,6 @@ if(NOT EMSCRIPTEN)
     add_executable(Console "cpp/console/main.cpp")
     target_link_libraries(Console PRIVATE libauxid)
     set_target_properties(Console PROPERTIES CXX_SCAN_FOR_MODULES ON)
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        target_link_options(Console PRIVATE "LINKER:--allow-multiple-definition")
-    endif()
     add_dependencies(Console TestSuite)
     add_test(NAME Console COMMAND ${CMAKE_COMMAND}
         "-DPROGRAM=$<TARGET_FILE:Console>"

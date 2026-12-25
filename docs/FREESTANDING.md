@@ -27,7 +27,7 @@ using namespace au;
 
 - `Auxid_BUILD_HOSTED=OFF` builds `libauxid-core` and nothing else: no `libauxid`, no tests, no threads library. With it ON (the default), both libraries are built.
 - `libauxid-core` is always a static library.
-- It carries `AUXID_FREESTANDING=1`, `-ffreestanding` (GCC and Clang, unless the toolchain ships a hosted `std` module that CMake would build with it), `-fno-exceptions`, `-fno-rtti` and `cxx_std_20` to everything that links it. Module interfaces must be imported with the flags they were built with, so the kernel's own target flags (`-mno-red-zone`, `-mcmodel=kernel`, `/kernel`, ...) belong in its toolchain file, where they reach Auxid too.
+- It carries `AUXID_FREESTANDING=1`, `-ffreestanding` (not with Clang-CL, and not when the toolchain ships a hosted `std` module that CMake would build with it), `-fno-exceptions`, `-fno-rtti` and `cxx_std_20` to everything that links it. Module interfaces must be imported with the flags they were built with, so the kernel's own target flags (`-mno-red-zone`, `-mcmodel=kernel`, `/kernel`, ...) belong in its toolchain file, where they reach Auxid too.
 - A program links `libauxid-core` or `libauxid`, never both: they define the same module names.
 
 ## What's in it
@@ -110,13 +110,13 @@ None from the C++ runtime: no `operator new` or `delete`, no `__cxa_*` functions
 
 ## Checks
 
-Three CTest tests run in every hosted build with GCC or Clang (not Clang-CL):
+Three CTest tests run in every hosted build with Clang (not Clang-CL):
 
 | Test | Checks |
 | --- | --- |
 | `FreestandingSmoke` | [tests/freestanding/smoke.cpp](../tests/freestanding/smoke.cpp), built against `libauxid-core`, runs on hooks written over the host C library ([runner.c](../tests/freestanding/runner.c)). It fails on any failed check, a leaked heap block, or a hash table that didn't ask for a seed. |
 | `FreestandingSymbols` | The smoke object and `libauxid-core` together reference no symbol beyond the hooks, the C functions above and compiler support routines. Skipped under sanitizers, which add their own runtime. |
-| `FreestandingHeaders` | Each `libauxid-core` source, preprocessed as `libauxid-core` builds it, includes only the headers listed above, and so do the Auxid and {fmt} headers it includes, at any depth. On Clang this includes headers an earlier include already pulled in; GCC reports first inclusions only. |
+| `FreestandingHeaders` | Each `libauxid-core` source, preprocessed as `libauxid-core` builds it, includes only the headers listed above, and so do the Auxid and {fmt} headers it includes, at any depth. This includes headers an earlier include already pulled in. |
 
 Clang-CL builds compile `libauxid-core` and run `FreestandingSmoke`, but not the other two.
 

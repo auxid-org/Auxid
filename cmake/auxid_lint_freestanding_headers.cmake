@@ -35,7 +35,7 @@ file(WRITE "${_scratch}/empty.cpp" "")
 
 # Clang leaves a header out of -H once an earlier include has pulled it in, which would hide
 # a hosted header that an allowed one happens to include. -fshow-skipped-includes lists it
-# anyway. GCC has no such flag, so there the check covers first inclusions only.
+# anyway.
 execute_process(
     COMMAND "${AUXID_CXX}" -x c++ -fshow-skipped-includes -E -o "${_scratch}/probe.i" "${_scratch}/empty.cpp"
     RESULT_VARIABLE _rc

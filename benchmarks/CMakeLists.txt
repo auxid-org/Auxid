@@ -55,7 +55,7 @@ target_link_libraries(AuxidBench
         auxid_bench_throw_baseline
 )
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     target_compile_options(AuxidBench PRIVATE
         -Wno-deprecated-declarations
     )

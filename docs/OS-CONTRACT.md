@@ -20,16 +20,8 @@ Conventions (all modules):
 - Module **interface** global fragments include as little as possible:
   heavy std headers (`<thread>`, `<chrono>`, `<filesystem>`) belong in
   implementation units. An interface GMF header that consumers also include
-  textually invites include-vs-import collisions (observed on both MSVC and
-  GCC). Prefer declarations-only interfaces with `AUXID_API` out-of-line
+  textually invites include-vs-import collisions (observed on MSVC). Prefer declarations-only interfaces with `AUXID_API` out-of-line
   definitions.
-- mingw-gcc binaries containing rpmalloc's global allocator override must
-  link libgcc/winpthread **dynamically**: GCC has no native PE TLS, so
-  rpmalloc's thread-heap variable is emutls, and a statically linked
-  emutls/pthread_once allocates through the overridden `calloc` — infinite
-  recursion (SIGSEGV) or a pthread_once spin livelock. Ship the toolchain's
-  runtime DLLs beside the executable for hermeticity (see the mingw
-  toolchain file). Clang on Windows is unaffected (native TLS).
 
 Module status: `auxid.time` · `auxid.env` · `auxid.ipc` · `auxid.proc` ·
 `auxid.dl` — **ALL SHIPPED** (the D-010 family is complete).

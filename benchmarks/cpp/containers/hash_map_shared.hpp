@@ -18,7 +18,6 @@
 #include <benchmark/benchmark.h>
 
 // Include after `import auxid;` in the translation unit.
-// Avoid <random> here: MinGW GCC + C++ modules re-imports std headers and breaks.
 
 namespace au_bench_hash
 {

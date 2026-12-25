@@ -8,10 +8,7 @@
 // Copies of both licenses are in the LICENSE-APACHE and LICENSE-MIT files at the root of this project.
 
 // The ONLY sanctioned source of Win32/CRT declarations for Auxid module
-// units. <windows.h> must never appear in a module unit's global fragment:
-// mingw's winnt.h drags in the x86 intrinsics headers, which collide with
-// the same headers snapshotted inside auxid.containers under GCC's modules
-// implementation ("conflicting language linkage for imported declaration").
+// units. <windows.h> must never appear in a module unit's global fragment.
 // Signatures below are canonical; 64-bit Windows has a single calling
 // convention, so the bare prototypes are exact. Add entries here, never
 // include <windows.h>.

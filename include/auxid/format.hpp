@@ -23,8 +23,7 @@
  * fmt's configuration (no exceptions, no header-only build, FMT_API = AUXID_API), and every
  * translation unit has to see the same one. fmt's non-template functions are compiled once,
  * into the library, from src/cpp/auxid-fmt.cpp. Header-only, every importer of
- * auxid.containers would emit them too, and GCC on PE/COFF emits their function-local statics
- * outside COMDAT sections, so they collide at link.
+ * auxid.containers would emit them too.
  *
  * libauxid-core has no hosted headers, while fmt's formatting engine needs only freestanding
  * ones. The rest of fmt (printing to FILE*, building std::string, std::system_error, locales)
@@ -411,7 +410,6 @@ private:
   };
 
   // <cmath>, which is hosted, for the three classifications fmt's float formatting uses.
-#  if defined(__GNUC__) || defined(__clang__)
   template<typename T> constexpr auto signbit(T x) noexcept -> bool
   {
     return __builtin_signbit(x);
@@ -426,33 +424,6 @@ private:
   {
     return __builtin_isnan(x);
   }
-#  else
-  // MSVC: long double is double.
-  constexpr auto signbit(double x) noexcept -> bool
-  {
-    return (bit_cast<uint64_t>(x) >> 63) != 0;
-  }
-
-  constexpr auto signbit(float x) noexcept -> bool
-  {
-    return (bit_cast<uint32_t>(x) >> 31) != 0;
-  }
-
-  constexpr auto signbit(long double x) noexcept -> bool
-  {
-    return signbit(static_cast<double>(x));
-  }
-
-  template<typename T> constexpr auto isnan(T x) noexcept -> bool
-  {
-    return x != x;
-  }
-
-  template<typename T> constexpr auto isfinite(T x) noexcept -> bool
-  {
-    return !isnan(x - x);
-  }
-#  endif
 
   // <cstdio> and <cstdlib>, as named std::fwrite and so on (see the macros below).
   using ::auxid_fmt_abort;
@@ -514,18 +485,14 @@ private:
 #  define FMT_USE_WRITE_CONSOLE // no Windows console code
 #  define FMT_THROW(x) ::auxid_fmt_fail("fmt: invalid format string or argument")
 
-#  if defined(__GNUC__) || defined(__clang__)
-#    pragma GCC diagnostic push
+#  pragma clang diagnostic push
 // fmt/format-inl.h's report_error ignores its message once FMT_THROW is ours.
-#    pragma GCC diagnostic ignored "-Wunused-parameter"
-#  endif
+#  pragma clang diagnostic ignored "-Wunused-parameter"
 #  include <auxid/vendor/fmt/format.h>
 #  ifdef AUXID_FMT_IMPLEMENTATION
 #    include <auxid/vendor/fmt/format-inl.h>
 #  endif
-#  if defined(__GNUC__) || defined(__clang__)
-#    pragma GCC diagnostic pop
-#  endif
+#  pragma clang diagnostic pop
 
 FMT_BEGIN_NAMESPACE
 FMT_NORETURN inline auto assert_fail(const char *, int, const char *message) -> void

@@ -29,9 +29,9 @@ function(auxid_apply_sanitizers)
         message(FATAL_ERROR "AUXID_SANITIZER is not supported on Emscripten")
     endif()
 
-    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|GNU)$")
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         message(FATAL_ERROR
-            "AUXID_SANITIZER requires Clang or GCC (got '${CMAKE_CXX_COMPILER_ID}')")
+            "AUXID_SANITIZER requires Clang (got '${CMAKE_CXX_COMPILER_ID}')")
     endif()
 
     if(AUXID_SANITIZER STREQUAL "ASAN")
@@ -49,9 +49,6 @@ function(auxid_apply_sanitizers)
             message(STATUS "Auxid: ThreadSanitizer enabled - using system malloc instead of rpmalloc.")
         endif()
     elseif(AUXID_SANITIZER STREQUAL "MSAN")
-        if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-            message(FATAL_ERROR "AUXID_SANITIZER=MSAN requires Clang")
-        endif()
         if(NOT AUXID_MSAN_LIBCXX_DIR OR NOT EXISTS "${AUXID_MSAN_LIBCXX_DIR}/include/c++/v1")
             message(FATAL_ERROR
                 "AUXID_SANITIZER=MSAN requires AUXID_MSAN_LIBCXX_DIR to point at an "

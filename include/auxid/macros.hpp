@@ -14,10 +14,9 @@
 // std::move in the AU_TRY macros.
 #include <utility>
 
-// Microsoft's own compiler (cl) is not supported: it has neither the statement expressions that
-// AU_TRY needs nor checked arithmetic. Clang targets the same ABI, libraries and linker.
-#if !defined(__clang__) && !defined(__GNUC__)
-#  error "Auxid requires Clang, Clang-CL or GCC. On Windows, use clang-cl or clang++ instead of cl."
+// Only Clang is supported. On Windows it targets the same ABI, libraries and linker as Microsoft's cl.
+#if !defined(__clang__)
+#  error "Auxid requires Clang or Clang-CL. On Windows, use clang-cl or clang++ instead of cl."
 #endif
 
 #if __cplusplus < 202002L
@@ -80,12 +79,12 @@
 #undef readonly_fn
 
 // stateless_fn: the function reads and writes nothing outside its arguments
-//   (GCC __attribute__((const)) — no memory reads, not even through pointers).
+//   (__attribute__((const)) — no memory reads, not even through pointers).
 // readonly_fn: the function may read program state but never writes it
-//   (GCC __attribute__((pure))).
-// Deliberately NOT named after the GCC attributes: their const/pure naming is
+//   (__attribute__((pure))).
+// Deliberately NOT named after those attributes: their const/pure naming is
 // famously inverted, and a mis-annotation is silent miscompilation, so these
-// names must not reward or punish prior GCC knowledge.
+// names must not reward or punish prior knowledge.
 #define stateless_fn AUXID_ATTR_CONST [[nodiscard]]
 #define readonly_fn AUXID_ATTR_PURE [[nodiscard]]
 

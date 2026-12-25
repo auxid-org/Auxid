@@ -9,16 +9,6 @@
 
 module;
 
-// GCC: module interfaces are compiled without _FORTIFY_SOURCE (Ubuntu's GCC enables it by
-// default). With it, glibc defines memcpy, snprintf and others as inline wrappers; a call
-// in inline code here streams the wrapper's body into the module, and GCC 15 then crashes
-// compiling that body in every importer ("in nonnull_arg_p"). It must come before the first
-// C library header, so it is the first thing in each global module fragment. Importers'
-// own code keeps _FORTIFY_SOURCE.
-#if defined(__GNUC__) && !defined(__clang__)
-#  undef _FORTIFY_SOURCE
-#endif
-
 #include <auxid/macros.hpp>
 
 // Freestanding headers only, here and in auxid.memory and auxid.containers: these three
@@ -109,13 +99,8 @@ export namespace au::compiler
   inline auto memcmp(const void *lhs, const void *rhs, std::size_t n) noexcept -> int
   {
 #if AUXID_FREESTANDING
-#  if defined(__clang__) || defined(__GNUC__)
     // SAFETY: the caller passes n readable bytes on both sides.
     AU_UNSAFE return __builtin_memcmp(lhs, rhs, n);
-#  else
-    // SAFETY: the caller passes n readable bytes on both sides.
-    AU_UNSAFE return ::memcmp(lhs, rhs, n);
-#  endif
 #else
     // SAFETY: the caller passes n readable bytes on both sides.
     AU_UNSAFE return std::memcmp(lhs, rhs, n);
@@ -125,13 +110,8 @@ export namespace au::compiler
   inline auto strlen(AU_NULL_TERMINATED const char *s) noexcept -> std::size_t
   {
 #if AUXID_FREESTANDING
-#  if defined(__clang__) || defined(__GNUC__)
     // SAFETY: the caller passes a null-terminated string.
     AU_UNSAFE return __builtin_strlen(s);
-#  else
-    // SAFETY: the caller passes a null-terminated string.
-    AU_UNSAFE return ::strlen(s);
-#  endif
 #else
     // SAFETY: the caller passes a null-terminated string.
     AU_UNSAFE return std::strlen(s);
@@ -143,13 +123,8 @@ export namespace au::compiler
   inline auto memchr(const void *p, int c, std::size_t n) noexcept -> const void *
   {
 #if AUXID_FREESTANDING
-#  if defined(__clang__) || defined(__GNUC__)
     // SAFETY: the caller passes n readable bytes.
     AU_UNSAFE return __builtin_memchr(p, c, n);
-#  else
-    // SAFETY: the caller passes n readable bytes.
-    AU_UNSAFE return ::memchr(p, c, n);
-#  endif
 #else
     // SAFETY: the caller passes n readable bytes.
     AU_UNSAFE return std::memchr(p, c, n);
@@ -161,13 +136,8 @@ export namespace au::compiler
   inline auto memcpy(void *AU_IN(d) dst, const void *src, std::size_t n) noexcept -> void *AU_IN(d)
   {
 #if AUXID_FREESTANDING
-#  if defined(__clang__) || defined(__GNUC__)
     // SAFETY: the caller passes n bytes on both sides, and they do not overlap.
     AU_UNSAFE return __builtin_memcpy(dst, src, n);
-#  else
-    // SAFETY: the caller passes n bytes on both sides, and they do not overlap.
-    AU_UNSAFE return ::memcpy(dst, src, n);
-#  endif
 #else
     // SAFETY: the caller passes n bytes on both sides, and they do not overlap.
     AU_UNSAFE return std::memcpy(dst, src, n);
@@ -179,13 +149,8 @@ export namespace au::compiler
   inline auto memmove(void *AU_IN(d) dst, const void *src, std::size_t n) noexcept -> void *AU_IN(d)
   {
 #if AUXID_FREESTANDING
-#  if defined(__clang__) || defined(__GNUC__)
     // SAFETY: the caller passes n bytes on both sides.
     AU_UNSAFE return __builtin_memmove(dst, src, n);
-#  else
-    // SAFETY: the caller passes n bytes on both sides.
-    AU_UNSAFE return ::memmove(dst, src, n);
-#  endif
 #else
     // SAFETY: the caller passes n bytes on both sides.
     AU_UNSAFE return std::memmove(dst, src, n);
@@ -197,13 +162,8 @@ export namespace au::compiler
   inline auto memset(void *dst, int value, std::size_t n) noexcept -> void *
   {
 #if AUXID_FREESTANDING
-#  if defined(__clang__) || defined(__GNUC__)
     // SAFETY: the caller passes n writable bytes.
     AU_UNSAFE return __builtin_memset(dst, value, n);
-#  else
-    // SAFETY: the caller passes n writable bytes.
-    AU_UNSAFE return ::memset(dst, value, n);
-#  endif
 #else
     // SAFETY: the caller passes n writable bytes.
     AU_UNSAFE return std::memset(dst, value, n);

@@ -86,6 +86,17 @@ namespace au::validator
     }                                                                                                                  \
     static_assert(true, "")
 #  define AU_PROVEN ::au::validator::proven_()
+// Only for containers: whether --inputs is trying the function out, and then, if a member of a union is alive.
+#  define AU_TRIED_OUT __builtin_is_constant_evaluated()
+#  define AU_TRIED_OUT_ALIVE(...)                                                                                      \
+    __extension__({                                                                                                    \
+      bool au_alive = false;                                                                                           \
+      _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wc++23-extensions\"") if consteval         \
+      {                                                                                                                \
+        au_alive = __builtin_is_within_lifetime(&(__VA_ARGS__));                                                       \
+      }                                                                                                                \
+      _Pragma("clang diagnostic pop") au_alive;                                                                        \
+    })
 
 #else
 
@@ -103,6 +114,8 @@ namespace au::validator
 #  define AU_NULL_TERMINATED
 #  define AU_ENSURES(...) static_cast<void>(0)
 #  define AU_PROVEN static_cast<void>(0)
+#  define AU_TRIED_OUT false
+#  define AU_TRIED_OUT_ALIVE(...) false
 
 #  if defined(RIGID_RUNTIME_VALIDATION)
 // What a false AU_REQUIRES or AU_ASSERT does. Define it before including this header to call your own panic.

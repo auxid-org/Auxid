@@ -14,11 +14,10 @@ from pathlib import Path
 
 import build
 
-COMPILER_RESULT_DIRS = ("clang", "gcc")
+COMPILER_RESULT_DIRS = ("clang",)
 
 BENCHMARK_RUNS = (
   ("clang", "x64-windows-clang-bench"),
-  ("gcc", "x64-windows-mingw-gcc-bench"),
 )
 
 # Hash-map N sweep uses RANGE_MIN=512 in benchmarks/cpp/containers/hash_map_shared.hpp.
@@ -103,7 +102,6 @@ def _logical_cores() -> int:
 def _compiler_versions() -> dict[str, str]:
   return {
     "clang": _run_capture(["clang", "--version"]),
-    "gcc": _run_capture(["g++-15", "--version"]),
   }
 
 

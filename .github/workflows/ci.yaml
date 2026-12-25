@@ -36,15 +36,6 @@ jobs:
           clang --version
           clang++ --version
 
-      - name: Install GCC 15
-        if: matrix.target == 'x64-linux-gcc'
-        run: |
-          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
-          sudo apt-get update
-          sudo apt-get install -y gcc-15 g++-15
-          gcc-15 --version
-          g++-15 --version
-
       - name: Configure
         run: cmake --preset ${{ matrix.target }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
 
@@ -184,44 +175,6 @@ jobs:
           path: |
             out/build/x64-windows-clang-shared/bin/Release/
             out/build/x64-windows-clang-shared/lib/Release/
-          if-no-files-found: error
-
-  build-windows-mingw:
-    runs-on: windows-latest
-    continue-on-error: true
-    permissions:
-      contents: read
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: msys2/setup-msys2@v2
-        with:
-          update: true
-          install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-
-      - name: Configure
-        shell: msys2 {0}
-        run: cmake --preset x64-windows-mingw-gcc
-
-      - name: Build
-        shell: msys2 {0}
-        run: cmake --build --preset x64-windows-mingw-gcc --config Release
-
-      - name: Test
-        shell: msys2 {0}
-        run: ctest --preset x64-windows-mingw-gcc --output-on-failure
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-mingw-Release
-          path: |
-            out/build/x64-windows-mingw-gcc/bin/Release/
-            out/build/x64-windows-mingw-gcc/lib/Release/
           if-no-files-found: error
 
   build-wasm:

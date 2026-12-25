@@ -20,7 +20,7 @@ def run_command(command: str, cwd: Path) -> None:
 
 
 def build_benchmarks(root_dir: Path) -> None:
-  for preset in ("x64-windows-clang-bench", "x64-windows-mingw-gcc-bench"):
+  for preset in ("x64-windows-clang-bench",):
     run_command(f"cmake --preset {preset} && cmake --build --preset {preset}", root_dir)
 
 
