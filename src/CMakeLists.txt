@@ -114,7 +114,8 @@ target_compile_definitions(libauxid-core PUBLIC AUXID_FREESTANDING=1)
 _auxid_check_arithmetic(libauxid-core)
 
 # libc++'s checks stop with a trap instruction and need no library. libstdc++'s call a function
-# that a freestanding program does not have, so they stay off here.
+# that a freestanding program does not have, so they stay off here, also without optimization.
+target_compile_definitions(libauxid-core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:_GLIBCXX_NO_ASSERTIONS>)
 if(AUXID_STDLIB_HARDENING)
     target_compile_definitions(libauxid-core PUBLIC
         $<$<COMPILE_LANGUAGE:CXX>:_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST>
