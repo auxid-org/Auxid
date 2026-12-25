@@ -28,7 +28,7 @@ include(FetchContent)
 
 FetchContent_Declare(
   auxid
-  GIT_REPOSITORY https://github.com/IASoft-PVT-LTD/Auxid.git
+  GIT_REPOSITORY https://github.com/auxid-org/libauxid.git
   GIT_TAG        v0.x.y  # pin a release tag, don't track main
 )
 FetchContent_MakeAvailable(auxid)
@@ -219,7 +219,7 @@ Arithmetic that C++ leaves undefined, such as signed overflow and division by ze
 
 ## Related
 
-[Auxid-Project-Template](https://github.com/IASoft-PVT-LTD/Auxid-Project-Template) is a starting point for new projects, with CMake presets included.
+[auxid-cli](https://github.com/auxid-org/auxid-cli) has the `auxid` command: `auxid new` makes a new project with everything set up, and `auxid validate` checks its code.
 
 ## License
 
