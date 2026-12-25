@@ -255,7 +255,8 @@ namespace au::env
     return {};
   }
 
-  AUXID_API auto arguments() -> Result<Vec<String>>
+  // SAFETY: what the system says about this program. The file is open until the fclose.
+  AU_UNSAFE AUXID_API auto arguments() -> Result<Vec<String>>
   {
 #  if defined(AU_PLATFORM_WASM)
     return fail("env::arguments: not available in a wasm sandbox");

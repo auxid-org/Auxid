@@ -3596,7 +3596,8 @@ public:
     }
 
 private:
-    __m128i m_vec;
+    // SAFETY: a value of 16 bytes.
+    AU_UNSAFE __m128i m_vec;
 
 #elif defined(AUXID_HASHMAP_NEON)
     // SAFETY: the caller passes 16 readable bytes.

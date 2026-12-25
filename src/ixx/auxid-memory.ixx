@@ -135,8 +135,8 @@ public:
     {
     }
 
-    // SAFETY: handles to one allocator may be copied, and free nothing themselves.
     template<typename U>
+    // SAFETY: handles to one allocator may be copied, and free nothing themselves.
     AU_UNSAFE AU_IMPLICIT constexpr StdAllocatorAdapter(const StdAllocatorAdapter<U, A> &other) noexcept
         : m_alloc(other.inner())
     {
