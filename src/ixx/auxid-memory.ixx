@@ -145,8 +145,10 @@ public:
 
     [[nodiscard]] constexpr auto allocate(size_type n) -> T *
     {
+#if !AUXID_FREESTANDING // Without the hosted library, there is no std::allocator.
       // SAFETY: the memory is not tied to the std::allocator. While compiling, no other can make any.
       AU_UNSAFE if (std::is_constant_evaluated()) return std::allocator<T>().allocate(n);
+#endif
       if (n > (static_cast<size_type>(-1) / sizeof(T)))
         panic_at("StdAllocatorAdapter::allocate: byte count overflows", __FILE__, __LINE__);
       // SAFETY: the block has the size and alignment for n objects of T; building them is the container's job.
@@ -157,12 +159,14 @@ public:
 
     constexpr auto deallocate(T *p, size_type n) noexcept -> void
     {
+#if !AUXID_FREESTANDING
       if (std::is_constant_evaluated())
       {
         // SAFETY: allocate() made the block, with this size.
         AU_UNSAFE std::allocator<T>().deallocate(p, n);
         return;
       }
+#endif
       // SAFETY: allocate() made the block, with this size and alignment.
       AU_UNSAFE m_alloc.free(p, n * sizeof(T), alignof(T));
     }

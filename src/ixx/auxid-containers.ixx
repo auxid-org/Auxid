@@ -754,22 +754,22 @@ private:
     // memory comes from std::allocator, and bytes cannot be copied without their type.
     [[nodiscard]] auto alloc_chars(usize count) -> char *
     {
-      // SAFETY: the memory is not tied to the std::allocator. chars need no more than memory.
-      AU_UNSAFE
-      {
-        if (AU_TRIED_OUT)
-          return std::allocator<char>().allocate(count);
-        return static_cast<char *>(m_allocator.alloc(count, 1));
-      }
+#if !AUXID_FREESTANDING // Without the hosted library, there is no std::allocator.
+      // SAFETY: the memory is not tied to the std::allocator.
+      AU_UNSAFE if (AU_TRIED_OUT) return std::allocator<char>().allocate(count);
+#endif
+      // SAFETY: chars need no more than memory.
+      AU_UNSAFE return static_cast<char *>(m_allocator.alloc(count, 1));
     }
 
     // SAFETY: only called with the buffer of the long layout, which alloc_chars() made with this size.
     AU_UNSAFE auto free_chars(char *p, usize count) -> void
     {
+#if !AUXID_FREESTANDING
       if (AU_TRIED_OUT)
-        std::allocator<char>().deallocate(p, count);
-      else
-        m_allocator.free(p, count, 1);
+        return std::allocator<char>().deallocate(p, count);
+#endif
+      m_allocator.free(p, count, 1);
     }
 
     // Takes over what other has, and leaves it empty.
