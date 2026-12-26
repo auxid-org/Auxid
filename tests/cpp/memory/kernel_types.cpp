@@ -151,7 +151,9 @@ public:
       add_test("load_and_store", [this] { return load_and_store(); });
       add_test("reader", [this] { return reader(); });
       add_test("writer", [this] { return writer(); });
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__) // Needs threads.
       add_test("locked_counts_right", [this] { return locked_counts_right(); });
+#endif
       add_test("lock_is_released", [this] { return lock_is_released(); });
       add_test("global_mutex", [this] { return global_mutex(); });
       add_test("device_registers", [this] { return device_registers(); });
