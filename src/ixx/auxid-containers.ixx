@@ -2224,7 +2224,75 @@ export namespace au
     App,        // product-defined codes
     Memory,     // there is not enough memory
     Arithmetic, // a result does not fit in its type, or a division by zero
+    Status,     // code is an au::Status
   };
+
+  // What went wrong, as a number that means the same in every package. A C API returns the same numbers, so a number
+  // never changes, and new ones can come: treat this list as open. 100 and above belong to single packages, and
+  // docs/C-API.md says which.
+  enum class Status : i32
+  {
+    Ok = 0,
+    InvalidArgument = 1,  // the caller passed something wrong
+    OutOfMemory = 2,      // there is not enough memory
+    IoError = 3,          // reading, writing or a device failed
+    Unsupported = 4,      // it is right, but cannot be done here
+    ParseError = 5,       // the input is malformed
+    LimitExceeded = 6,    // more than a limit allows, or than a type can hold
+    ValidationFailed = 7, // it could be read, but breaks a rule
+    Cancelled = 8,        // the caller asked to stop
+    Internal = 9,         // a bug in the library
+    NotFound = 10,        // there is no such file, device or name
+    Timeout = 11,         // the time was over
+    Closed = 12,          // the other side is gone, or the device was pulled out
+    PermissionDenied = 13,
+    AlreadyExists = 14,
+    InvalidState = 15, // right in itself, but not at this moment
+    Failed = 16,       // something else, and the text says what
+  };
+
+  // Such as "not_found", for logs and for a C API. "unknown" for a number that is not in the list.
+  AU_NULL_TERMINATED [[nodiscard]] constexpr auto status_name(Status status) -> const char *
+  {
+    switch (status)
+    {
+    case Status::Ok:
+      return "ok";
+    case Status::InvalidArgument:
+      return "invalid_argument";
+    case Status::OutOfMemory:
+      return "out_of_memory";
+    case Status::IoError:
+      return "io_error";
+    case Status::Unsupported:
+      return "unsupported";
+    case Status::ParseError:
+      return "parse_error";
+    case Status::LimitExceeded:
+      return "limit_exceeded";
+    case Status::ValidationFailed:
+      return "validation_failed";
+    case Status::Cancelled:
+      return "cancelled";
+    case Status::Internal:
+      return "internal";
+    case Status::NotFound:
+      return "not_found";
+    case Status::Timeout:
+      return "timeout";
+    case Status::Closed:
+      return "closed";
+    case Status::PermissionDenied:
+      return "permission_denied";
+    case Status::AlreadyExists:
+      return "already_exists";
+    case Status::InvalidState:
+      return "invalid_state";
+    case Status::Failed:
+      return "failed";
+    }
+    return "unknown";
+  }
 
   class AUXID_API AU_SEND("owns its text") AU_SYNC("const functions only read") Error
   {
@@ -2272,6 +2340,16 @@ public:
     {
       return Error(ErrorDomain::App, err_code, String(msg));
     }
+
+    // For libraries. fail(Status::NotFound, "there is no '{}'", name) is the short form.
+    [[nodiscard]] static auto with_status(Status status, String msg) -> Error
+    {
+      return Error(ErrorDomain::Status, static_cast<i32>(status), std::move(msg));
+    }
+
+    // The number for a caller that has to decide what to do. Works for every error, wherever it comes from, and is
+    // never Ok. Errors without a number, such as fail("..."), are Failed.
+    [[nodiscard]] auto status() const -> Status;
 
     // What the try_ functions of the containers return. Has no text, because that could need memory.
     [[nodiscard]] static auto out_of_memory() noexcept -> Error
@@ -2327,17 +2405,34 @@ public:
         return "memory";
       case ErrorDomain::Arithmetic:
         return "arithmetic";
+      case ErrorDomain::Status:
+        return "status";
       }
       return "unknown";
     }
 
-    // "os/2: loading config: open: no such file". A bare Generic message
-    // renders as just the message.
+    // "os/2: loading config: open: no such file", or "not_found: there is no such device" with a status. A bare
+    // Generic message renders as just the message.
     // Built by hand rather than with String::format, so it is the same in libauxid-core.
     [[nodiscard]] auto describe() const -> String
     {
       if (domain == ErrorDomain::Generic && code == 0 && message.has_value())
         return (*message).clone();
+
+      if (domain == ErrorDomain::Status)
+      {
+        const StringView known(status_name(static_cast<Status>(code)));
+        if (known != "unknown")
+        {
+          String text(known);
+          if (message.has_value())
+          {
+            text.append(": ");
+            text.append(*message);
+          }
+          return text;
+        }
+      }
 
       // Decimal digits of code, last digit first; i32 needs at most 10 and a sign.
       char digits[11] = {};
@@ -5810,6 +5905,21 @@ export namespace au
   [[nodiscard]] inline auto fail(StringView fmt, AU_NULL_TERMINATED const Args &...args) -> Unexpected<String>
   {
     return fail(String::format(fmt, args...));
+  }
+
+  // With a number for the caller, which every error of a library should have:
+  //
+  //   return fail(Status::NotFound, "there is no USB device {:04x}:{:04x}", vendor, product);
+  //
+  // Without arguments the text is taken as it is, braces included.
+  template<typename... Args>
+  [[nodiscard]] inline auto fail(Status status, StringView fmt, AU_NULL_TERMINATED const Args &...args)
+      -> Unexpected<Error>
+  {
+    if constexpr (sizeof...(Args) == 0)
+      return fail(Error::with_status(status, String(fmt)));
+    else
+      return fail(Error::with_status(status, String::format(fmt, args...)));
   }
 } // namespace au
 

@@ -114,6 +114,7 @@ namespace
       add_test("err", [this] { return err(); });
       add_test("error_type", [this] { return error_type(); });
       add_test("error_format", [this] { return error_format(); });
+      add_test("error_status", [this] { return error_status(); });
       add_test("void_result", [this] { return void_result(); });
 #if defined(__cpp_lib_expected)
       add_test("std_expected_ok", [this] { return std_expected_ok(); });
@@ -215,6 +216,27 @@ namespace
       Result<i32> outer = fail("loading config: {}", inner.unwrap_err());
       return check_eq(outer.unwrap_err().describe(), "loading config: open: no such file",
                       "fail() takes an Error argument");
+    }
+
+    // Every error has a number for the caller, wherever it comes from.
+    auto error_status() -> bool
+    {
+      const Result<i32> missing = fail(Status::NotFound, "no device {:04x}", 0x9FB);
+      const Result<i32> plain = fail(Status::Timeout, "a {brace} stays");
+      return check(missing.unwrap_err().status() == Status::NotFound, "the number stays") &&
+             check_eq(missing.unwrap_err().describe(), "not_found: no device 09fb", "name and text") &&
+             check_eq(plain.unwrap_err().describe(), "timeout: a {brace} stays", "without arguments") &&
+             check_eq(Error::with_status(static_cast<Status>(100), "odd").describe(), "status/100: odd",
+                      "a number of a package") &&
+             check(Error("text only").status() == Status::Failed, "no number") &&
+             check(Error(ErrorDomain::Status, 0).status() == Status::Failed, "an error is never Ok") &&
+             check(Error::out_of_memory().status() == Status::OutOfMemory, "memory") &&
+             check(Error::arithmetic().status() == Status::LimitExceeded, "arithmetic") &&
+             check(parse_int<i32>("x").unwrap_err().status() == Status::ParseError, "a number that is none") &&
+             check(Error::os(2).status() == Status::NotFound, "2 is a missing file on every system but WASI") &&
+             check(Error::os(-1).status() == Status::IoError, "an unknown number of the system") &&
+             check(filesystem::read_file("there/is/no/such/file").unwrap_err().status() == Status::NotFound,
+                   "a missing file");
     }
 
     auto void_result() -> bool

@@ -23,6 +23,97 @@ module;
 
 module auxid.containers;
 
+namespace au
+{
+  namespace
+  {
+    // What the numbers of the system have in common. Most of them only say that something went wrong.
+    [[nodiscard]] auto status_of_system(i32 code) -> Status
+    {
+#if AUXID_FREESTANDING
+      static_cast<void>(code);
+#elif AU_PLATFORM_WINDOWS
+      switch (static_cast<DWORD>(code))
+      {
+      case ERROR_FILE_NOT_FOUND:
+      case ERROR_PATH_NOT_FOUND:
+      case ERROR_MOD_NOT_FOUND:
+      case ERROR_PROC_NOT_FOUND:
+        return Status::NotFound;
+      case ERROR_ACCESS_DENIED:
+        return Status::PermissionDenied;
+      case ERROR_FILE_EXISTS:
+      case ERROR_ALREADY_EXISTS:
+        return Status::AlreadyExists;
+      case ERROR_NOT_ENOUGH_MEMORY:
+      case ERROR_OUTOFMEMORY:
+        return Status::OutOfMemory;
+      case ERROR_INVALID_PARAMETER:
+        return Status::InvalidArgument;
+      case WAIT_TIMEOUT:
+      case ERROR_TIMEOUT:
+        return Status::Timeout;
+      case ERROR_BROKEN_PIPE:
+      case ERROR_NO_DATA:
+        return Status::Closed;
+      case ERROR_NOT_SUPPORTED:
+        return Status::Unsupported;
+      default:
+        break;
+      }
+#else
+      switch (code)
+      {
+      case ENOENT:
+        return Status::NotFound;
+      case EACCES:
+      case EPERM:
+        return Status::PermissionDenied;
+      case EEXIST:
+        return Status::AlreadyExists;
+      case ENOMEM:
+        return Status::OutOfMemory;
+      case EINVAL:
+        return Status::InvalidArgument;
+      case ETIMEDOUT:
+        return Status::Timeout;
+      case EPIPE:
+      case ECONNRESET:
+        return Status::Closed;
+      case ENOTSUP:
+        return Status::Unsupported;
+      default:
+        break;
+      }
+#endif
+      return Status::IoError;
+    }
+  } // namespace
+
+  auto Error::status() const -> Status
+  {
+    switch (domain)
+    {
+    case ErrorDomain::Status:
+      return code == 0 ? Status::Failed : static_cast<Status>(code);
+    case ErrorDomain::Os:
+    case ErrorDomain::Fs:
+    case ErrorDomain::Net:
+      return status_of_system(code);
+    case ErrorDomain::Parse:
+      return Status::ParseError;
+    case ErrorDomain::Memory:
+      return Status::OutOfMemory;
+    case ErrorDomain::Arithmetic:
+      return Status::LimitExceeded;
+    case ErrorDomain::Generic:
+    case ErrorDomain::App:
+      break;
+    }
+    return Status::Failed;
+  }
+} // namespace au
+
 #if !AUXID_FREESTANDING
 namespace au
 {

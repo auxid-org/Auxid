@@ -41,4 +41,12 @@ The functions that follow a pointer of the caller believe it, so they need trust
 
 ## When something goes wrong
 
-Return a status number for errors. A panic, which is a bug, ends the whole program that loaded the library. `au::set_panic_hook` gives the caller the message first, for example for a log. Offer it as a function of your API. The hook is not called when undefined arithmetic stops the program with a trap.
+Return a status number for errors. `au::Status` has the numbers, and they mean the same in every package, so take them over with the same values: `WORDS_STATUS_NOT_FOUND` is 10. `error.status()` gives the number for every `au::Error`, also for one that came from the file system. In the C++ code, `return fail(Status::NotFound, "there is no word '{}'", word);` makes such an error.
+
+New numbers can be added, so callers must accept ones that they do not know. 1 to 99 are for everybody. A package that needs its own takes a block of 100 from this list, and adds itself here:
+
+| Numbers | Package |
+| --- | --- |
+| 100 to 199 | Impaws |
+
+ A panic, which is a bug, ends the whole program that loaded the library. `au::set_panic_hook` gives the caller the message first, for example for a log. Offer it as a function of your API. The hook is not called when undefined arithmetic stops the program with a trap.

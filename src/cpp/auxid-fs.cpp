@@ -185,7 +185,7 @@ namespace au::filesystem
       AU_UNSAFE const StringView part(chunk.data(), got);
       if (part.size() > limit - out.size())
         return fail(
-            Error(ErrorDomain::Fs, 0, String::format("cannot read {}: it is larger than its limit", name_of(p))));
+            Error::with_status(Status::LimitExceeded, String::format("cannot read {}: it is larger than its limit", name_of(p))));
       out.append(part);
       if (got < chunk.size())
         break;
