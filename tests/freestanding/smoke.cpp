@@ -11,6 +11,8 @@
 // headers, nothing but the hooks underneath. FreestandingSymbols checks this object links
 // against nothing else; runner.c supplies the hooks and runs it.
 
+#include <auxid/bytes.hpp>
+#include <auxid/kernel.hpp>
 #include <auxid/macros.hpp>
 
 #include <new>
@@ -252,6 +254,68 @@ namespace
     check((reinterpret_cast<usize>(raw) & 63) == 0);
     memory::HeapAllocator::free(raw, 100, 64);
   }
+
+  class SpinLock final : public kernel::ExclusiveLock
+  {
+public:
+    constexpr SpinLock()
+    {
+    }
+
+    auto acquire() const -> void
+    {
+      while (m_taken.exchange(true))
+      {
+      }
+    }
+
+    auto release() const -> void
+    {
+      m_taken.store(false);
+    }
+
+private:
+    Atomic<bool> m_taken{false};
+  };
+
+  constinit const kernel::Locked<u32, SpinLock> g_ticks(1);
+  constinit const Atomic<u32> g_started(0);
+
+  struct Header
+  {
+    u16 kind;
+    u16 size;
+  };
+
+  AU_LAYOUT(Header, 4, (kind, 0), (size, 2));
+
+  auto kernel_types() -> void
+  {
+    *g_ticks.lock() += 1;
+    check(*g_ticks.lock() == 2);
+    check(g_started.fetch_add(1) == 0 && g_started.load() == 1);
+
+    const Cell<u32> cell(3);
+    cell.set(4);
+    check(cell.get() == 4);
+
+    const u8 raw[] = {0x02, 0x00, 0x12, 0x34, 0x05};
+    bytes::Reader reader(raw);
+    const auto kind = reader.read_le<u16>();
+    const auto size = reader.read_be<u16>();
+    check(kind && size);
+    const Header header{*kind, *size};
+    check(header.kind == 2 && header.size == 0x1234 && !reader.read_le<u16>() && reader.remaining() == 1);
+
+    // SAFETY: the variable stands for a register of a device.
+    alignas(4) u32 value = 1;
+    AU_UNSAFE const kernel::DeviceMemory device(reinterpret_cast<usize>(&value), sizeof(value));
+    const auto control = device.find_register<u32>(0);
+    check(control && control->read() == 1 && !device.find_register<u32>(4));
+
+    const auto box = try_make_box<u32>(5u);
+    check(box != nullptr && *box == 5);
+  }
 } // namespace
 
 extern "C" auto auxid_core_smoke() -> u32
@@ -267,5 +331,6 @@ extern "C" auto auxid_core_smoke() -> u32
   hash_tables();
   slot_maps_and_queues();
   memory_types();
+  kernel_types();
   return g_failures;
 }

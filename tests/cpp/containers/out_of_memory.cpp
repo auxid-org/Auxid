@@ -131,6 +131,27 @@ namespace
       add_test("hash_set", [this] { return hash_set(); });
       add_test("slot_map", [this] { return slot_map(); });
       add_test("too_large_for_any_heap", [this] { return too_large_for_any_heap(); });
+      add_test("box", [this] { return box(); });
+    }
+
+    auto box() -> bool
+    {
+      const i32 before = Counted::alive;
+      {
+        Limited heap(sizeof(Counted));
+        Counted given(4);
+        auto first = memory::try_make_box<Counted>(Handle(heap), std::move(given));
+        Counted kept(5);
+        const auto second = memory::try_make_box<Counted>(Handle(heap), std::move(kept));
+        if (!check(first != nullptr && first->value == 4, "there was memory for the first one"))
+          return false;
+        if (!check(second == nullptr && kept.value == 5 && heap.refused == 1, "the second one took nothing"))
+          return false;
+        first.reset();
+        if (!check(heap.used == 0, "the first one gave its memory back"))
+          return false;
+      }
+      return check(Counted::alive == before, "every object was destroyed once");
     }
 
     template<typename E> auto is_memory(const E &result) -> bool

@@ -962,6 +962,26 @@ private:
     return make_box<T, HeapAllocator>(HeapAllocator{}, std::forward<Args>(args)...);
   }
 
+  // For code that goes on without memory, such as a kernel: the box is null if there was none, and then nothing was
+  // moved out of the arguments. Compare it with null before use.
+  template<typename T, AllocatorHandle Allocator = HeapAllocator, typename... Args>
+  [[nodiscard]] auto try_make_box(Allocator alloc, Args &&...args) -> Box<T, AuxidDeleter<T, Allocator>>
+  {
+    void *mem = alloc.try_alloc(sizeof(T), alignof(T));
+    T *ptr = nullptr;
+    // SAFETY: mem is fresh, not null, and has the size and alignment of T.
+    AU_UNSAFE if (mem) ptr = new (mem) T(std::forward<Args>(args)...);
+    // SAFETY: null, or the box is the only owner, and its deleter frees through the same allocator.
+    AU_UNSAFE return Box<T, AuxidDeleter<T, Allocator>>(ptr, AuxidDeleter<T, Allocator>(alloc));
+  }
+
+  template<typename T, typename... Args>
+    requires NoLeadingUnsharedAllocator<Args...>
+  [[nodiscard]] auto try_make_box(Args &&...args) -> Box<T, AuxidDeleter<T, HeapAllocator>>
+  {
+    return try_make_box<T, HeapAllocator>(HeapAllocator{}, std::forward<Args>(args)...);
+  }
+
   template<typename T, AllocatorHandle Allocator = HeapAllocator, typename... Args>
   [[nodiscard]] auto make_box_protected(Allocator alloc, Args &&...args) -> Box<T, AuxidDeleter<T, Allocator>>
   {
@@ -1612,4 +1632,5 @@ export namespace au
   using ::au::memory::DynDeleter;
   using ::au::memory::make_box;
   using ::au::memory::make_box_protected;
+  using ::au::memory::try_make_box;
 } // namespace au

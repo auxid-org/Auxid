@@ -194,7 +194,7 @@ The build makes two libraries from the same sources:
 - **`libauxid`** is everything above.
 - **`libauxid-core`** is `auxid.core`, `auxid.memory` and `auxid.containers` with nothing underneath: no operating system and no C++ runtime library. It is for kernels, drivers, bootloaders and bare metal. The environment provides five hooks (heap, panic, a random seed) and the C string functions, and `import auxid;` gives the three modules.
 
-Strings, `Result`, `Option`, the hash containers, `CompactVec`, `SlotMap`, arenas and the smart pointers all work there. `String::format` (on the vendored {fmt}) and `Vec` (a `CompactVec`) work too. `Mutex` and the OS modules don't. Pass `-DAuxid_BUILD_HOSTED=OFF` to build only `libauxid-core`, for example from a kernel toolchain. The contract, including what the environment provides, is in [docs/FREESTANDING.md](docs/FREESTANDING.md).
+Strings, `Result`, `Option`, the hash containers, `CompactVec`, `SlotMap`, arenas and the smart pointers all work there. `String::format` (on the vendored {fmt}) and `Vec` (a `CompactVec`) work too. `Mutex` and the OS modules don't. Pass `-DAuxid_BUILD_HOSTED=OFF` to build only `libauxid-core`, for example from a kernel toolchain. The contract, including what the environment provides, is in [docs/FREESTANDING.md](docs/FREESTANDING.md). For the kernel's own code, two plain headers have locks, device registers, pointers from user mode and a checked reader for bytes: [docs/KERNEL.md](docs/KERNEL.md).
 
 A program links one of the two libraries, not both.
 

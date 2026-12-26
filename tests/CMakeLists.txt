@@ -7,6 +7,7 @@ set(SRC_FILES
     "cpp/memory/function.cpp"
     "cpp/memory/foreign_thread.cpp"
     "cpp/memory/secure.cpp"
+    "cpp/memory/kernel_types.cpp"
     "cpp/os/time.cpp"
     "cpp/os/env.cpp"
     "cpp/os/fs.cpp"

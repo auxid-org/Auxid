@@ -14,6 +14,7 @@ module;
 // Freestanding headers only, here and in auxid.memory and auxid.containers: these three
 // modules are also libauxid-core (docs/FREESTANDING.md). Hosted headers go in the
 // !AUXID_FREESTANDING block.
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -28,12 +29,10 @@ module;
 #  include <auxid/freestanding.hpp>
 #  include <string.h>
 #else
-#  include <atomic>
 #  include <condition_variable>
 #  include <cstdlib>
 #  include <cstring>
 #  include <mutex>
-#  include <thread>
 #endif
 
 #if defined(__cpp_lib_expected)
@@ -742,59 +741,8 @@ export namespace au
   };
 } // namespace au
 
-// A freestanding environment brings its own locks: which one is right depends on what the
-// code may block on (a kernel spin lock versus a mutex), so libauxid-core has none.
-#if !AUXID_FREESTANDING
 export namespace au
 {
-  // A lock on its own. Prefer Mutex<T>, which only gives out what it protects while it is locked. Locking it twice
-  // on one thread, or unlocking it on a thread that does not hold it, stops the program.
-  class AU_SEND("made to be used by several threads") AU_SYNC("made to be used by several threads") RawMutex
-  {
-public:
-    RawMutex() noexcept = default;
-    ~RawMutex() = default;
-    RawMutex(const RawMutex &) = delete;
-    auto operator=(const RawMutex &) -> RawMutex & = delete;
-
-    auto lock() -> void
-    {
-      if (is_mine())
-        panic("RawMutex::lock: this thread already holds it");
-      // SAFETY: the calling thread does not hold it.
-      AU_UNSAFE m_handle.lock();
-      m_owner.store(std::this_thread::get_id(), std::memory_order_relaxed);
-    }
-
-    auto unlock() -> void
-    {
-      if (!is_mine())
-        panic("RawMutex::unlock: this thread does not hold it");
-      m_owner.store(std::thread::id{}, std::memory_order_relaxed);
-      // SAFETY: the calling thread holds it.
-      AU_UNSAFE m_handle.unlock();
-    }
-
-    [[nodiscard]] auto try_lock() -> bool
-    {
-      // SAFETY: the calling thread does not hold it.
-      AU_UNSAFE if (is_mine() || !m_handle.try_lock()) return false;
-      m_owner.store(std::this_thread::get_id(), std::memory_order_relaxed);
-      return true;
-    }
-
-private:
-    // Relaxed is enough: only the calling thread ever stores its own id, so it always sees whether it did.
-    [[nodiscard]] auto is_mine() const -> bool
-    {
-      return m_owner.load(std::memory_order_relaxed) == std::this_thread::get_id();
-    }
-
-    // SAFETY: only lock(), try_lock() and unlock() use it.
-    AU_UNSAFE std::mutex m_handle{};
-    std::atomic<std::thread::id> m_owner{};
-  };
-
   // A number, bool or enum that threads can change without a lock:
   //   const auto next = make_arc<Atomic<usize>>(0);
   //   const usize mine = next->fetch_add(1);
@@ -807,7 +755,7 @@ private:
 public:
     Atomic() = default;
 
-    explicit Atomic(T value) : m_value(value)
+    constexpr explicit Atomic(T value) : m_value(value)
     {
     }
 
@@ -872,7 +820,7 @@ public:
       requires std::is_default_constructible_v<T>
     = default;
 
-    explicit Cell(T value) : m_value(value)
+    constexpr explicit Cell(T value) : m_value(value)
     {
     }
 
@@ -895,6 +843,68 @@ public:
 private:
     // SAFETY: only copied in and out, and not AU_SYNC.
     AU_UNSAFE mutable T m_value{};
+  };
+} // namespace au
+
+// A freestanding environment brings its own locks: which one is right depends on what the
+// code may block on (a kernel spin lock versus a mutex), so libauxid-core has none. <auxid/kernel.hpp>
+// has a Locked<T, Lock> for them.
+#if !AUXID_FREESTANDING
+export namespace au::detail
+{
+  // Never 0, and different from that of every other thread that still runs.
+  [[nodiscard]] auto this_thread_number() -> usize;
+} // namespace au::detail
+
+export namespace au
+{
+  // A lock on its own. Prefer Mutex<T>, which only gives out what it protects while it is locked. Locking it twice
+  // on one thread, or unlocking it on a thread that does not hold it, stops the program.
+  class AU_SEND("made to be used by several threads") AU_SYNC("made to be used by several threads") RawMutex
+  {
+public:
+    RawMutex() noexcept = default;
+    ~RawMutex() = default;
+    RawMutex(const RawMutex &) = delete;
+    auto operator=(const RawMutex &) -> RawMutex & = delete;
+
+    auto lock() -> void
+    {
+      if (is_mine())
+        panic("RawMutex::lock: this thread already holds it");
+      // SAFETY: the calling thread does not hold it.
+      AU_UNSAFE m_handle.lock();
+      m_owner.store(detail::this_thread_number(), std::memory_order_relaxed);
+    }
+
+    auto unlock() -> void
+    {
+      if (!is_mine())
+        panic("RawMutex::unlock: this thread does not hold it");
+      m_owner.store(0, std::memory_order_relaxed);
+      // SAFETY: the calling thread holds it.
+      AU_UNSAFE m_handle.unlock();
+    }
+
+    [[nodiscard]] auto try_lock() -> bool
+    {
+      // SAFETY: the calling thread does not hold it.
+      AU_UNSAFE if (is_mine() || !m_handle.try_lock()) return false;
+      m_owner.store(detail::this_thread_number(), std::memory_order_relaxed);
+      return true;
+    }
+
+private:
+    // Relaxed is enough: only the calling thread ever stores its own id, so it always sees whether it did.
+    [[nodiscard]] auto is_mine() const -> bool
+    {
+      return m_owner.load(std::memory_order_relaxed) == detail::this_thread_number();
+    }
+
+    // SAFETY: only lock(), try_lock() and unlock() use it.
+    AU_UNSAFE std::mutex m_handle{};
+    // Not a std::thread::id, so that a lock can be a constinit global.
+    std::atomic<usize> m_owner{0};
   };
 
   template<typename T> class Mutex;
@@ -950,7 +960,8 @@ private:
   // A value that only one thread at a time can use:
   //   Mutex<Vec<int>> numbers;
   //   numbers.lock()->push_back(1);
-  // lock() is const, so threads can share one through an Arc<Mutex<T>>.
+  // A global one is const, because lock() gives the right to change the value: constinit const Mutex<Settings>
+  // g_settings; lock() is const, so threads can share one through an Arc<Mutex<T>>.
   template<typename T>
   class AU_SEND("owns its value", send) AU_SYNC("the lock gives the value to one thread at a time", send) Mutex
   {
@@ -959,7 +970,7 @@ public:
       requires std::is_default_constructible_v<T>
     = default;
 
-    explicit Mutex(T value) : m_value(std::move(value))
+    constexpr explicit Mutex(T value) : m_value(std::move(value))
     {
     }
 

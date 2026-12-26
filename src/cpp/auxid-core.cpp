@@ -20,9 +20,14 @@ module;
 #  include <auxid_win32.hpp>
 
 #  include <atomic>
+#  include <bit>
 #  include <cstdio>
 #  include <cstdlib>
 #  include <string_view>
+
+#  if !AU_PLATFORM_WINDOWS
+#    include <pthread.h>
+#  endif
 #endif
 
 module auxid.core;
@@ -30,6 +35,17 @@ module auxid.core;
 #if !AUXID_FREESTANDING
 namespace au::detail
 {
+  auto this_thread_number() -> usize
+  {
+#  if AU_PLATFORM_WINDOWS
+    // SAFETY: works on every thread.
+    AU_UNSAFE return static_cast<usize>(::GetCurrentThreadId());
+#  else
+    // SAFETY: a pthread_t is a number or a pointer here, and never 0.
+    AU_UNSAFE return std::bit_cast<usize>(::pthread_self());
+#  endif
+  }
+
   namespace
   {
 #  if AU_PLATFORM_WINDOWS

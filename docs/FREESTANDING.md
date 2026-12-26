@@ -2,7 +2,7 @@
 
 `libauxid-core` is the part of Auxid that runs with no operating system and no C++ runtime library: in a kernel, a driver, a bootloader or on bare metal. It is `auxid.core`, `auxid.memory` and `auxid.containers`, built from the same sources as `libauxid` with `AUXID_FREESTANDING=1`.
 
-This page is the contract between `libauxid-core` and the environment it runs in. CI enforces it (see [Checks](#checks)).
+This page is the contract between `libauxid-core` and the environment it runs in. CI enforces it (see [Checks](#checks)). [KERNEL.md](KERNEL.md) is about the kernel's own code: failed checks, locks, device registers and data from user mode.
 
 ## Building it
 
@@ -34,7 +34,7 @@ using namespace au;
 
 | | In `libauxid-core` | Only in `libauxid` |
 | --- | --- | --- |
-| `auxid.core` | `Result`, `fail`, `panic`, integer types, `construct_at`, `Version`, `build::*` | `Mutex`, `RawMutex`, `ConditionVariable`, `detail::write_stdout`/`write_stderr` |
+| `auxid.core` | `Result`, `fail`, `panic`, integer types, `Atomic`, `Cell`, `construct_at`, `Version`, `build::*` | `Mutex`, `RawMutex`, `ConditionVariable`, `detail::write_stdout`/`write_stderr` |
 | `auxid.memory` | `HeapAllocator` (on the hooks below), `ArenaAllocator`, `AllocatorRef`, `StdAllocatorAdapter`, `Box`, `Arc`, `IntrusiveArc` | rpmalloc |
 | `auxid.containers` | `String`/`BasicString`, `String::format`, `fail(fmt, args...)`, `StringView`, `Option`, `Vec` (a `CompactVec`, see below), `CompactVec`, `TinyVec`, `HashMap`, `HashSet`, `SlotMap`, `SpscQueue`, `Span`, `Pair`, `Error` | `Error::os_last` |
 | Other modules | | `auxid.thread`, `fs`, `time`, `env`, `ipc`, `proc`, `dl`, `test` |
@@ -58,7 +58,7 @@ In `libauxid`, `Vec<T>` is `std::vector`. `<vector>` isn't freestanding, so in `
 
 In `libauxid-core`, fmt's hosted parts (the `std::string`, `FILE*`, `std::system_error` and `<cmath>` code) compile against stand-ins in [`include/auxid/format.hpp`](../include/auxid/format.hpp) instead of a patch. The header explains how. fmt's non-template functions are compiled once, into each library, from `src/cpp/auxid-fmt.cpp`.
 
-A kernel brings its own locks, because the right one depends on what the code may block on (a spin lock or a mutex), so `libauxid-core` has none.
+A kernel brings its own locks, because the right one depends on what the code may block on (a spin lock or a mutex), so `libauxid-core` has none. `Locked<T, Lock>` of `<auxid/kernel.hpp>` puts a value behind one.
 
 ## What the environment provides
 
@@ -103,6 +103,7 @@ None from the C++ runtime: no `operator new` or `delete`, no `__cxa_*` functions
 
 ## Behaviour that differs from libauxid
 
+- **Failed checks of arithmetic and array indexes** are CPU traps, which the exception handler of the kernel must stop on. It has to tell them from others, see [KERNEL.md](KERNEL.md#failed-checks-are-cpu-traps).
 - **Heap.** `HeapAllocator` calls the hooks. libauxid's guarantee that any thread may allocate, including threads Auxid didn't create, becomes the hooks' to give.
 - **Errors allocate.** `Error` keeps its message in a `String` on the default heap, so `fail("...")` allocates. On paths that must not allocate, use `ResultT<T, E>` with an `E` that holds only a code, such as an `NTSTATUS` or an `i32`.
 - **SIMD.** The hash tables' SSE2 or NEON probe is used only when the compiler is allowed vector registers. Kernels built with `-mno-sse2` or `-mgeneral-regs-only` get the scalar probe automatically. `AUXID_DISABLE_HASHMAP_SIMD` still forces it.
