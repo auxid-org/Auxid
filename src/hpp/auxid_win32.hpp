@@ -103,6 +103,17 @@ namespace au::win32
   inline constexpr unsigned int CP_UTF8_ = 65001;
   // The longest text a length of type int can describe.
   inline constexpr unsigned long MAX_TEXT_ = 0x7FFFFFFFul;
+  inline constexpr unsigned long ERROR_FILE_NOT_FOUND_ = 2;
+  inline constexpr unsigned long ERROR_PATH_NOT_FOUND_ = 3;
+  inline constexpr unsigned long ERROR_ACCESS_DENIED_ = 5;
+  inline constexpr unsigned long ERROR_NOT_ENOUGH_MEMORY_ = 8;
+  inline constexpr unsigned long ERROR_OUTOFMEMORY_ = 14;
+  inline constexpr unsigned long ERROR_NOT_SUPPORTED_ = 50;
+  inline constexpr unsigned long ERROR_FILE_EXISTS_ = 80;
+  inline constexpr unsigned long ERROR_INVALID_PARAMETER_ = 87;
+  inline constexpr unsigned long ERROR_MOD_NOT_FOUND_ = 126;
+  inline constexpr unsigned long ERROR_PROC_NOT_FOUND_ = 127;
+  inline constexpr unsigned long ERROR_TIMEOUT_ = 1460;
   inline constexpr unsigned long ERROR_ENVVAR_NOT_FOUND_ = 203;
   inline constexpr unsigned long ERROR_INSUFFICIENT_BUFFER_ = 122;
   inline constexpr unsigned long ERROR_ALREADY_EXISTS_ = 183;

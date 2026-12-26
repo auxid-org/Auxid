@@ -221,6 +221,11 @@ namespace
     // Every error has a number for the caller, wherever it comes from.
     auto error_status() -> bool
     {
+#if AU_PLATFORM_WASM
+      constexpr i32 MISSING_FILE = 44; // WASI has its own numbers.
+#else
+      constexpr i32 MISSING_FILE = 2;
+#endif
       const Result<i32> missing = fail(Status::NotFound, "no device {:04x}", 0x9FB);
       const Result<i32> plain = fail(Status::Timeout, "a {brace} stays");
       return check(missing.unwrap_err().status() == Status::NotFound, "the number stays") &&
@@ -233,7 +238,7 @@ namespace
              check(Error::out_of_memory().status() == Status::OutOfMemory, "memory") &&
              check(Error::arithmetic().status() == Status::LimitExceeded, "arithmetic") &&
              check(parse_int<i32>("x").unwrap_err().status() == Status::ParseError, "a number that is none") &&
-             check(Error::os(2).status() == Status::NotFound, "2 is a missing file on every system but WASI") &&
+             check(Error::os(MISSING_FILE).status() == Status::NotFound, "the system's number of a missing file") &&
              check(Error::os(-1).status() == Status::IoError, "an unknown number of the system") &&
              check(filesystem::read_file("there/is/no/such/file").unwrap_err().status() == Status::NotFound,
                    "a missing file");

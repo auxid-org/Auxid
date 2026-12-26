@@ -33,30 +33,30 @@ namespace au
 #if AUXID_FREESTANDING
       static_cast<void>(code);
 #elif AU_PLATFORM_WINDOWS
-      switch (static_cast<DWORD>(code))
+      switch (static_cast<unsigned long>(code))
       {
-      case ERROR_FILE_NOT_FOUND:
-      case ERROR_PATH_NOT_FOUND:
-      case ERROR_MOD_NOT_FOUND:
-      case ERROR_PROC_NOT_FOUND:
+      case win32::ERROR_FILE_NOT_FOUND_:
+      case win32::ERROR_PATH_NOT_FOUND_:
+      case win32::ERROR_MOD_NOT_FOUND_:
+      case win32::ERROR_PROC_NOT_FOUND_:
         return Status::NotFound;
-      case ERROR_ACCESS_DENIED:
+      case win32::ERROR_ACCESS_DENIED_:
         return Status::PermissionDenied;
-      case ERROR_FILE_EXISTS:
-      case ERROR_ALREADY_EXISTS:
+      case win32::ERROR_FILE_EXISTS_:
+      case win32::ERROR_ALREADY_EXISTS_:
         return Status::AlreadyExists;
-      case ERROR_NOT_ENOUGH_MEMORY:
-      case ERROR_OUTOFMEMORY:
+      case win32::ERROR_NOT_ENOUGH_MEMORY_:
+      case win32::ERROR_OUTOFMEMORY_:
         return Status::OutOfMemory;
-      case ERROR_INVALID_PARAMETER:
+      case win32::ERROR_INVALID_PARAMETER_:
         return Status::InvalidArgument;
-      case WAIT_TIMEOUT:
-      case ERROR_TIMEOUT:
+      case win32::WAIT_TIMEOUT_:
+      case win32::ERROR_TIMEOUT_:
         return Status::Timeout;
-      case ERROR_BROKEN_PIPE:
-      case ERROR_NO_DATA:
+      case win32::ERROR_BROKEN_PIPE_:
+      case win32::ERROR_NO_DATA_:
         return Status::Closed;
-      case ERROR_NOT_SUPPORTED:
+      case win32::ERROR_NOT_SUPPORTED_:
         return Status::Unsupported;
       default:
         break;
