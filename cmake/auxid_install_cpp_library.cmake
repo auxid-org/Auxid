@@ -49,7 +49,7 @@ function(auxid_install_cpp_library target)
     set(_package "${CMAKE_INSTALL_LIBDIR}/cmake/${arg_NAME}")
 
     # The way from the package back to where everything is installed.
-    file(RELATIVE_PATH _up "/${_package}" "/")
+    string(REGEX REPLACE "[^/]+" ".." _up "${_package}/")
 
     # The package finds out what the system needs, because the build may have been made elsewhere.
     set(_text "include(CMakeFindDependencyMacro)\nfind_dependency(Threads)\n")

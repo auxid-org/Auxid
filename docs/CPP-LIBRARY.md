@@ -20,7 +20,7 @@ auxid_install_cpp_library(phrases
 `cmake --install <build directory> --component phrases` installs the library, `libauxid`, the headers and the CMake package. The folder can be moved afterwards.
 
 - The headers include nothing of Auxid and import no module. Take and return standard types, such as `std::string_view`, `std::span` and `std::string`.
-- The program needs the same C++ standard library as yours: libc++ or libstdc++. On Windows it also needs the same setting of `/MD` or `/MT`.
+- The program needs the same C++ standard library as yours: libc++ or libstdc++. On Windows it also needs the same setting of `/MD` or `/MT`. Auxid's Windows preset uses `/MT`, and CMake's own default is `/MD`.
 - `libauxid` is in a folder of its own, next to your library. A program must not link two libraries that contain different versions of Auxid.
 - Your flags become a requirement for the user's computer. The toolchain files of Auxid turn AVX2 on for x64, for example.
 
