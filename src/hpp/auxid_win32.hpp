@@ -16,6 +16,7 @@
 #pragma once
 
 #include <auxid/macros.hpp>
+#include <auxid/validator.hpp>
 
 #if AU_PLATFORM_WINDOWS
 
@@ -130,7 +131,8 @@ namespace au::win32
 
   inline void *invalid_handle() noexcept
   {
-    return reinterpret_cast<void *>(-1ll);
+    // SAFETY: only compared, or passed back to the OS.
+    AU_UNSAFE return reinterpret_cast<void *>(-1ll);
   }
 
   // Process / job constants
@@ -148,7 +150,7 @@ namespace au::win32
   inline constexpr unsigned long JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE_ = 0x2000;
 
   // Layout-identical SDK structs (64-bit), passed to the prototypes as void*.
-  struct StartupInfoW
+  struct AU_TRUSTED("what its members point to belongs to the caller") StartupInfoW
   {
     unsigned long cb;
     wchar_t *reserved;
@@ -162,7 +164,7 @@ namespace au::win32
 
   static_assert(sizeof(StartupInfoW) == 104, "STARTUPINFOW layout drift");
 
-  struct ProcessInformation
+  struct AU_TRUSTED("whoever starts the process closes both handles") ProcessInformation
   {
     void *process;
     void *thread;

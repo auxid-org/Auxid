@@ -120,7 +120,8 @@ namespace au
   auto Error::os_last() -> Error
   {
 #  if AU_PLATFORM_WINDOWS
-    return Error(ErrorDomain::Os, static_cast<i32>(::GetLastError()));
+    // SAFETY: only reads the last error of this thread.
+    AU_UNSAFE return Error(ErrorDomain::Os, static_cast<i32>(::GetLastError()));
 #  else
     // SAFETY: errno is this thread's own.
     AU_UNSAFE return Error(ErrorDomain::Os, errno);

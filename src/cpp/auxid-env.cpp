@@ -77,7 +77,8 @@ namespace au::env
       // SAFETY: the same input, written to the `needed` bytes just allocated.
       AU_UNSAFE ::WideCharToMultiByte(win32::CP_UTF8_, 0, wide, static_cast<int>(wide_len), utf8.data(), needed,
                                       nullptr, nullptr);
-      return String(utf8.data(), utf8.size());
+      // SAFETY: the bytes and the length of one Vec.
+      AU_UNSAFE return String(utf8.data(), utf8.size());
     }
 
 #endif

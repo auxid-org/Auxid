@@ -112,7 +112,8 @@ namespace au::detail
         ::_beginthreadex(nullptr, 0, &thread_entry_adapter, baton, 0, &thread_id);
     if (handle == 0)
     {
-      const int spawn_errno = errno;
+      // SAFETY: errno is this thread's own.
+      AU_UNSAFE const int spawn_errno = errno;
       // SAFETY: no thread started, so nothing else has the baton.
       AU_UNSAFE memory::HeapAllocator::free(baton, sizeof(EntryBaton), alignof(EntryBaton));
       return fail(Error(ErrorDomain::Os, spawn_errno, String("thread spawn failed (_beginthreadex)")));
@@ -136,7 +137,8 @@ namespace au::detail
 
   AUXID_API auto current_native_thread_id() noexcept -> u64
   {
-    return static_cast<u64>(::GetCurrentThreadId());
+    // SAFETY: only asks for a number.
+    AU_UNSAFE return static_cast<u64>(::GetCurrentThreadId());
   }
 
 #else

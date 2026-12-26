@@ -38,7 +38,7 @@ namespace au::detail
     auto write_console(void *console, std::string_view text) noexcept -> bool
     {
       constexpr usize chunk_size = 1024;
-      wchar_t wide[chunk_size];
+      wchar_t wide[chunk_size] = {};
 
       while (!text.empty())
       {

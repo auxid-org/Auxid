@@ -100,7 +100,8 @@ namespace au::ipc
                              win32::PIPE_UNLIMITED_INSTANCES_, 64 * 1024, 64 * 1024, 0, nullptr);
       if (handle == win32::invalid_handle())
         return fail(Error::os_last().ctx("ipc::ChannelListener::bind"));
-      return handle;
+      // SAFETY: the caller owns the handle. It has nothing of the name.
+      AU_UNSAFE return handle;
     }
 
     [[nodiscard]] auto read_handle(i64 native, Span<u8> buffer, AU_NULL_TERMINATED const char *op) -> Result<usize>

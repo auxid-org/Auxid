@@ -161,7 +161,8 @@ namespace au::filesystem
     Vec<wchar_t> wide(static_cast<usize>(needed));
     // SAFETY: the same input, written to the `needed` units just allocated.
     AU_UNSAFE ::MultiByteToWideChar(win32::CP_UTF8_, 0, text.data(), length, wide.data(), needed);
-    return Path(std::wstring_view(wide.data(), wide.size()));
+    // SAFETY: the units and the length of one Vec.
+    AU_UNSAFE return Path(std::wstring_view(wide.data(), wide.size()));
 #else
     // POSIX paths ARE bytes; plain chars pass through untranslated. (Also
     // sidesteps a Homebrew LLVM 22.1.8 codegen crash in the char8_t
@@ -184,8 +185,8 @@ namespace au::filesystem
       // SAFETY: read() has written that many chars.
       AU_UNSAFE const StringView part(chunk.data(), got);
       if (part.size() > limit - out.size())
-        return fail(
-            Error::with_status(Status::LimitExceeded, String::format("cannot read {}: it is larger than its limit", name_of(p))));
+        return fail(Error::with_status(Status::LimitExceeded,
+                                       String::format("cannot read {}: it is larger than its limit", name_of(p))));
       out.append(part);
       if (got < chunk.size())
         break;

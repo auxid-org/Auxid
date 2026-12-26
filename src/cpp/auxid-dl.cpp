@@ -72,7 +72,8 @@ namespace au::dl
     AU_UNSAFE void *address = ::GetProcAddress(m_native, zname.c_str());
     if (address == nullptr)
       return fail(Error::os_last().ctx("dl::Library::symbol"));
-    return address;
+    // SAFETY: the address is in the library. The result has nothing of zname.
+    AU_UNSAFE return address;
   }
 
   AUXID_API auto Library::close() -> Result<void>

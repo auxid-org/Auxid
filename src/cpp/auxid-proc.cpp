@@ -202,9 +202,10 @@ namespace au::proc
 
     struct ChildStdio
     {
-      void *child_handle = nullptr; // the handle the child receives
-      OwnedNative child_end{};      // that handle, unless it is inherited from this process
-      OwnedNative parent_end{};     // parent side of a Piped mode
+      // SAFETY: the handle the child receives. The system says what it is, and child_end owns it if somebody has to.
+      AU_UNSAFE void *child_handle = nullptr;
+      OwnedNative child_end{};  // that handle, unless it is inherited from this process
+      OwnedNative parent_end{}; // parent side of a Piped mode
     };
 
     [[nodiscard]] auto prepare_stdio(StdioMode mode, unsigned long std_handle_id, bool child_reads)
@@ -214,7 +215,8 @@ namespace au::proc
       switch (mode)
       {
       case StdioMode::Inherit:
-        out.child_handle = ::GetStdHandle(std_handle_id);
+        // SAFETY: only asks for a handle of this process.
+        AU_UNSAFE out.child_handle = ::GetStdHandle(std_handle_id);
         return out;
       case StdioMode::Null: {
         // SAFETY: the name is a literal; no other pointer is passed.
@@ -403,12 +405,12 @@ namespace au::proc
     if (opts.env.has_value())
     {
       String joined;
-      for (usize i = 0; i < opts.env->size(); i++)
+      for (const auto &[name, value] : *opts.env)
       {
-        joined.append(StringView((*opts.env)[i].first.data(), (*opts.env)[i].first.size()));
+        joined.append(StringView(name));
         joined.append("=");
-        joined.append(StringView((*opts.env)[i].second.data(), (*opts.env)[i].second.size()));
-        joined.append(StringView("\0", 1));
+        joined.append(StringView(value));
+        joined.push('\0');
       }
       env_block = widen_z(StringView(joined));
       env_block.push_back(L'\0'); // block must end double-null even when empty

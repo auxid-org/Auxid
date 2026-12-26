@@ -13,6 +13,7 @@ module;
 #include <auxid/macros.hpp>
 #include <auxid_win32.hpp>
 
+#include <array>
 #include <cerrno>
 #include <cstdio>
 #include <string_view>
@@ -34,11 +35,11 @@ namespace au::io
       AU_UNSAFE const int fd = ::_fileno(stdin);
       if (fd < 0)
         return nullptr;
-      // The CRT returns a HANDLE as an integer; it is only ever passed back to the OS.
-      void *handle = reinterpret_cast<void *>(::_get_osfhandle(fd));
+      // SAFETY: the CRT returns a HANDLE as an integer; it is only ever passed back to the OS.
+      AU_UNSAFE void *handle = reinterpret_cast<void *>(::_get_osfhandle(fd));
       unsigned long mode = 0;
-      // The OS rejects a handle that is no console; mode is written only on success.
-      const int is_console = ::GetConsoleMode(handle, &mode);
+      // SAFETY: the OS rejects a handle that is no console; mode is written only on success.
+      AU_UNSAFE const int is_console = ::GetConsoleMode(handle, &mode);
       return is_console != 0 ? handle : nullptr;
     }
 
@@ -49,10 +50,10 @@ namespace au::io
       Vec<wchar_t> line;
       for (;;)
       {
-        wchar_t chunk[chunk_size];
+        std::array<wchar_t, chunk_size> chunk = {};
         unsigned long got = 0;
         // SAFETY: writes at most chunk_size units into chunk.
-        AU_UNSAFE const int done = ::ReadConsoleW(console, chunk, chunk_size, &got, nullptr);
+        AU_UNSAFE const int done = ::ReadConsoleW(console, chunk.data(), chunk_size, &got, nullptr);
         if (done == 0)
           return fail(Error::os_last().ctx("io: reading from the console"));
         for (unsigned long i = 0; i < got && i < chunk_size; ++i)

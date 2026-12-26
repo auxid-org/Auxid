@@ -3436,7 +3436,8 @@ export namespace au::containers
     {
 #if defined(_MSC_VER) && defined(_M_X64)
       u64 hi = 0;
-      const u64 lo = _umul128(a, b, &hi);
+      // SAFETY: a multiplication of the processor that writes the upper half to hi.
+      AU_UNSAFE const u64 lo = _umul128(a, b, &hi);
       return lo ^ hi;
 #elif defined(__SIZEOF_INT128__)
       __uint128_t r = static_cast<__uint128_t>(a) * static_cast<__uint128_t>(b);
