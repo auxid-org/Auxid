@@ -45,6 +45,7 @@ install(FILES
     "${AUXID_ROOT}/cmake/auxid_setup_project.cmake"
     "${AUXID_ROOT}/cmake/auxid_sanitizers.cmake"
     "${AUXID_ROOT}/cmake/auxid_add_c_library.cmake"
+    "${AUXID_ROOT}/cmake/auxid_install_cpp_library.cmake"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/auxid/cmake
 )
 

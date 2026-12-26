@@ -14,6 +14,7 @@ set(AUXID_ROOT "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_DATADIR@/auxid" CACHE INTER
 
 include("${AUXID_ROOT}/cmake/auxid_setup_project.cmake")
 include("${AUXID_ROOT}/cmake/auxid_add_c_library.cmake")
+include("${AUXID_ROOT}/cmake/auxid_install_cpp_library.cmake")
 
 set(Auxid_INCLUDE_DIRS "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@")
 set_and_check(Auxid_CMAKE_DIR "${PACKAGE_PREFIX_DIR}/@AUXID_INSTALL_CMAKEDIR@")

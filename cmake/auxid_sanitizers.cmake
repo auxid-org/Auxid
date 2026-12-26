@@ -10,8 +10,8 @@
 include_guard(GLOBAL)
 
 set(AUXID_SANITIZER "OFF" CACHE STRING
-    "Enable sanitizer instrumentation: OFF, ASAN, UBSAN, TSAN, or MSAN")
-set_property(CACHE AUXID_SANITIZER PROPERTY STRINGS OFF ASAN UBSAN TSAN MSAN)
+    "Enable sanitizer instrumentation: OFF, ASAN, UBSAN, TSAN, MSAN, or FUZZER")
+set_property(CACHE AUXID_SANITIZER PROPERTY STRINGS OFF ASAN UBSAN TSAN MSAN FUZZER)
 
 set(AUXID_MSAN_LIBCXX_DIR "" CACHE PATH
     "Install prefix of an MSan-instrumented libc++/libc++abi (required for AUXID_SANITIZER=MSAN)")
@@ -48,6 +48,14 @@ function(auxid_apply_sanitizers)
             set(AUXID_USE_SYSTEM_MALLOC TRUE CACHE BOOL "Use system malloc instead of rpmalloc" FORCE)
             message(STATUS "Auxid: ThreadSanitizer enabled - using system malloc instead of rpmalloc.")
         endif()
+    elseif(AUXID_SANITIZER STREQUAL "FUZZER")
+        # For libFuzzer, with AddressSanitizer. All code tells the fuzzer which parts of it ran. Only a program that has
+        # LLVMFuzzerTestOneInput instead of main() links the fuzzer itself: target_link_options(... -fsanitize=fuzzer).
+        set(_auxid_sanitize_flags "-fsanitize=fuzzer-no-link,address" "-fno-omit-frame-pointer" "-g")
+        if(NOT AUXID_USE_SYSTEM_MALLOC)
+            set(AUXID_USE_SYSTEM_MALLOC TRUE CACHE BOOL "Use system malloc instead of rpmalloc" FORCE)
+            message(STATUS "Auxid: fuzzer build - using system malloc instead of rpmalloc.")
+        endif()
     elseif(AUXID_SANITIZER STREQUAL "MSAN")
         if(NOT AUXID_MSAN_LIBCXX_DIR OR NOT EXISTS "${AUXID_MSAN_LIBCXX_DIR}/include/c++/v1")
             message(FATAL_ERROR
@@ -74,7 +82,7 @@ function(auxid_apply_sanitizers)
         endif()
     else()
         message(FATAL_ERROR
-            "AUXID_SANITIZER must be OFF, ASAN, UBSAN, TSAN, or MSAN (got '${AUXID_SANITIZER}')")
+            "AUXID_SANITIZER must be OFF, ASAN, UBSAN, TSAN, MSAN, or FUZZER (got '${AUXID_SANITIZER}')")
     endif()
 
     add_compile_options(${_auxid_sanitize_flags})

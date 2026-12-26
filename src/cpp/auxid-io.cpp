@@ -133,6 +133,22 @@ namespace au::io
     return {};
   }
 
+  AUXID_API auto use_bytes() -> Result<void>
+  {
+    AU_TRY_DISCARD(flush());
+#if AU_PLATFORM_WINDOWS
+    for (std::FILE *stream : {stdin, stdout, stderr})
+    {
+      // SAFETY: the C library's streams, which stay open. A program without a console has none, and _fileno says so.
+      AU_UNSAFE const int fd = ::_fileno(stream);
+      // SAFETY: only changes how the C library treats line breaks.
+      AU_UNSAFE if (fd >= 0 &&
+                    ::_setmode(fd, 0x8000 /* _O_BINARY */) == -1) return fail(Error::os_last().ctx("io::use_bytes"));
+    }
+#endif
+    return {};
+  }
+
   AUXID_API auto flush() -> Result<void>
   {
     // SAFETY: the C library's streams, which lock themselves.

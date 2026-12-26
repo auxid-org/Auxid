@@ -122,6 +122,8 @@ namespace
     {
       add_test("vec", [this] { return vec<i32>() && vec<Counted>(); });
       add_test("vec_reserve", [this] { return vec_reserve(); });
+      add_test("std_vector", [this] { return std_vector<i32>() && std_vector<Counted>(); });
+      add_test("std_vector_reserve", [this] { return std_vector_reserve(); });
       add_test("index_type_is_full", [this] { return index_type_is_full(); });
       add_test("string", [this] { return string(); });
       add_test("string_appends_itself", [this] { return string_appends_itself(); });
@@ -210,6 +212,48 @@ namespace
         v.push_back(i);
       return check_eq(memory.calls, calls, "no memory was needed after try_reserve") && is_memory(v.try_push_back(1)) &&
              check_eq(v.size(), 100u, "still 100");
+    }
+
+    // Vec, with the functions that are not its members.
+    template<typename T> auto std_vector() -> bool
+    {
+      const bool ok = with_every_limit(4, [this](const Limited &memory, bool &everything) {
+        Vec<T, Handle> v{Handle(memory)};
+        usize added = 0;
+        while (added < 60 && try_push_back(v, T(static_cast<i32>(added))).is_ok())
+          ++added;
+        everything = added == 60;
+        if (!everything && !is_memory(try_push_back(v, T(static_cast<i32>(added)))))
+          return false;
+        bool right = v.size() == added;
+        for (usize i = 0; right && i < v.size(); ++i)
+        {
+          if constexpr (std::is_same_v<T, Counted>)
+            right = v[i].value == static_cast<i32>(i);
+          else
+            right = v[i] == static_cast<i32>(i);
+        }
+        return check(right, "the elements are unchanged after the failure");
+      });
+      return ok && check_eq(Counted::alive, 0, "every element was destroyed once");
+    }
+
+    auto std_vector_reserve() -> bool
+    {
+      const Limited memory(400);
+      {
+        Vec<i32, Handle> v{Handle(memory)};
+        if (!check(try_reserve(v, 100).is_ok(), "exactly fits") || !is_memory(try_reserve(v, 101)))
+          return false;
+        const usize calls = memory.calls;
+        for (i32 i = 0; i < 100; ++i)
+          v.push_back(i);
+        if (!check_eq(memory.calls, calls, "no memory was needed after try_reserve") || !is_memory(try_push_back(v, 1)))
+          return false;
+        if (!check_eq(v.size(), usize{100}, "still 100"))
+          return false;
+      }
+      return check_eq(memory.used, usize{0}, "everything was freed");
     }
 
     auto index_type_is_full() -> bool
@@ -396,6 +440,10 @@ namespace
       HashMap<u64, u64> m;
       m.insert_or_assign(1, 2);
       constexpr usize all = static_cast<usize>(-1);
+      Vec<u64> standard{5};
+      if (!is_memory(try_reserve(standard, all)) || !is_memory(try_reserve(standard, all / 8)) ||
+          !check(standard.size() == 1 && standard[0] == 5, "unchanged"))
+        return false;
       return is_memory(v.try_reserve(all)) && is_memory(v.try_reserve(all / 8)) && is_memory(s.try_reserve(all)) &&
              is_memory(s.try_reserve(all / 2)) && is_memory(m.try_reserve(all)) && check_eq(v[0], 5u, "unchanged") &&
              check_eq(s.size(), 48u, "unchanged") && check(m.contains(1), "unchanged");

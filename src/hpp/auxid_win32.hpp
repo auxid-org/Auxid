@@ -37,6 +37,7 @@ extern "C"
 
   // CRT / kernel32 — console output
   long long __cdecl _get_osfhandle(int fd);
+  int __cdecl _setmode(int fd, int mode);
   int __stdcall GetConsoleMode(void *handle, unsigned long *mode);
   int __stdcall WriteConsoleW(void *console, const void *text, unsigned long units, unsigned long *written,
                               void *reserved);

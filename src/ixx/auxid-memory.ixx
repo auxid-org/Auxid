@@ -107,6 +107,50 @@ protected:
       return false;
   }
 
+#if !AUXID_FREESTANDING
+  namespace detail
+  {
+    // A std::vector cannot say that there is no memory. So try_reserve gets the block first, leaves it here, and the
+    // allocator hands it out in the reserve() that follows on the same thread.
+    struct ReadyBlock
+    {
+      usize address = 0; // Of a block that nobody else has, or 0.
+      usize size = 0;
+      usize align = 0;
+    };
+
+    // SAFETY: only the two functions below use it, and each thread has its own.
+    AU_UNSAFE inline constinit thread_local ReadyBlock t_ready{};
+
+    // Null if there is none of exactly this kind.
+    AU_TRUSTED("The caller gets the block, and it is not here any more")
+
+    [[nodiscard]] inline auto take_ready(usize size, usize align) noexcept -> void *
+    {
+      if (t_ready.address == 0 || t_ready.size != size || t_ready.align != align) [[likely]]
+        return nullptr;
+      return reinterpret_cast<void *>(std::exchange(t_ready.address, 0));
+    }
+
+    // Like vec.reserve(count) for a larger count than its capacity, but returns false if there is no memory.
+    template<typename V>
+    AU_TRUSTED("The block has the size and alignment that reserve() asks its allocator for, and goes to it or back")
+    [[nodiscard]] auto reserve_or_fail(V &vec, usize count) -> bool
+    {
+      using T = typename V::value_type;
+      const usize bytes = count * sizeof(T);
+      void *block = vec.get_allocator().inner().try_alloc(bytes, alignof(T));
+      if (block == nullptr)
+        return false;
+      t_ready = {reinterpret_cast<usize>(block), bytes, alignof(T)};
+      vec.reserve(count);
+      if (void *left = take_ready(bytes, alignof(T)))
+        vec.get_allocator().inner().free(left, bytes, alignof(T));
+      return true;
+    }
+  } // namespace detail
+#endif
+
   template<typename T, AllocatorHandle A = HeapAllocator>
   class AU_SEND("only has its allocator", send) AU_SYNC("const functions only read", sync) StdAllocatorAdapter
   {
@@ -151,6 +195,10 @@ public:
 #endif
       if (n > (static_cast<size_type>(-1) / sizeof(T)))
         panic_at("StdAllocatorAdapter::allocate: byte count overflows", __FILE__, __LINE__);
+#if !AUXID_FREESTANDING
+      // SAFETY: try_reserve made the block for this call, with this size and alignment.
+      AU_UNSAFE if (void *ready = detail::take_ready(n * sizeof(T), alignof(T))) return static_cast<T *>(ready);
+#endif
       // SAFETY: the block has the size and alignment for n objects of T; building them is the container's job.
       AU_UNSAFE return static_cast<T *>(m_alloc.alloc(n * sizeof(T), alignof(T)));
     }

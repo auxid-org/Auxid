@@ -3213,6 +3213,44 @@ export namespace au
   using Vec = std::vector<T, memory::StdAllocatorAdapter<T, A>>;
 #endif
 
+  // std::vector has no functions that report running out of memory, so these are not members. They return
+  // ErrorDomain::Memory then, and the vector is unchanged. Only the memory of the vector itself is meant: copying an
+  // element may need more.
+
+  // Makes room for new_cap elements in total. Until there are that many, adding elements needs no memory.
+  template<typename T, memory::AllocatorHandle A>
+    requires memory::FallibleAllocator<A>
+  [[nodiscard]] auto try_reserve(Vec<T, A> &vec, usize new_cap) -> Result<void>
+  {
+#if AUXID_FREESTANDING
+    return vec.try_reserve(new_cap);
+#else
+    if (new_cap <= vec.capacity())
+      return {};
+    // Half of what the largest object may have, so that the size in bytes does not overflow.
+    const usize most = std::min<usize>(vec.max_size(), static_cast<usize>(-1) / 2 / sizeof(T));
+    if (new_cap > most)
+      return fail(Error::out_of_memory());
+    // More than asked for, so that adding elements one by one stays fast. If there is no memory for that, only that many.
+    const usize larger = vec.capacity() + std::min(vec.capacity() / 2 + 1, most - vec.capacity());
+    const usize wanted = std::min(most, std::max(std::max(new_cap, larger), usize{8}));
+    if (memory::detail::reserve_or_fail(vec, wanted) ||
+        (wanted != new_cap && memory::detail::reserve_or_fail(vec, new_cap)))
+      return {};
+    return fail(Error::out_of_memory());
+#endif
+  }
+
+  template<typename T, memory::AllocatorHandle A>
+    requires memory::FallibleAllocator<A>
+  [[nodiscard]] auto try_push_back(Vec<T, A> &vec, std::type_identity_t<T> value) -> Result<void>
+  {
+    if (vec.size() == vec.capacity())
+      AU_TRY_DISCARD(try_reserve(vec, vec.size() + 1));
+    vec.push_back(std::move(value));
+    return {};
+  }
+
   // ---- Sorting
 
   // What sort() and the others take: a Vec, a Span, an array and so on, also as a member or behind a guard.

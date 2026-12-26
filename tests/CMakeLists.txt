@@ -111,4 +111,9 @@ if(NOT EMSCRIPTEN)
         "-DPROGRAM=$<TARGET_FILE:Console>"
         "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/cpp/console/input.txt"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cpp/console/run.cmake")
+    add_test(NAME Console-bytes COMMAND ${CMAKE_COMMAND}
+        "-DPROGRAM=$<TARGET_FILE:Console>"
+        "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/cpp/console/bytes.bin"
+        "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/console-bytes-$<CONFIG>.bin"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cpp/console/bytes.cmake")
 endif()

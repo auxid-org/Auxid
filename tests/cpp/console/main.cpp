@@ -17,8 +17,20 @@ using namespace au;
 
 namespace
 {
+  // Hands every byte on as it is.
+  auto copy_bytes() -> Result<void>
+  {
+    AU_TRY_DISCARD(io::use_bytes());
+    const String all = AU_TRY(io::read_all());
+    AU_TRY_DISCARD(io::print(all));
+    return io::flush();
+  }
+
   auto run(int argc, char *argv[]) -> Result<void>
   {
+    if (argc == 2 && StringView(argv[1]) == "bytes")
+      return copy_bytes();
+
     const Vec<String> arguments = AU_TRY(env::arguments());
     if (arguments.size() != static_cast<usize>(argc))
       return fail(String::format("{} arguments instead of {}", arguments.size(), argc));

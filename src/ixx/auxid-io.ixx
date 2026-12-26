@@ -29,6 +29,11 @@ export namespace au::io
   AUXID_API auto print(StringView text) -> Result<void>;
   AUXID_API auto print_error(StringView text) -> Result<void>;
 
+  // For programs that read or write bytes and not text. On Windows, the C library changes line breaks in standard input
+  // and output, and takes Ctrl+Z (0x1A) for the end of the input. From this call on it does not, also in standard
+  // error. It does nothing on other systems. A console stays a console: it has only text. Call it before the first use.
+  AUXID_API auto use_bytes() -> Result<void>;
+
   // Hands everything printed so far to the system.
   AUXID_API auto flush() -> Result<void>;
 

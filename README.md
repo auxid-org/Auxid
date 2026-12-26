@@ -106,7 +106,7 @@ Nothing here throws. Each filesystem call returns a `Result`, and `AU_TRY` eithe
 
 **Errors.** Functions that can fail return `Result<T>`. Bugs call `panic()`, which prints the location and aborts. `Result` converts to and from `std::expected` when your standard library has it (C++23).
 
-**Running out of memory** ends the program, unless you use the functions that start with `try_`: `try_reserve`, `try_push_back`, `try_append` and `try_insert` return an error with `ErrorDomain::Memory`, and the container keeps its contents. After `try_reserve(n)`, the usual functions need no memory until there are `n` elements. `CompactVec`, `String`, `HashMap`, `HashSet` and `SlotMap` have them. `Vec` does not, because it is `std::vector`. Copying an element, or making a `String` from text, can still end the program. On Linux, a program can also be ended by the system later, when it first writes to memory that it was promised.
+**Running out of memory** ends the program, unless you use the functions that start with `try_`: `try_reserve`, `try_push_back`, `try_append` and `try_insert` return an error with `ErrorDomain::Memory`, and the container keeps its contents. After `try_reserve(n)`, the usual functions need no memory until there are `n` elements. `CompactVec`, `String`, `HashMap`, `HashSet` and `SlotMap` have them. `Vec` is `std::vector`, so for it they are functions of their own: `try_reserve(vec, n)` and `try_push_back(vec, value)`. Copying an element, or making a `String` from text, can still end the program. On Linux, a program can also be ended by the system later, when it first writes to memory that it was promised.
 
 **Arithmetic.** An overflow ends the program. For numbers that come from outside, `checked_add`, `checked_sub`, `checked_mul`, `checked_div`, `checked_rem` and `checked_cast<u32>(x)` return an error instead: `const u32 bytes = AU_TRY(checked_mul(count, 16));`
 
@@ -141,7 +141,7 @@ const f64 area = match(
 
 **Bounds.** `[]`, `back()`, and `*` and `->` on an `Option` stop the program instead of reading what is not there, in release builds too. Where a check costs too much, `get_unchecked(i)` on `StringView`, `CompactVec` and `TinyVec` leaves it out. The marks in [macros.hpp](include/auxid/macros.hpp) tell a checker to only accept it in `AU_UNSAFE` code, like the other functions marked `AU_NEEDS_TRUSTED`. A build with `RIGID_RUNTIME_VALIDATION` defined checks it anyway, to find mistakes in tests.
 
-**Other compilers and languages.** A library built on Auxid can have a C API, which works from GCC, Microsoft's `cl` and other languages. `import auxid.capi;` has the parts that every such API needs, and the CMake function `auxid_add_c_library` builds the shared library. See [docs/C-API.md](docs/C-API.md).
+**Other compilers and languages.** A library built on Auxid can have a C API, which works from GCC, Microsoft's `cl` and other languages. `import auxid.capi;` has the parts that every such API needs, and the CMake function `auxid_add_c_library` builds the shared library. See [docs/C-API.md](docs/C-API.md). `auxid_install_cpp_library` installs a C++ library whose headers don't show Auxid, for programs built with GCC or Clang: [docs/CPP-LIBRARY.md](docs/CPP-LIBRARY.md).
 
 **The operating system.** Time, environment variables, pipes and local sockets, single-instance locks, child processes, and dynamic libraries. The rules are the same on every platform and written down in [docs/OS-CONTRACT.md](docs/OS-CONTRACT.md). An operation the platform can't do returns an error.
 
@@ -179,7 +179,7 @@ The buffer, the arena and its handles have lifetimes, so the validator refuses c
 | [`auxid.fs`](src/ixx/auxid-fs.ixx) | `std::filesystem` calls that return `Result`, and `read_file`, `write_file` and `append_file` |
 | [`auxid.time`](src/ixx/auxid-time.ixx) | `monotonic_ns`, `wall_unix_ms`, `sleep_ms` |
 | [`auxid.env`](src/ixx/auxid-env.ixx) | Environment variables, `arguments`, `executable_path`, standard directories |
-| [`auxid.io`](src/ixx/auxid-io.ixx) | Standard input and output: `print`, `print_error`, `flush`, `read_line`, `read_all` |
+| [`auxid.io`](src/ixx/auxid-io.ixx) | Standard input and output: `print`, `print_error`, `flush`, `read_line`, `read_all`, and `use_bytes` for input or output that is not text |
 | [`auxid.ipc`](src/ixx/auxid-ipc.ixx) | Pipes, `Channel`, `ChannelListener`, `InstanceLock` |
 | [`auxid.proc`](src/ixx/auxid-proc.ixx) | `spawn`, `Process`, and `LifetimeGroup`, which ends child processes when it closes |
 | [`auxid.dl`](src/ixx/auxid-dl.ixx) | `Library`: open, look up a symbol, close |
@@ -211,6 +211,10 @@ ctest --preset x64-linux --output-on-failure
 ```
 
 These are the main presets. [CMakePresets.json](CMakePresets.json) also has shared-library, sanitizer and benchmark ones.
+
+The x64 presets of Auxid build for processors with AVX2 and FMA (2013 and later), and a program with those flags crashes on older ones. A project that has to run there sets its own flags instead of using the files in `cmake/toolchains`.
+
+`-DAUXID_SANITIZER=` takes `ASAN`, `UBSAN`, `TSAN`, `MSAN` or `FUZZER`. The last one is for libFuzzer, together with AddressSanitizer: link the program that has `LLVMFuzzerTestOneInput` with `-fsanitize=fuzzer`. To use several processor cores, start several of them on one folder of inputs with `-reload=5`. libFuzzer's own mode for that, `-fork`, crashed by itself with Clang 23.
 
 | Target | Presets |
 | --- | --- |
