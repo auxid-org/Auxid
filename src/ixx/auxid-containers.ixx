@@ -681,21 +681,22 @@ namespace au::detail
   // included, without going through a formatter specialization. (MSVC 19.44 crashed generating
   // code for fmt's custom-formatter path over au::String in a module interface.)
   template<typename T>
+  concept FormatsAsText = requires(const T &v) {
+    { v.data() } -> std::convertible_to<const char *>;
+    { v.size() } -> std::same_as<usize>;
+  } && !IS_STD_STRING<T> && !std::is_pointer_v<T>;
+
+  // The return type is written out, because Clang 23.1.7 on Windows crashes on a deduced one that comes from a module.
+  template<typename T> using Formatted = std::conditional_t<FormatsAsText<std::decay_t<T>>, ::fmt::string_view, T &&>;
+
+  template<typename T>
   // SAFETY: returns value or a view of it, and both are only used while value is alive.
-  AU_UNSAFE [[nodiscard]] constexpr auto format_forward(T &&AU_IN(v) value) -> decltype(auto) AU_IN(v)
+  AU_UNSAFE [[nodiscard]] constexpr auto format_forward(T &&AU_IN(v) value) -> Formatted<T> AU_IN(v)
   {
-    using Decay = std::decay_t<T>;
-    if constexpr (requires(const Decay &v) {
-                    { v.data() } -> std::convertible_to<const char *>;
-                    { v.size() } -> std::same_as<usize>;
-                  } && !IS_STD_STRING<Decay> && !std::is_pointer_v<Decay>)
-    {
+    if constexpr (FormatsAsText<std::decay_t<T>>)
       return ::fmt::string_view(value.data(), value.size());
-    }
     else
-    {
       return std::forward<T>(value);
-    }
   }
 #endif
 } // namespace au::detail
