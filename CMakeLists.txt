@@ -9,7 +9,7 @@
 
 cmake_minimum_required(VERSION 3.28)
 
-project(Auxid VERSION 0.15.4 LANGUAGES C CXX)
+project(Auxid VERSION 0.15.5 LANGUAGES C CXX)
 
 enable_testing()
 
