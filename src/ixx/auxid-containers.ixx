@@ -2004,6 +2004,10 @@ namespace au::containers::detail
 
 export namespace au
 {
+  // std::variant, without including <variant>. With libstdc++ 14, Clang 21 cannot use that header and this module in one
+  // file.
+  template<typename... T> using Variant = std::variant<T...>;
+
   // Calls the case for what a variant holds now:
   //
   //   const f32 area = match(shape, [](const Circle &c) -> f32 { return c.radius * c.radius * PI; },

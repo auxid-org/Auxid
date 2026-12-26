@@ -253,13 +253,18 @@ namespace au::auxid
     // In a debug build, a failed check of the C library opens a window and waits until somebody closes it. An agent or
     // a build server would wait forever, so it goes to stderr. This is only here because it changes the whole process:
     // a library must not do it to the program that uses it.
-    ::_set_abort_behavior(0, _WRITE_ABORT_MSG);
+    // SAFETY: only changes a flag of the C library.
+    AU_UNSAFE ::_set_abort_behavior(0, _WRITE_ABORT_MSG);
 #  if defined(_DEBUG)
     const int kinds[] = {_CRT_ERROR, _CRT_ASSERT};
     for (const int kind : kinds)
     {
-      ::_CrtSetReportMode(kind, _CRTDBG_MODE_FILE | _CRTDBG_MODE_DEBUG);
-      ::_CrtSetReportFile(kind, _CRTDBG_FILE_STDERR);
+      // SAFETY: both kinds exist, and so does the file.
+      AU_UNSAFE
+      {
+        ::_CrtSetReportMode(kind, _CRTDBG_MODE_FILE | _CRTDBG_MODE_DEBUG);
+        ::_CrtSetReportFile(kind, _CRTDBG_FILE_STDERR);
+      }
     }
 #  endif
 #endif

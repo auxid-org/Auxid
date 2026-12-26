@@ -29,7 +29,7 @@ namespace
     i32 height;
   };
 
-  using Shape = std::variant<Circle, Rect, String>;
+  using Shape = Variant<Circle, Rect, String>;
 
   struct MatchBlock final : test::Block
   {

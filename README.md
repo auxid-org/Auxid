@@ -129,7 +129,7 @@ auto thread = AU_TRY(Thread::create([names]() -> void { names->lock()->push_back
 
 **Containers.** `HashMap` and `HashSet` use SwissTable-style probing, with SSE2, NEON and WASM SIMD paths. `String` keeps short text inline. `CompactVec` and `TinyVec` use 32-bit and 16-bit sizes. There are also `SlotMap`, `Option` and a lock-free single-producer queue, `SpscQueue`. The iterators work with standard algorithms, so `std::ranges::sort` on a `Vec<i32>` or a `String` does what you'd expect. `sort`, `sort_by` and `sort_unique` take a whole container, and stay inside it even if a comparison contradicts itself.
 
-**One of several types.** `match(shape, cases...)` calls the case for the type that a `std::variant` holds. A missing case, or two for one type, does not compile:
+**One of several types.** `match(shape, cases...)` calls the case for the type that a `Variant` (which is `std::variant`) holds. A missing case, or two for one type, does not compile:
 
 ```cpp
 const f64 area = match(
