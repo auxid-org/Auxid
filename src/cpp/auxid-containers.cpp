@@ -17,6 +17,7 @@ module;
 #  include <auxid_win32.hpp>
 
 #  include <atomic>
+#  include <bit>
 #  include <cerrno>
 #  include <random>
 #endif
@@ -139,28 +140,56 @@ namespace au::containers::detail
     AU_UNSAFE return ::auxid_random_seed();
   }
 #else
-  // SAFETY: the salt is atomic, and each thread has its own generator.
-  AU_UNSAFE [[nodiscard]] auto random_seed_64() noexcept -> u64
+  namespace
   {
-    static std::atomic<u64> g_salt{0x9E3779B97F4A7C15ULL};
-
-    struct ThreadRng
+    // xoshiro256++ by David Blackman and Sebastiano Vigna, which they gave to the public domain.
+    // It is small on purpose: a library that is loaded at run time on Linux has about 1.6 KB for the
+    // thread-local memory of everything in it, and std::mt19937_64 alone takes 2.5 KB.
+    class ThreadRng
     {
-      std::mt19937_64 engine;
-
+  public:
       // SAFETY: only takes random numbers, in whatever order, and the salt is atomic.
       AU_UNSAFE ThreadRng() noexcept
       {
+        static std::atomic<u64> g_salt{0x9E3779B97F4A7C15ULL};
+
         std::random_device rd;
-        const u64 a = (static_cast<u64>(rd()) << 32) ^ static_cast<u64>(rd());
-        const u64 b = (static_cast<u64>(rd()) << 32) ^ static_cast<u64>(rd());
-        const u64 salt = g_salt.fetch_add(0xBF58476D1CE4E5B9ULL, std::memory_order_relaxed);
-        engine.seed(wymix(a ^ salt, b ^ 0x94D049BB133111EBULL));
+        for (u64 &word : m_state)
+        {
+          const u64 bits = (static_cast<u64>(rd()) << 32) ^ static_cast<u64>(rd());
+          const u64 salt = g_salt.fetch_add(0xBF58476D1CE4E5B9ULL, std::memory_order_relaxed);
+          // The salt keeps threads apart even where random_device always gives the same numbers.
+          // The lowest bit is set because a state of only zeros would stay zero.
+          word = wymix(bits ^ salt, salt ^ 0x94D049BB133111EBULL) | 1;
+        }
       }
+
+      [[nodiscard]] auto next() noexcept -> u64
+      {
+        auto &s = m_state;
+        const u64 result = std::rotl(s[0] + s[3], 23) + s[0];
+        const u64 shifted = s[1] << 17;
+        s[2] ^= s[0];
+        s[3] ^= s[1];
+        s[1] ^= s[2];
+        s[0] ^= s[3];
+        s[2] ^= shifted;
+        s[3] = std::rotl(s[3], 45);
+        return result;
+      }
+
+  private:
+      u64 m_state[4];
     };
 
+    static_assert(sizeof(ThreadRng) == 32);
+  } // namespace
+
+  // SAFETY: each thread has its own generator.
+  AU_UNSAFE [[nodiscard]] auto random_seed_64() noexcept -> u64
+  {
     thread_local ThreadRng rng;
-    return rng.engine();
+    return rng.next();
   }
 #endif
 } // namespace au::containers::detail

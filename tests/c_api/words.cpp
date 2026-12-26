@@ -29,6 +29,8 @@ namespace
   {
     Vec<String> words;
     Vec<Point> points;
+    // Has thread-local memory for its seeds, which has to fit when unload.c loads this library.
+    HashMap<String, u32> counts;
     u32 max_length{8};
     u32 added_later{5};
   };
@@ -75,6 +77,7 @@ int32_t words_add(Words *words, const char *word)
   words->value.words.push_back(String(word));
   const auto n = static_cast<f32>(words->value.words.size());
   words->value.points.push_back(Point{n, -n});
+  ++words->value.counts[String(word)];
   return 0;
 }
 
