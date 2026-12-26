@@ -153,6 +153,9 @@ namespace au::validator
     __sanitizer_report_error_summary(text);
     __sanitizer_print_stack_trace();
 #      endif
+#      if defined(_WIN32)
+    _set_abort_behavior(0, _WRITE_ABORT_MSG); // Otherwise a debug build opens a window and waits.
+#      endif
     std::abort();
   }
 } // namespace au::validator

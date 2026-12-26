@@ -165,6 +165,10 @@ namespace au
       }
       detail::write_stderr("\n");
     }
+#  if AU_PLATFORM_WINDOWS
+    // A debug build would open a window, and wait until somebody closes it.
+    ::_set_abort_behavior(0, _WRITE_ABORT_MSG);
+#  endif
     std::abort();
   }
 #endif

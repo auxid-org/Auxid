@@ -65,6 +65,16 @@ foreach(what IN ITEMS vec vec-resize string short-string map)
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cpp/too_large/run.cmake")
 endforeach()
 
+# A program that gives up ends by itself, also in a debug build on Windows.
+add_executable(Stops "cpp/stops/main.cpp")
+target_link_libraries(Stops PRIVATE libauxid)
+set_target_properties(Stops PROPERTIES CXX_SCAN_FOR_MODULES ON)
+foreach(what IN ITEMS panic abort)
+    add_test(NAME Stops-${what} COMMAND ${CMAKE_COMMAND}
+        "-DPROGRAM=$<TARGET_FILE:Stops>" "-DWHAT=${what}" "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cpp/stops/run.cmake")
+endforeach()
+
 # Threads that use the heap for the first time at the same moment. WebAssembly builds do not have this allocator.
 if(NOT EMSCRIPTEN)
     find_package(Threads REQUIRED)

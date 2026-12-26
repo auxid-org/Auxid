@@ -178,6 +178,12 @@ jobs:
       - name: Test
         run: ctest --preset x64-windows-clang --output-on-failure
 
+      # Only a debug build opens windows, and only here is a desktop to open them on.
+      - name: Test that a debug build does not wait for somebody
+        run: |
+          cmake --build --preset x64-windows-clang --config Debug --target Stops
+          ctest --test-dir out/build/x64-windows-clang -C Debug -R Stops --output-on-failure
+
       # A program of another compiler uses a library with a C API that Clang built.
       - name: Test the C API from Microsoft's cl
         if: matrix.std == 20
