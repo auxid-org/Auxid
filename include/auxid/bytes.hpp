@@ -10,10 +10,11 @@
 // Numbers in bytes from outside: file formats, network packets, tables from firmware. The byte order is always in the
 // name, and nothing here needs a cast. A plain header, for code with and without `import auxid;`, also in a kernel.
 //
-//   bytes::load_le<u32, 16>(header)       A fixed place in a buffer of a fixed size. The compiler checks that it fits.
-//   bytes::try_load_le<u32>(data, at)     Any other place. Empty if it is outside, so it is right for an `at` from the
-//   data. bytes::Reader                         One value after the other. bytes::Writer                         The
-//   same for output.
+// - bytes::load_le<u32, 16>(header): a fixed place in a buffer of a fixed size. The compiler checks that it fits.
+// - bytes::try_load_le<u32>(data, at): any other place. Empty if it is outside, so it is right for an `at` that comes
+//   from the data.
+// - bytes::Reader: one value after the other.
+// - bytes::Writer: the same for output.
 
 #pragma once
 

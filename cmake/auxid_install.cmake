@@ -34,13 +34,11 @@ if(Auxid_BUILD_HOSTED)
     )
 endif()
 
-install(FILES
-    "${AUXID_ROOT}/include/auxid/api.hpp"
-    "${AUXID_ROOT}/include/auxid/format.hpp"
-    "${AUXID_ROOT}/include/auxid/freestanding.hpp"
-    "${AUXID_ROOT}/include/auxid/macros.hpp"
-    "${AUXID_ROOT}/include/auxid/validator.hpp"
+# All of them, so that a new one is not forgotten. What is in vendor/ follows below.
+install(DIRECTORY "${AUXID_ROOT}/include/auxid/"
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/auxid
+    FILES_MATCHING PATTERN "*.hpp"
+    PATTERN "vendor" EXCLUDE
 )
 
 install(FILES
