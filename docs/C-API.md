@@ -48,5 +48,6 @@ New numbers can be added, so callers must accept ones that they do not know. 1 t
 | Numbers | Package |
 | --- | --- |
 | 100 to 199 | Impaws |
+| 200 to 299 | LogicBlocks |
 
  A panic, which is a bug, ends the whole program that loaded the library. `au::set_panic_hook` gives the caller the message first, for example for a log. Offer it as a function of your API. The hook is not called when undefined arithmetic stops the program with a trap.
