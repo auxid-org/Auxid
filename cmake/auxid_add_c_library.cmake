@@ -82,12 +82,13 @@ function(auxid_add_c_library target)
         set_target_properties(${target} PROPERTIES LINK_DEPENDS "${_exports}")
     elseif(NOT WIN32)
         file(CONFIGURE OUTPUT "${_exports}" CONTENT "{ global: ${arg_PREFIX}*; local: *; };\n")
-        target_link_options(${target} PRIVATE "LINKER:--version-script=${_exports}"
-            -static-libstdc++ -static-libgcc)
+        target_link_options(${target} PRIVATE "LINKER:--version-script=${_exports}")
         # The heap cleans up when a thread ends, so its code has to stay: dlclose() leaves the library in memory.
         target_link_options(${target} PRIVATE "LINKER:-z,nodelete")
-        if(NOT AUXID_SANITIZER) # The functions of the sanitizers are in the program.
-            target_link_options(${target} PRIVATE "LINKER:--no-undefined")
+        # The functions of the sanitizers are in the program. ThreadSanitizer also has to see how the C++ library makes a
+        # static object once, and cannot if this library has its own copy.
+        if(NOT AUXID_SANITIZER)
+            target_link_options(${target} PRIVATE -static-libstdc++ -static-libgcc "LINKER:--no-undefined")
         endif()
         set_target_properties(${target} PROPERTIES LINK_DEPENDS "${_exports}")
     endif()
