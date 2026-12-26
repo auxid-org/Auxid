@@ -250,9 +250,9 @@ namespace au::auxid
   AUXID_API auto initialize_main_thread() -> void
   {
 #if AU_PLATFORM_WINDOWS
-    // In a debug build, a failed check of the C library opens a window and waits until somebody closes it. An agent or a
-    // build server would wait forever, so it goes to stderr. This is only here because it changes the whole process: a
-    // library must not do it to the program that uses it.
+    // In a debug build, a failed check of the C library opens a window and waits until somebody closes it. An agent or
+    // a build server would wait forever, so it goes to stderr. This is only here because it changes the whole process:
+    // a library must not do it to the program that uses it.
     ::_set_abort_behavior(0, _WRITE_ABORT_MSG);
 #  if defined(_DEBUG)
     const int kinds[] = {_CRT_ERROR, _CRT_ASSERT};
