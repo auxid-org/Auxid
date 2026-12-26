@@ -28,6 +28,19 @@ namespace au::io
   namespace
   {
 #if AU_PLATFORM_WINDOWS
+    AU_TRUSTED("The C library's streams stay open, and this only changes how it treats line breaks")
+
+    [[nodiscard]] auto streams_to_bytes() -> bool
+    {
+      for (std::FILE *stream : {stdin, stdout, stderr})
+      {
+        const int fd = ::_fileno(stream); // Negative in a program without a console.
+        if (fd >= 0 && ::_setmode(fd, 0x8000 /* _O_BINARY */) == -1)
+          return false;
+      }
+      return true;
+    }
+
     // The console that standard input reads from, or null if it is a file or a pipe.
     [[nodiscard]] auto input_console() -> void *
     {
@@ -137,14 +150,8 @@ namespace au::io
   {
     AU_TRY_DISCARD(flush());
 #if AU_PLATFORM_WINDOWS
-    for (std::FILE *stream : {stdin, stdout, stderr})
-    {
-      // SAFETY: the C library's streams, which stay open. A program without a console has none, and _fileno says so.
-      AU_UNSAFE const int fd = ::_fileno(stream);
-      // SAFETY: only changes how the C library treats line breaks.
-      AU_UNSAFE if (fd >= 0 &&
-                    ::_setmode(fd, 0x8000 /* _O_BINARY */) == -1) return fail(Error::os_last().ctx("io::use_bytes"));
-    }
+    if (!streams_to_bytes())
+      return fail(Error::os_last().ctx("io::use_bytes"));
 #endif
     return {};
   }
